@@ -1,0 +1,68 @@
+# Дневник и передача контекста / Project diary and handoff
+
+**Обновлено / Updated:** 2026-12-15  
+**Проект / Project:** Spog Mac — `Koika19/spog-mac`  
+**Для следующего чата / For the next chat:** начни с этого файла, затем прочитай [AGENTS.md](AGENTS.md), [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md) и [TASKS.md](TASKS.md). Не считай пожелания или незапущенные проверки готовой работой.
+
+**Next chat:** start here, then read the linked project files. Do not treat wishes or unrun checks as completed work.
+
+## Суть / Purpose
+
+Владелец хочет построить доступное, хорошо продуманное семейство приложений **Spog**; этот репозиторий — **Spog Mac**. Амбиция — международный коммерчески успешный продукт, но популярность, выручка и превосходство над рынком ничем пока не подтверждены. Сначала исследовать повторяющуюся задачу, выбрать узкий сценарий, сделать проверяемый прототип и только потом расширять приложение.
+
+The owner wants an affordable, carefully designed **Spog** app family; this repository is **Spog Mac**. Global commercial success is an ambition, not an established result. First find a recurring problem, choose one narrow workflow, validate a prototype, then expand.
+
+## Решения владельца / Owner decisions
+
+- Имя семейства — **Spog**, имя этого продукта — **Spog Mac**. Иконка, созданная для первого этапа, подходит временно; позднее её можно заменить. / Family name: **Spog**; this app: **Spog Mac**. The first icon is approved temporarily and can change later.
+- Не упоминать в публичном README, описаниях, Issues/PR никакой источник идеи, связанный с другом владельца. Публично описывать только собственный продукт. / Do not mention the friend's reference product or source of inspiration in public material; describe Spog on its own.
+- Все пользовательские тексты и важные проектные пояснения — по-русски и по-английски. / User-facing text and important project explanations should be in Russian and English.
+- Приложение должно быть модульным: настройки позволяют выключать ненужные возможности. Малый размер/низкое потребление — цель, а не пока что измеренный результат. / The app should be modular, with settings to disable unwanted features. Small size and low resource use are goals, not measured claims.
+- Поддержка старых Mac — обязательное направление. Сначала выяснять реальный минимальный macOS/железо; отдельные функции могут иметь более высокий минимум. / Older Macs are a core goal. Verify actual OS/hardware minimums; some features may need newer systems.
+- ИИ — простой необязательный помощник, никак не влияющий на idle-производительность и подключение. Запускать только по прямому действию пользователя; выключать через настройки. / AI is a simple optional helper; no idle performance or network impact. Run only on an explicit user action and allow disabling it.
+- Разработка выполняется настроенными агентами. Основной чат только организует работу, проверяет фактическое состояние и не выдаёт план за код. / Configured agents do implementation; the coordinating chat routes work and reports evidence, never plans as finished code.
+- Для разработки использовать только провайдеры/квоты, уже разрешённые активной автоматизацией; никаких платных fallback, автопополнения или секретов в коде. / Use only providers/quotas already permitted by the active automation; no paid fallback, auto top-ups, or secrets in source.
+
+## Запрошенные возможности / Requested feature set
+
+Это пожелания, не обещание релиза и не доказательство спроса. Подробный приоритет/сложность — в [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md).
+
+These are requests, not a release promise or proof of demand. See the roadmap for priority and complexity.
+
+1. Почасовой планер, календарь и заметки в духе Obsidian: локальные записи, Markdown, папки/теги, поиск; не копировать чужое оформление или реализацию. / Hourly planner, calendar, and Obsidian-like notes: local notes, Markdown, tags/folders, search; no copying another product's design or implementation.
+2. Простые Mac-утилиты, упрощающие действия, привычные на Windows; сначала выяснить точный workflow и аналоги, а не выпускать длинный список кнопок. / Simple Mac utilities for workflows that feel easier on Windows; identify exact workflows and alternatives before implementation.
+3. Мышь и Mission Control: remapping кнопок, жесты/Spaces/команды окон и удобные настройки — как категории функций, не копия Mac Mouse Fix / Mission Control Plus. / Mouse and Mission Control utilities: button remapping, gestures/Spaces/window commands and clear settings, as an original implementation.
+4. Мини-зеркальце для камеры: отдельное компактное окно или вырез/island там, где он есть; на Mac без выреза — обычное плавающее окно. Камера запускается только по нажатию; без записи и отправки видео. / On-demand camera mirror in a compact window/island where available; floating window on Macs without a notch. No recording or video upload.
+5. Фоновые рабочие звуки и личный DJ/плейлист по настроению/задаче, локальные файлы и таймер; лицензии проверить. / Background work sounds and a personal mood/task playlist using local files and a timer; verify licenses.
+6. Эквалайзер с пресетами, выбираемыми для конкретных приложений (например Deezer), и немедленным bypass. Техническую возможность и старые macOS не считать решёнными, пока не выполнен отдельный proof-of-concept. / Equalizer presets assignable to specific apps (for example Deezer), with immediate bypass. Treat technical feasibility and older macOS as unresolved until a separate proof-of-concept.
+7. Дополнительные утилиты должны подключаться отдельными отключаемыми модулями. / Every additional utility should be an independently disableable module.
+
+## Языки / Languages
+
+Владелец просит добавить в продукт турецкий, армянский, французский, немецкий, португальский, испанский, японский, китайский и корейский. Сохранять русский и английский. Целевая карта: `tr`, `hy`, `fr`, `de`, `pt-BR`, `pt-PT`, `es-ES`, `es-419`, `ja`, `zh-Hans`, `zh-Hant`, `ko`; проверить добавление `it` и `pl` как следующей разумной волны. См. критерии качества в roadmap; не называть переводы готовыми без проверки носителями языка.
+
+The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japanese, Chinese, and Korean, while retaining Russian and English. Target locale identifiers and quality gates are listed in the roadmap; Italian and Polish are candidates for the next wave.
+
+## Очерёдность / Ordered work
+
+1. Сверить конкурентное поле, целевую группу, MVP-кандидатов, старые версии macOS и системные API; исправить в документах противоречие «не писать код» vs. возможность прототипа. / Research competitors, target users, MVP candidates, old macOS and system APIs; align docs on prototype vs. full implementation.
+2. Дать агентам первую ограниченную задачу Spog: короткий evidence-based приоритет, поддерживаемая матрица ОС/железа и самый простой прототип оболочки/основного сценария; отдельная независимая проверка и черновой PR, только если текущая облачная среда действительно может писать в этот репозиторий. / Give agents a bounded first Spog task: evidence-based priority, OS/hardware matrix, and simplest shell/core-workflow prototype; independent review and draft PR only if the current cloud can write this repository.
+3. Выбрать один MVP-сценарий по подтверждённым сигналам и владельцу; только после этого добавлять реальные модули и измерять idle-ресурсы. / Choose one MVP from evidence and owner input before building modules; measure idle use.
+4. Проложить локализацию в коде и переводить стабильный сценарий волнами из списка. / Add localization infrastructure and translate a stable workflow in waves.
+5. Далее идти по FEATURE_ROADMAP: простые локальные функции → системы мыши/окон и clipboard → сложный EQ → AI. / Then follow the roadmap from simple local features to mouse/windows and clipboard, complex EQ, then AI.
+
+## Дневник запусков / Run log
+
+### 2026-12-15 — зафиксирован запрос владельца / owner request recorded
+
+- Владелец просит ранжировать все заявленные функции по приоритету и сложности, чтобы начать с важного и наращивать постепенно; добавить отдельный переносимый дневник, чтобы контекст переживал сжатие и переход в новый чат; в конце запустить агентов. / Owner asked for a priority/effort sequence, this portable context diary, and for the agents to start after configuration.
+- Создана проектная очередность с этапами от исследования/каркаса до EQ и AI; зафиксированы модули, privacy, старые Mac и список локалей. / A phased roadmap records the requested modules, privacy, older Macs, and locales.
+- **Не выполнено на момент записи:** приложение не реализовано, языки в интерфейсе не подключены, ни одна функция не протестирована, спрос и цена не подтверждены. / **Not done yet:** no app implementation, no in-app translations, no feature tests, and no validated demand/pricing.
+- **Проверенный технический риск:** Apple демонстрирует захват системного звука через Core Audio Process Taps на macOS 14.2+; API требует системного разрешения и объяснения в `NSAudioCaptureUsageDescription`. Старые версии требуют отдельной проверки. См. [Apple: Core Audio taps](https://developer.apple.com/documentation/CoreAudio/capturing-system-audio-with-core-audio-taps). / Apple’s sample uses Core Audio Process Taps on macOS 14.2+ and requires permission and an `NSAudioCaptureUsageDescription`; older macOS needs a separate feasibility check.
+- **Следующий результат:** агентский запуск должен подтвердить, что он видит этот репозиторий и способен открыть черновой PR именно сюда. Не считать успешный запуск агентского чата доказательством написанного/проверенного кода. / **Next:** verify the agent run can access this repository and open a draft PR here. A chat starting does not prove code was written or tested.
+
+## Формат следующей записи / Next log entry format
+
+Добавляй новую запись сверху с датой, задачей/ответственным агентом, точными изменёнными файлами, источниками, командами/результатами проверок, ограничениями, ссылкой на PR или точным блокером и следующим действием владельца. Не переписывай старые итоги как будто работа была сделана позже.
+
+Add new entries at the top with date, task/agent, exact changed files, sources, commands and check results, limitations, PR link or precise blocker, and next owner action. Preserve older entries as historical facts.
