@@ -1,4 +1,5 @@
 import Foundation
+#if canImport(SwiftUI)
 import SwiftUI
 import SpogMacCore
 
@@ -134,3 +135,9 @@ struct SpogMacApp: App {
         }
     }
 }
+#else
+@main
+struct SpogMacAppStub {
+    static func main() {}
+}
+#endif
