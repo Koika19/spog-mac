@@ -87,6 +87,14 @@ The owner wants one approachable app for basic everyday tasks so students and be
 
 After review, the owner said the ribbon animation looked crooked. Removed the SVG animation from the README and deleted assets/spog-intro.svg. README now keeps the temporary icon and says a real interface GIF should come after a validated prototype. There is no app UI or GIF yet.
 
+### 2026-12-15 — приоритет студенческого семестрового планера / student planner priority
+
+Владелец уточнил, что главное — понятный планер для студента: предметы в текущем семестре; экзамены, зачёты, курсовые и дедлайны; статус/важность; список того, что сделать сегодня и на этой неделе. README, PRODUCT_BRIEF, roadmap и TASKS обновлены. Это пока главная продуктовая гипотеза, не работающая функция и не подтверждённый спрос.
+
+The owner clarified that the key idea is a simple student planner: current-semester courses; exams, tests, coursework, and deadlines; status/importance; and a clear today/this-week list. README, Product Brief, roadmap, and task queue were updated. This is a product hypothesis, not a working feature or validated demand.
+
+Облачному агенту отправлено новое указание: переключить первый прототип с проверки стороны Dock на планер семестра. Dock остаётся backlog. Проверить фактический ответ агента до заявления, что он переключился.
+
 ## Формат следующей записи / Next log entry format
 
 Добавляй новую запись сверху с датой, задачей/ответственным агентом, точными изменёнными файлами, источниками, командами/результатами проверок, ограничениями, ссылкой на PR или точным блокером и следующим действием владельца. Не переписывай старые итоги как будто работа была сделана позже.
