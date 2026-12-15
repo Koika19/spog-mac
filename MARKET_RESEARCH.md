@@ -68,6 +68,57 @@ We do not yet know the size of the affected audience, the strongest unmet workfl
 
 Do not start by copying an existing feature bundle. Monitor recent requests across several categories, group them by frequency and severity, then validate with Mac users in multiple regions. Build only one workflow confirmed as a recurring problem; validate price separately.
 
+## Студенческие планеры: конкуренты и публичные отзывы / Student planners: competitors and public reviews
+
+**Срез / Snapshot: 2026-12-15.** Проверены публичные карточки Apple App Store США и показанные на них отзывы. Числа рейтингов ниже — моментальный ответ Apple Lookup API на эту дату; они меняются и не являются размером рынка или готовностью платить.
+
+**Snapshot: 2026-12-15.** Reviewed public US Apple App Store listings and the user reviews displayed on those pages. Rating counts are a point-in-time Apple Lookup API response; they change and do not measure market size or willingness to pay.
+
+### Конкуренты / Competitors
+
+| Продукт и источник / Product and source | Что заявлено в карточке / Listed workflow | Рейтинг в снимке / Snapshot rating |
+| --- | --- | --- |
+| [MyStudyLife](https://apps.apple.com/us/app/my-study-life-school-planner/id910639339) | Расписание и предметы, домашние задания, экзамены, оценки, напоминания; приложение заявляет синхронизацию между устройствами. | 4.49/5; 6,246 оценок. |
+| [Power Planner](https://apps.apple.com/us/app/power-planner-homework-more/id1278178608) | Семестры, расписание и аудитории, задания и экзамены, напоминания, калькулятор оценок; заявлены синхронизация и работа на разных устройствах. | 4.82/5; 1,746 оценок. |
+| [myHomework Student Planner](https://apps.apple.com/us/app/myhomework-student-planner/id303490844) | Карточка заявляет простой планер, который выполняет роль планера без сетевого подключения, и аккаунт с бесплатным доступом. | 4.53/5; 4,314 оценок. |
+| [School Assistant](https://apps.apple.com/us/app/school-assistant-planner/id1465687472) | Задания и тесты, расписание и сведения о занятиях; разработчик заявляет отсутствие подписки, платных функций и рекламы. | 4.77/5; 4,840 оценок. |
+
+Карточки уже покрывают большую часть намеченного сценария; одного списка предметов, дедлайнов и «сегодня» недостаточно, чтобы считать Spog отличимым. Эти карточки в основном относятся к мобильным продуктам; отдельное сравнение Mac-приложений и проверка их текущих функций не проводились.
+
+The listings already cover much of the proposed workflow; a course list, deadlines, and a “today” view alone do not establish a differentiator. These listings are primarily mobile products; this pass did not compare Mac apps or verify their current feature sets independently.
+
+### Выборка отзывов / Selected user reviews
+
+Это примеры опубликованных отзывов на карточках App Store, выбранные по релевантности сценарию, а не случайная или репрезентативная выборка.
+
+These are publicly posted App Store review examples selected for workflow relevance, not a random or representative sample.
+
+| Дата, продукт, оценка / Date, product, rating | Наблюдаемый сигнал / Observed signal |
+| --- | --- |
+| 2024-08-20, [MyStudyLife](https://apps.apple.com/us/app/my-study-life-school-planner/id910639339?see-all=reviews), 2/5, “Downhill plummet” | Студент описал трудности с вводом сроков из syllabus: прокрутка к дате, смешение занятий и домашних заданий, непонятный порядок добавления (class → exam → task). Это конкретный сигнал о быстром вводе и различении типов, но относится к обновлению именно MyStudyLife. |
+| 2025-08-17, [MyStudyLife](https://apps.apple.com/us/app/my-study-life-school-planner/id910639339?see-all=reviews), 2/5, “Sometimes older is better” | Отзыв упоминает исправление импорта, более трудное редактирование и ограничения календарного обзора. Это отзыв одного пользователя о конкретной версии, не доказательство общей проблемы всех планеров. |
+| 2021-09-21, [MyStudyLife](https://apps.apple.com/us/app/my-study-life-school-planner/id910639339?see-all=reviews), 5/5, “Helped me so much!” | Пользователь ценил напоминания о сроках и отдельные представления заданий и календаря, но написал, что несколько дней разбирался с приложением. |
+| 2026-11-11, [Power Planner](https://apps.apple.com/us/app/power-planner-homework-more/id1278178608?see-all=reviews), 5/5, “Great app and Great Customer Service!” | Студентке важны сроки, оценки и расписание; в отзыве также названы нехватка гибких настроек времени занятий и лабораторных. |
+| 2021-05-16, [School Assistant](https://apps.apple.com/us/app/school-assistant-planner/id1465687472?see-all=reviews), 4/5, “Excellent App, But Missing Some Features From Competitors” | Пользователь отметил раздельный ввод расписания и предметов, отсутствие календарного обзора сроков и списка завершённых заданий. |
+
+### Вывод и ограничения / Finding and limits
+
+**Факты:** существующие карточки предлагают семестры/занятия, задания или экзамены, напоминания и календарные представления; доступность офлайн различается по продуктам.
+
+**Публичные пользовательские сигналы:** в выбранных отзывах встречаются забытые дедлайны, быстрый ввод данных из syllabus, различение занятия и задания, предсказуемое редактирование, гибкое расписание и контроль завершённых дел.
+
+**Гипотеза Spog:** новичку может помочь простой локальный поток «предмет → экзамен/зачёт/курсовая → срок и статус → что важно сегодня/на неделе», без большого календаря и лишних обязательных полей. Ни спрос именно на Mac, ни превосходство такого потока пока не подтверждены.
+
+**Ограничения:** отзывы относятся к разным годам, приложениям и версиям; это самоотбор пользователей, а карточка может показывать только часть отзывов. Не проводились интервью, опрос, наблюдение за выполнением задачи или сравнение на Mac. Следующий исследовательский шаг — проверить добавление предмета и дедлайна с несколькими студентами; не представлять выборку отзывов как доказательство спроса.
+
+**Facts:** listings include semesters/classes, assignments or exams, reminders, and calendar views; offline availability differs by product.
+
+**Public user signals:** the selected reviews mention missed deadlines, entering syllabus items quickly, distinguishing classes from assignments, predictable editing, flexible schedules, and seeing completed work.
+
+**Spog hypothesis:** beginners may benefit from a simple local flow—course → exam/test/coursework → due date and status → what matters today/this week—without a large calendar or unnecessary required fields. Mac-specific demand and superiority are not established.
+
+**Limits:** reviews span different years, products, and versions; they are self-selected, and a listing may display only part of its reviews. No interviews, survey, task observation, or Mac comparison was conducted. The next research step is to test adding a course and deadline with several students; do not present this review sample as demand proof.
+
 ## Sources / Источники
 
 Ссылки проверены 2026-12-15. Данные могут измениться; перед решением обнови исследование.
