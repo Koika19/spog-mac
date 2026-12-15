@@ -6,7 +6,7 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 1. Первый сценарий: планер учебного семестра / First workflow: student semester planner
 
-**Статус / Status: Open — первая задача облачных агентов / first cloud-agent task**
+**Статус / Status: Исследование записано; прототип заблокирован без macOS/Xcode runner / research recorded; prototype blocked pending a macOS/Xcode runner**
 
 Проверь, что облачная среда может читать и писать именно Koika19/spog-mac. Сначала исследуй актуальные студенческие планеры и реальные отзывы студентов о том, как они ведут предметы, экзамены, зачёты и дедлайны; укажи источники, дату и ограничения. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Сверь доступную сборку Swift/macOS, Intel и Apple Silicon, старые версии ОС и предложи обоснованный минимум macOS.
 
@@ -17,6 +17,13 @@ Research current student planners and real student feedback about courses, exams
 If the environment can build and validate the app, make a minimal original prototype of one clear planner feature: current semester with courses, separate exams/tests/coursework, deadlines and status, plus a short today/this-week priority list. Keep adding items simple for novices; local-first, no background services or network requests. Do not build a full calendar, editors, other platforms, or all modules. Record the exact blocker if access/build is unavailable. Request independent review; open a draft PR only after verified write access and checks; never merge. Update TASKS.md and PROJECT_LOG.md with observed results.
 
 **Готово, когда / Done when:** один сценарий проверен; показан реальный build/test результат или точный блокер, независимое ревью, список неподтверждённых систем; PR черновой при успехе.
+
+### Результат проверки 2026-12-15 / 2026-12-15 checkpoint
+
+- Черновой PR с результатами: [#3](https://github.com/Koika19/spog-mac/pull/3), не слит.
+- Проверены четыре карточки студенческих планеров и выборка публичных отзывов; наблюдения, даты и ограничения записаны в [MARKET_RESEARCH.md](MARKET_RESEARCH.md).
+- Доступ на запись подтверждён созданием отдельной ветки. Выбранная облачная среда — Linux x86_64 без Swift и Xcode; проект пока не содержит исходников или Xcode-проекта.
+- Прототип, build/test на macOS, минимальная версия системы и Intel/Apple Silicon остаются непроверенными. Интервью/тест студентов не проводились. Follow-up Stage Manager остаётся в backlog. Нужен macOS/Xcode runner до выбора deployment target и заявления совместимости.
 
 ## 2. Проверить сторону ленты Stage Manager / Investigate Stage Manager strip side
 
