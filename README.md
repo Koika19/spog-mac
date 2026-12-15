@@ -16,9 +16,9 @@
 
 ## Идея / The idea
 
-**Spog Mac** — задумка лёгкого рабочего набора для тех, кто хочет открыть одно приложение и быстро найти нужное: спланировать день, запустить таймер, записать мысль или выполнить простое действие на Mac. Не нужно быть техническим специалистом или вручную собирать сложную систему. Человек сможет включить только нужные модули, а остальное убрать.
+**Spog Mac** — задумка лёгкого рабочего набора для тех, кто хочет открыть одно приложение и быстро найти нужное: собрать учебный семестр, понять что важнее сегодня, запустить таймер, записать мысль или выполнить простое действие на Mac. Не нужно быть техническим специалистом или вручную собирать сложную систему. Человек сможет включить только нужные модули, а остальное убрать.
 
-**Spog Mac** is a concept for a lightweight everyday workspace: open one app to plan the day, start a timer, capture a note, or handle a simple Mac task. It should not require technical knowledge or a carefully assembled tool stack. People can keep the modules they need and hide the rest.
+**Spog Mac** is a concept for a lightweight everyday workspace: open one app to organize a semester, see today's priorities, start a timer, capture a note, or handle a simple Mac task. It should not require technical knowledge or a carefully assembled tool stack. People can keep the modules they need and hide the rest.
 
 Это направление, которое мы проверяем, а не уже готовый продукт. Цель — сделать базовые задачи понятнее; Spog не обещает заменить профессиональные инструменты для каждой сложной задачи.
 
@@ -29,7 +29,7 @@ This is a direction we are validating, not a finished product. The goal is to ma
 | ✦ Раздел / Area | Примеры / Examples |
 | --- | --- |
 | ◷ Фокус и отдых / Focus & breaks | Гибкий таймер, необязательный Pomodoro, напоминания о перерыве для глаз. / Flexible timer, optional Pomodoro, eye-rest break reminders. |
-| ▦ Планирование / Planning | Почасовой планер, календарный вид, простые локальные заметки. / Hourly planner, calendar view, simple local notes. |
+| ▦ Планирование / Planning | Главный кандидат — учебный семестр: предметы, экзамены, зачёты, курсовые, сроки и простой список важного на сегодня/неделю. / Main candidate: a semester planner for classes, exams, tests, coursework, deadlines, and a clear today/this-week priority list. |
 | ♫ Атмосфера / Sound | Фоновые звуки, личные плейлисты и таймер воспроизведения. / Ambient sound, personal playlists, playback timer. |
 | ⌘ Удобства Mac / Mac helpers | Выбор стороны Dock, полезные команды мыши и окон, камера-зеркальце по нажатию. / Dock-side choice, useful mouse and window controls, on-demand camera mirror. |
 | ◉ Медиа и документы / Media & documents | Поэтапно изучить простые операции с PDF, Office-файлами, фото и видео. Полноценные редакторы — отдельная большая задача. / Explore basic PDF, Office, photo, and video workflows in stages. Full editors are a separate major effort. |
