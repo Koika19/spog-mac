@@ -6,13 +6,27 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 1. Проверить настройку стороны Dock / Investigate Dock position choice
 
-**Статус / Status: Open — первая задача облачных агентов / first cloud-agent task**
+**Статус / Status: Research recorded — app prototype blocked in current cloud environment / исследование записано, прототип заблокирован текущей облачной средой**
 
 Проверь доступ облака на чтение и запись именно в Koika19/spog-mac. Изучи документированные способы настройки Dock на поддерживаемых macOS: можно ли надёжно выбрать левую/нижнюю/правую сторону, что потребуется для применения, обратимо ли изменение, что делает рестарт Dock и есть ли более безопасный вариант. Не используй неподтверждённые команды и не перезапускай системный процесс скрытно. Отдельно выясни минимальную macOS и поведение на Intel/Apple Silicon. Если способ безопасен и документирован — сделай узкий прототип UI с понятным выбором стороны, описанием эффекта, отменой и проверкой; иначе опиши точный блокер и альтернативу. Обнови журнал и открой черновой PR только если запись и нужная среда проверены. Не делать другие модули в этом запуске.
 
 Research documented ways to choose the Dock's left/bottom/right position on supported macOS. Check application steps, reversibility, Dock restart effects, and safer options. Do not rely on undocumented commands or silently restart a system process. Determine minimum macOS and Intel/Apple Silicon behavior. If a safe documented route exists, build a narrow UI prototype with a clear side selector, impact explanation, undo, and verification; otherwise record the blocker and alternative. Update the diary and open a draft PR only if write access and validation are confirmed. Do not build other modules in this run.
 
 **Готово, когда / Done when:** есть подтверждённый источник/проба для способа, точный минимум ОС, проверенный diff/сборка при доступности, независимое ревью или явно записанный блокер. PR — черновой; автоматического слияния нет.
+
+
+
+**Результат исследования / Research result (2026-12-15):**
+
+- Доступ подтверждён: репозиторий виден через GitHub; метаданные GitHub показывают права записи администратора. Ветка `codex/dock-position-investigation-2026-12-15` создана для фиксации результата.
+- Apple документирует ручной выбор стороны в «Системные настройки → Рабочий стол и Dock»: слева, снизу или справа. Возврат к прежней стороне доступен через тот же пункт настроек. Руководство Apple не предписывает перезапуск Dock.
+- Публичная документация `NSDockTile` описывает содержимое плитки приложения в Dock, но не предоставляет документированную настройку глобального положения Dock. Поэтому автоматическое переключение из приложения не реализуется этим подтверждённым API. Безопасная альтернатива — показать шаги и открыть настройки только через документированный URL, если Apple документирует такой URL; в этой проверке такой URL не подтверждён.
+- Apple не указывает в проверенных руководствах минимальную macOS. Поведение на Intel и Apple Silicon отдельно не проверено. Не заявлять минимум или архитектурную совместимость по предположению.
+- Текущая облачная машина — Linux x86_64; `xcodebuild` и `swift` недоступны. Сборка и проверка Mac-приложения здесь невозможны. Узкий UI-прототип и PR с кодом не делались.
+
+**Источники / Sources:** [Apple: Change Desktop & Dock settings](https://support.apple.com/guide/mac-help/change-dock-settings-mchlp1119/mac), [Apple: Use the Dock](https://support.apple.com/guide/mac-help/use-the-dock-on-mac-mh35859/mac), [Apple Developer: NSDockTile](https://developer.apple.com/documentation/appkit/nsdocktile).
+
+**Блокер / Blocker:** для кода, сборки и проверки требуется macOS/Xcode runner, а автоматическое изменение положения Dock не подтверждено публичным AppKit API. Следующий безопасный шаг — только документальная подсказка к стандартной панели настроек, после появления проверяемой macOS-сборки.
 
 ## 2. Исследовать студентов и начинающих пользователей / Research students and novice users
 
