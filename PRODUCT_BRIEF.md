@@ -83,3 +83,10 @@ Start with Mac. The minimum macOS must be selected through build and compatibili
 
 The owner also requested Dock-side choice, short smooth animations, optional Liquid Glass, quote cards, photo/video/PDF/Word/Excel features, and an equalizer. These are candidates to study individually for feasibility, licensing, file safety, resource use, and demand. See FEATURE_ROADMAP and SECURITY.
 
+
+## Главный кандидат для студентов / Primary student workflow candidate
+
+Планер должен помогать студенту быстро понять, что происходит в текущем семестре: список предметов; отдельные экзамены и зачёты; курсовые, проекты и другие задания; сроки, важность и статус; простой обзор «сегодня» и «на этой неделе». Добавление предмета или срока должно быть коротким и объяснённым. Не превращать первый экран в сложную систему управления проектами. Сначала проверить этот сценарий со студентами; это пока продуктовый приоритет владельца, а не уже реализованный функционал.
+
+The planner should help a student quickly understand the current semester: courses; exams and tests; coursework, projects, and assignments; deadlines, importance, and status; and a clear today/this-week view. Adding a course or deadline should be quick and guided. Do not turn the home screen into a complex project-management system. Validate this workflow with students first; it is the owner's product priority, not an implemented feature.
+
