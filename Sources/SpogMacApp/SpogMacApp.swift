@@ -57,6 +57,7 @@ struct SpogMacApp: App {
                     Button("Добавить / Add") {
                         addTask()
                     }
+                    .disabled(!canSaveToStorage)
                 }
 
                 HStack {
@@ -87,6 +88,7 @@ struct SpogMacApp: App {
                             }
                         }
                         .frame(width: 150)
+                        .disabled(!canSaveToStorage)
                     }
                 }
             }
