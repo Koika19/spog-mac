@@ -189,12 +189,20 @@ public enum SemesterPlannerStore {
         } catch {
             let backupURL = url.deletingLastPathComponent()
                 .appendingPathComponent("planner.corrupted-\(Int(Date().timeIntervalSince1970)).json")
-            try? data.write(to: backupURL, options: .atomic)
-            return PlannerLoadResult(
-                planner: SemesterPlanner(semesterName: defaultSemester),
-                warning: "Файл расписания повреждён. Копия сохранена в \(backupURL.lastPathComponent).",
-                backupURL: backupURL
-            )
+            do {
+                try data.write(to: backupURL, options: .atomic)
+                return PlannerLoadResult(
+                    planner: SemesterPlanner(semesterName: defaultSemester),
+                    warning: "Файл расписания повреждён. Копия сохранена в \(backupURL.lastPathComponent).",
+                    backupURL: backupURL
+                )
+            } catch let backupError {
+                return PlannerLoadResult(
+                    planner: SemesterPlanner(semesterName: defaultSemester),
+                    warning: "Файл расписания повреждён; не удалось сохранить резервную копию: \(backupError.localizedDescription)",
+                    backupURL: nil
+                )
+            }
         }
     }
 

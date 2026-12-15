@@ -9,7 +9,9 @@ struct SpogMacApp: App {
     @State private var title = ""
     @State private var kind: AssessmentKind = .exam
     @State private var dueDate = Date()
+    @State private var showAllTasks = false
     @State private var statusMessage: String?
+    @State private var isError = false
 
     private let storageURL: URL
 
@@ -20,10 +22,15 @@ struct SpogMacApp: App {
         let loaded = SemesterPlannerStore.loadResult(from: url)
         _planner = State(initialValue: loaded.planner)
         _statusMessage = State(initialValue: loaded.warning)
+        _isError = State(initialValue: loaded.warning != nil)
+    }
+
+    private var visibleTasks: [StudyTask] {
+        showAllTasks ? planner.tasks.sorted { $0.dueDate < $1.dueDate } : planner.priorityTasks(from: Date())
     }
 
     var body: some Scene {
-        WindowGroup("Spog Mac — Планер семестра") {
+        WindowGroup("Spog Mac — Планер семестра / Semester Planner") {
             VStack(alignment: .leading, spacing: 12) {
                 Text(planner.semesterName)
                     .font(.title2.bold())
@@ -31,13 +38,13 @@ struct SpogMacApp: App {
                 if let statusMessage {
                     Text(statusMessage)
                         .font(.callout)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(isError ? .red : .secondary)
                 }
 
                 HStack {
-                    TextField("Предмет", text: $course)
-                    TextField("Задание (экзамен, зачёт, курсовая)", text: $title)
-                    Picker("Тип", selection: $kind) {
+                    TextField("Предмет / Course", text: $course)
+                    TextField("Задание / Task", text: $title)
+                    Picker("Тип / Type", selection: $kind) {
                         ForEach(AssessmentKind.allCases, id: \.self) { item in
                             Text(item.displayTitle).tag(item)
                         }
@@ -45,15 +52,19 @@ struct SpogMacApp: App {
                     .frame(width: 130)
                     DatePicker("", selection: $dueDate, displayedComponents: .date)
                         .labelsHidden()
-                    Button("Добавить") {
+                    Button("Добавить / Add") {
                         addTask()
                     }
                 }
 
-                Text("Важное на ближайшие 7 дней")
-                    .font(.headline)
+                HStack {
+                    Text(showAllTasks ? "Все задания / All tasks" : "Ближайшие 7 дней / Next 7 days")
+                        .font(.headline)
+                    Spacer()
+                    Toggle("Показать все / Show all", isOn: $showAllTasks)
+                }
 
-                List(planner.priorityTasks(from: Date())) { task in
+                List(visibleTasks) { task in
                     HStack {
                         VStack(alignment: .leading) {
                             Text("\(task.course) — \(task.title) (\(task.kind.displayTitle))")
@@ -78,7 +89,7 @@ struct SpogMacApp: App {
                 }
             }
             .padding()
-            .frame(minWidth: 720, minHeight: 420)
+            .frame(minWidth: 760, minHeight: 440)
         }
     }
 
@@ -86,17 +97,22 @@ struct SpogMacApp: App {
         let task = StudyTask(course: course, title: title, kind: kind, dueDate: dueDate)
         do {
             try planner.addTaskValidated(task)
-            statusMessage = nil
+            isError = false
+            statusMessage = "Добавлено / Added: \(task.course) — \(task.title)"
             title = ""
             savePlanner()
         } catch AddTaskError.emptyCourse {
-            statusMessage = "Укажите название предмета."
+            isError = true
+            statusMessage = "Укажите название предмета / Enter a course name."
         } catch AddTaskError.emptyTitle {
-            statusMessage = "Укажите название задания."
+            isError = true
+            statusMessage = "Укажите название задания / Enter a task title."
         } catch AddTaskError.duplicate {
-            statusMessage = "Такое задание уже есть в списке."
+            isError = true
+            statusMessage = "Такое задание уже есть / Duplicate task."
         } catch {
-            statusMessage = "Не удалось добавить задание: \(error.localizedDescription)"
+            isError = true
+            statusMessage = "Ошибка / Error: \(error.localizedDescription)"
         }
     }
 
@@ -104,7 +120,8 @@ struct SpogMacApp: App {
         do {
             try SemesterPlannerStore.save(planner, to: storageURL)
         } catch {
-            statusMessage = "Не удалось сохранить расписание: \(error.localizedDescription)"
+            isError = true
+            statusMessage = "Не удалось сохранить / Save failed: \(error.localizedDescription)"
         }
     }
 }
