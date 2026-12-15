@@ -1,5 +1,9 @@
 # Spog Mac
 
+<p align="center"><img src="assets/spog-mac-icon.png" alt="Spog Mac — временная иконка" width="168"></p>
+
+<p align="center"><strong>Меньше трения в ежедневной работе на Mac.</strong><br><em>Less friction in everyday Mac work.</em></p>
+
 **Рабочее название.** Нативное приложение для Mac, которое превращает повторяющиеся повседневные задачи в простые и быстрые действия.
 
 **Working title.** A native Mac app that makes recurring everyday tasks simple and quick.
@@ -26,14 +30,16 @@ Names are provisional. Before release, we will test how easy they are to pronoun
 
 ## Текущий этап / Current stage
 
-**Исследование проблемы и рынка.** Направление MVP, аудитория и цена ещё не подтверждены. Не добавляй код продукта, пока очередь задач не даст проверенную проблему и критерии успеха.
+**Идёт проверка направления и подготовка первого небольшого прототипа.** Пользователь выбрал семейство Spog, модульный подход, поддержку старых Mac и широкий список кандидатов. Аудитория, конкретный MVP, цена, производительность и спрос ещё не подтверждены.
 
-**Problem and market research.** The MVP direction, audience, and price are not validated yet. Do not add product code until the task queue contains a validated problem and success criteria.
+**Research and first prototype planning are in progress.** The owner chose the Spog family, modular design, support for older Macs, and a broad candidate list. The audience, MVP, price, performance, and demand are not validated yet.
 
-- [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) — цель и гипотезы / goals and hypotheses
-- [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — аналоги и пользовательские запросы / alternatives and user requests
-- [TASKS.md](TASKS.md) — очередность работы / work queue
-- [AGENTS.md](AGENTS.md) — правила работы / agent instructions
+- [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) — очередность от простого к сложному / phased roadmap
+- [PROJECT_LOG.md](PROJECT_LOG.md) — решения и передача контекста в новый чат / portable project diary and handoff
+- [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) — цели, аудитория и гипотезы / goals, audience, hypotheses
+- [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — аналоги и пользовательские сигналы / alternatives and user signals
+- [TASKS.md](TASKS.md) — ближайшие задачи агентов / agent queue
+- [AGENTS.md](AGENTS.md) — правила исследования и разработки / agent rules
 
 ## Принципы / Principles
 
