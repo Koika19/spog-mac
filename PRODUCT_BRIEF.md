@@ -53,3 +53,14 @@ Do not publish invented TAM/SAM/SOM, pricing, conversion, or revenue forecasts. 
 Если выбранный сценарий затрагивает буфер обмена, экран, файлы или активное окно, заранее изучи чувствительность данных и технические ограничения macOS. Нужны понятные разрешения, обработка на устройстве по возможности, исключение секретов, видимая пауза и очистка данных.
 
 If the chosen workflow touches clipboard, screen, files, or the active window, first assess data sensitivity and macOS constraints. Use clear permission prompts, on-device processing where possible, secret exclusions, a visible pause, and deletion controls.
+
+
+## Запрошенные модули и языки / Requested modules and languages
+
+Владелец рассматривает модульное приложение с почасовым планером, календарём и Markdown-заметками; локальными рабочими звуками и DJ-плейлистами; мини-зеркальцем камеры по нажатию; утилитами мыши/Mission Control; опциональной локальной историей буфера; эквалайзером с пресетами по приложениям; и простым AI-помощником, работающим только по запросу. Можно отключать ненужные модули. Это очередь кандидатов, а не обязательный объём первого релиза; порядок и технические ограничения записаны в [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md).
+
+The owner is considering a modular app with an hourly planner, calendar and Markdown notes; local work sounds and DJ playlists; an on-demand camera mirror; mouse/Mission Control utilities; optional local clipboard history; app-specific equalizer presets; and a simple on-demand AI helper. Unwanted modules should be disableable. This is a candidate list, not the scope of the first release; see the roadmap for order and technical constraints.
+
+Сохранять русский и английский; целевые дополнительные локали: турецкий, армянский, французский, немецкий, португальский, испанский, японский, китайский и корейский. В roadmap записаны региональные варианты и следующая возможная волна локалей. Переводы выпускать по мере готовности и проверки носителями языка.
+
+Keep Russian and English; requested additional locales are Turkish, Armenian, French, German, Portuguese, Spanish, Japanese, Chinese, and Korean. The roadmap specifies regional variants and a possible next wave. Ship translations only when reviewed by native speakers.
