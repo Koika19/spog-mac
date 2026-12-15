@@ -1,37 +1,53 @@
 # Очередь задач / Agent task queue
 
-Начинай каждый запуск с [PROJECT_LOG.md](PROJECT_LOG.md), затем проверь [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) и правила в [AGENTS.md](AGENTS.md). Бери верхнюю доступную задачу; закрывай её фактами, проверками и ссылкой до перехода к следующей. Каждый запуск — один ограниченный результат, без расходования платных API.
+Владелец хочет простое приложение для студентов и людей, которые не хотят разбираться в технике: сначала Mac, затем — если проверка и ресурсы позволят — Windows, Linux, Android, iOS и iPadOS. Начинай с PROJECT_LOG.md, затем читай FEATURE_ROADMAP.md, SECURITY.md и AGENTS.md. Один запуск — один ограниченный результат. Не заявляй о реализованных функциях без кода и проверок.
 
-Start each run with the project diary and roadmap. Take the highest available task; record evidence, checks, and links before moving on. One bounded deliverable per run; no paid API use.
+The owner wants an approachable app for students and less technical users: Mac first, then possibly Windows, Linux, Android, iOS, and iPadOS if validated and feasible. Start with the project diary, roadmap, security plan, and agent rules. One bounded deliverable per run; never claim a feature exists without code and checks.
 
-## 1. Подготовить первый прототип / Prepare the first prototype
+## 1. Проверить настройку стороны Dock / Investigate Dock position choice
 
 **Статус / Status: Open — первая задача облачных агентов / first cloud-agent task**
 
-Проверь, что облачная среда действительно может читать и писать в `Koika19/spog-mac`. Изучи актуальные аналоги и публичные запросы именно для планера/заметок и набора Mac-утилит; сверь доступную сборку Swift/macOS, старые версии ОС и Intel/Apple Silicon. По результатам выбери самый понятный небольшой ежедневный сценарий. Подготовь минимальный оригинальный прототип нативного Spog Mac: оболочка с отключаемыми модулями и один проверяемый сценарий (кандидаты — гибкий фокус-таймер и напоминание о перерыве для глаз, либо локальный почасовой планер; выбрать после исследования). Не делай полное приложение и не добавляй фоновые запросы/службы. Если облако не может собрать/запустить macOS-приложение, прямо зафиксируй ограничение и не заявляй, что оно проверено. Попроси независимого агента проверить diff; открой черновой PR в `spog-mac`, если запись и нужные проверки действительно доступны.
+Проверь доступ облака на чтение и запись именно в Koika19/spog-mac. Изучи документированные способы настройки Dock на поддерживаемых macOS: можно ли надёжно выбрать левую/нижнюю/правую сторону, что потребуется для применения, обратимо ли изменение, что делает рестарт Dock и есть ли более безопасный вариант. Не используй неподтверждённые команды и не перезапускай системный процесс скрытно. Отдельно выясни минимальную macOS и поведение на Intel/Apple Silicon. Если способ безопасен и документирован — сделай узкий прототип UI с понятным выбором стороны, описанием эффекта, отменой и проверкой; иначе опиши точный блокер и альтернативу. Обнови журнал и открой черновой PR только если запись и нужная среда проверены. Не делать другие модули в этом запуске.
 
-**Готово, когда / Done when:** в самом PR указаны источники, выбранный сценарий и почему он первый, точная версия/macOS-среда проверок, пройденные тесты, неподтверждённые места и следующий шаг. PR остаётся черновиком; автоматического слияния нет.
+Research documented ways to choose the Dock's left/bottom/right position on supported macOS. Check application steps, reversibility, Dock restart effects, and safer options. Do not rely on undocumented commands or silently restart a system process. Determine minimum macOS and Intel/Apple Silicon behavior. If a safe documented route exists, build a narrow UI prototype with a clear side selector, impact explanation, undo, and verification; otherwise record the blocker and alternative. Update the diary and open a draft PR only if write access and validation are confirmed. Do not build other modules in this run.
 
-## 2. Основа локализации / Localization foundation
+**Готово, когда / Done when:** есть подтверждённый источник/проба для способа, точный минимум ОС, проверенный diff/сборка при доступности, независимое ревью или явно записанный блокер. PR — черновой; автоматического слияния нет.
 
-**Статус / Status: Open — после первого UI-прототипа / after first UI prototype**
-
-Заложить локализуемые строки, plural forms, форматирование дат/времени, доступные подписи и fallback locale. Сохранить RU/EN и заранее определить полный список целевых локалей из FEATURE_ROADMAP. Не переводить незакреплённые UI-строки и не называть машинный перевод проверенным.
-
-**Готово, когда / Done when:** нет захардкоженных пользовательских строк в первом сценарии; локали/фоллбек проверены автоматикой; подготовлена таблица полноты перевода.
-
-## 3. Проверить MVP-кандидат с владельцем / Validate the MVP candidate with the owner
+## 2. Исследовать студентов и начинающих пользователей / Research students and novice users
 
 **Статус / Status: Open**
 
-Проведи первичный анализ частоты проблемы и пяти аналогов из независимых актуальных источников. Подготовь короткие вопросы пользователям; не связывайся с ними от имени владельца. Сохрани обезличенные ответы только после того, как владелец сам их получит. Предложи один сценарий, критерии продолжения/отказа и отличия от конкурентов.
+Сравни базовые повседневные задачи студентов и людей, которым важна простота настройки. Сверь наборы всё-в-одном и отдельные приложения, реальные отзывы о перегруженности и желаемой простоте. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Отдельно изучай женщин и потребности доступности, но не делай выводов по единичным сигналам или профилю автора.
 
-**Готово, когда / Done when:** есть evidence table со ссылками/датами/ограничениями и пользовательский сценарий; владелец подтвердил выбор или попросил другой.
+Compare everyday student and less technical user tasks; review all-in-one suites and focused apps; record real feedback about setup complexity. Do not invent interviews or contact users on the owner's behalf. Include women and accessibility needs in research without generalizing from isolated signals or profile images.
 
-## 4. Добавлять модули по одному / Add modules one at a time
+**Готово, когда / Done when:** evidence table с источником, датой, сценарием и ограничениями выборки; один сценарий для проверки; список неизвестного.
 
-**Статус / Status: Backlog**
+## 3. Зафиксировать матрицу платформ / Establish platform support matrix
 
-Порядок кандидатов, сложности, OS-ограничений и acceptance criteria см. в FEATURE_ROADMAP.md: гибкий фокус-таймер/перерывы для глаз; планер/заметки; звуки и локальные плейлисты; камера-зеркальце; мышь и Mission Control; история буфера; per-app EQ; AI-помощник. Не выдавать Pomodoro за единственный научно лучший режим и не обещать улучшение зрения. Не начинать следующий модуль, пока предыдущий не имеет работающего сценария, проверки и записи в журнале. EQ требует ранней отдельной технической проверки, даже если его реализация идёт поздно.
+**Статус / Status: Open**
 
-**Готово, когда / Done when:** для каждого выбранного модуля есть точные критерии, выключенное состояние не расходует ресурсы, разрешения/privacy и совместимость задокументированы, проверки реально выполнены.
+Для Mac установить обоснованный минимум macOS, версию Xcode/Swift и Intel/Apple Silicon на основании реальной сборки и проверок. Позже отдельно исследовать Windows, Linux, Android, iOS и iPadOS; телефонные/планшетные потоки должны учитывать маленькие экраны и отличаться от desktop UI. Не обещать поддержку без реального build/test.
+
+For Mac, identify a justified minimum macOS, Xcode/Swift version, Intel and Apple Silicon based on actual builds and tests. Later investigate Windows, Linux, Android, iOS, and iPadOS separately; mobile/tablet workflows should fit small screens rather than copy desktop UI. Do not claim support without builds and tests.
+
+**Готово, когда / Done when:** таблица поддерживаемых/планируемых систем с фактическими доказательствами, минимумом для каждого модуля и пробелами.
+
+## 4. Первый основной сценарий и прототип / First core workflow and prototype
+
+**Статус / Status: Open — после исследования / after research**
+
+Выбрать один небольшой сценарий (кандидаты в roadmap: фокус/перерыв, простой планер/заметка, Dock-side helper) по публичным данным и простому пользовательскому пути. Сначала построить оригинальный минимальный нативный прототип. Не пытаться сразу сделать редакторы Word/Excel/Photoshop или видео. Следовать SECURITY.md, учитывать простоту для нетехнического пользователя и отключаемость модулей.
+
+Choose one small workflow (roadmap candidates include focus/breaks, simple planner/notes, or a Dock-side helper) using public evidence and a clear user path. Build an original minimal native prototype first. Do not attempt Word/Excel/Photoshop or video editor equivalents in this task. Follow SECURITY.md, make the first-use path approachable, and keep modules disableable.
+
+**Готово, когда / Done when:** один сценарий проходит от начала до результата; есть реальная сборка/проверки, ограничения, независимое ревью и запись в дневнике. Черновой PR только при подтверждённом доступе.
+
+## Дальше / Later
+
+- Основу локализации RU/EN, затем остальные языки волнами с проверкой носителями.
+- Почасовой планер, заметки и цитаты.
+- Фото/видео/PDF/Office — сначала ограниченные операции и проверка безопасности/лицензий; полноценные редакторы отдельно.
+- Остальные платформы — после проверки Mac-сценария и переносимости.
+- Полный порядок модулей и критерии: FEATURE_ROADMAP.md.
