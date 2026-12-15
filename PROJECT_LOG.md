@@ -81,6 +81,12 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 
 The owner wants one approachable app for basic everyday tasks so students and beginners do not need to install and learn many separate tools. README and Product Brief state this clearly while distinguishing the goal from validated demand. Advanced PDF/Word/Excel/photo/video editors and system features remain later candidates, not an automatic first-release scope.
 
+### 2026-12-15 — убрана неудачная анимация из README / rough animation removed
+
+После просмотра пользователь отметил, что S-лента выглядит неровно. Удалены ссылка на концептуальную SVG-анимацию из README и сам assets/spog-intro.svg. README оставляет только временную иконку и прямо говорит, что GIF с интерфейсом будет после появления проверенного прототипа. Реального UI и GIF сейчас нет.
+
+After review, the owner said the ribbon animation looked crooked. Removed the SVG animation from the README and deleted assets/spog-intro.svg. README now keeps the temporary icon and says a real interface GIF should come after a validated prototype. There is no app UI or GIF yet.
+
 ## Формат следующей записи / Next log entry format
 
 Добавляй новую запись сверху с датой, задачей/ответственным агентом, точными изменёнными файлами, источниками, командами/результатами проверок, ограничениями, ссылкой на PR или точным блокером и следующим действием владельца. Не переписывай старые итоги как будто работа была сделана позже.
