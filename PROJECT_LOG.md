@@ -95,6 +95,12 @@ The owner clarified that the key idea is a simple student planner: current-semes
 
 Облачному агенту отправлено новое указание: переключить первый прототип с проверки стороны Dock на планер семестра. Dock остаётся backlog. Проверить фактический ответ агента до заявления, что он переключился.
 
+### Уточнение: «Постановщик» — Stage Manager, не Dock / clarification
+
+Пользователь прислал скрин настроек macOS Stage Manager и уточнил, что просит менять расположение ленты окон/приложений Stage Manager. Ранее это ошибочно записали как изменение позиции Dock; исправлено в README, Product Brief, roadmap, TASKS и issue-контексте. [Руководство Apple](https://support.apple.com/en-ie/guide/mac-help/mchl534ba392/27/mac/27) описывает ленту слева и не перечисляет отдельную настройку стороны. [Стороннее руководство Mac Field Guide](https://macfieldguide.com/spaces/stage-manager-not-working/) сообщает, что Stage Manager переходит вправо, если Dock поставить слева. Нужно проверить на устройстве; этот обход меняет и Dock. В TASKS это ограниченный follow-up после планера, с обязательным раскрытием побочного эффекта.
+
+The user shared macOS Stage Manager settings and clarified they mean moving the Stage Manager app/window strip. The earlier Dock interpretation was wrong and has been corrected across README, Product Brief, roadmap, task queue, and task context. Apple's guide documents the strip on the left without a separate side control; a third-party Mac Field Guide says it shifts right when the Dock is placed on the left. Verify on device; that workaround also moves the Dock. The task remains a limited follow-up after the student planner with the side effect disclosed.
+
 ## Формат следующей записи / Next log entry format
 
 Добавляй новую запись сверху с датой, задачей/ответственным агентом, точными изменёнными файлами, источниками, командами/результатами проверок, ограничениями, ссылкой на PR или точным блокером и следующим действием владельца. Не переписывай старые итоги как будто работа была сделана позже.
