@@ -4,12 +4,19 @@ on:
   pull_request:
     branches:
       - main
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
 
+concurrency:
+  group: swift-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  core-tests:
     runs-on: ubuntu-latest
     container: swift:6.0
     timeout-minutes: 10
@@ -18,5 +25,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run Swift tests
-        run: swift test
+      - name: Build core and run core tests
+        run: |
+          swift build --target SpogMacCore
+          swift test
+
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build and test on macOS
+        run: |
+          swift build
+          swift test

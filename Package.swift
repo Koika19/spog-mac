@@ -8,9 +8,14 @@ let package = Package(
     ],
     products: [
         .library(name: "SpogMacCore", targets: ["SpogMacCore"]),
+        .executable(name: "SpogMacApp", targets: ["SpogMacApp"]),
     ],
     targets: [
         .target(name: "SpogMacCore"),
+        .executableTarget(
+            name: "SpogMacApp",
+            dependencies: ["SpogMacCore"]
+        ),
         .testTarget(name: "SpogMacCoreTests", dependencies: ["SpogMacCore"]),
     ]
 )
