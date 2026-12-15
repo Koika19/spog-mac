@@ -12,9 +12,9 @@ This is an ambition, not a validated advantage or guarantee of commercial succes
 
 ## Пользователь / Audience
 
-Пока открытый вопрос. Исследуй Mac-пользователей по миру, включая пользователей из СНГ, но не предполагай, что одна аудитория представляет весь рынок. Для каждой группы проверь язык, устройство, регулярную задачу, нынешнее решение и причину сменить его.
+Основной задуманный пользователь — студент или человек, который не хочет разбираться в технике и собирать по отдельности множество программ для обычных задач. Spog должен вести человека простыми шагами: открыть нужный инструмент, сделать дело и закрыть его без сложной настройки. Это выбранный владельцем целевой образ, но его распространённость и неудовлетворённость нынешними решениями ещё нужно проверить. Исследуй Mac-пользователей по миру, включая СНГ; отдельно изучай студентов, начинающих пользователей и разные рабочие привычки, не делая выводов о целых группах по единичным сообщениям.
 
-Still open. Research Mac users globally, including CIS users, without assuming one group represents the whole market. For each segment, check language, device, recurring task, current solution, and reason to switch.
+The intended primary user is a student or someone who does not want to learn technical details or assemble many separate apps for everyday tasks. Spog should guide the person through simple steps: open the right tool, get the task done, and move on without complex setup. This is the owner's chosen audience direction, not yet validated demand. Research Mac users worldwide, including CIS users; study students, less technical users, and different work styles without generalizing from isolated posts.
 
 ## Рабочие гипотезы / Working hypotheses
 
@@ -64,3 +64,22 @@ The owner is considering a modular app with a flexible focus timer, general coun
 Сохранять русский и английский; целевые дополнительные локали: турецкий, армянский, французский, немецкий, португальский, испанский, японский, китайский и корейский. В roadmap записаны региональные варианты и следующая возможная волна локалей. Переводы выпускать по мере готовности и проверки носителями языка.
 
 Keep Russian and English; requested additional locales are Turkish, Armenian, French, German, Portuguese, Spanish, Japanese, Chinese, and Korean. The roadmap specifies regional variants and a possible next wave. Ship translations only when reviewed by native speakers.
+
+## Простота и единый набор / Simplicity and one app
+
+Цель — помочь обычному пользователю обходиться меньшим числом программ для базовых дел: таймер, план дня, простая заметка, базовое действие с документом или медиа. Не перегружать новичка всем набором сразу: понятная стартовая страница, короткие объяснения, поиск, разумные значения по умолчанию и отключаемые модули. Продвинутые редакторы остаются отдельным исследованием и не должны утяжелить базовую установку.
+
+The goal is to help everyday users use fewer apps for basic tasks: a timer, daily plan, simple note, or basic document/media action. Do not overwhelm beginners with every tool at once: use a clear home screen, short explanations, search, sensible defaults, and disableable modules. Advanced editors need separate research and must not bloat the basic install.
+
+## Платформы и минимум системы / Platforms and OS baseline
+
+Начать с Mac. Точную минимальную macOS ещё нужно выбрать по сборке и тестам; агенты должны проверить Intel и Apple Silicon и записать минимум для каждого модуля. В перспективе владелец хочет изучить Windows, Linux, Android, iOS и iPadOS. Телефонные и планшетные версии могут иметь отдельные короткие сценарии. Никакая из этих дополнительных платформ пока не реализована и не гарантирована.
+
+Start with Mac. The minimum macOS must be selected through build and compatibility checks; agents must check Intel and Apple Silicon and document module-level limits. Longer term, the owner wants to investigate Windows, Linux, Android, iOS, and iPadOS. Phone and tablet editions may focus on shorter workflows. None of these additional platforms is implemented or guaranteed yet.
+
+## Дополнительные идеи / Additional ideas
+
+Владелец также запросил настройку стороны Dock, плавные короткие анимации, необязательный Liquid Glass, цитаты, фото/видео/PDF/Word/Excel-функции, а также эквалайзер. Это пожелания для изучения: проверять отдельно техническую возможность, лицензию, безопасность файлов, нагрузку и спрос. См. FEATURE_ROADMAP и SECURITY.
+
+The owner also requested Dock-side choice, short smooth animations, optional Liquid Glass, quote cards, photo/video/PDF/Word/Excel features, and an equalizer. These are candidates to study individually for feasibility, licensing, file safety, resource use, and demand. See FEATURE_ROADMAP and SECURITY.
+
