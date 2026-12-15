@@ -1,44 +1,51 @@
-# Mac Utility Suite
+# Spog Mac
 
-**Рабочее название.** Нативный набор утилит для macOS, который мы хотим сделать удобнее существующих решений и доступным пользователям по всему миру.
+**Рабочее название.** Нативное приложение для Mac, которое превращает повторяющиеся повседневные задачи в простые и быстрые действия.
 
-**Working title.** A native macOS utility app aiming to make everyday Mac workflows easier, with an affordable product for users worldwide.
+**Working title.** A native Mac app that makes recurring everyday tasks simple and quick.
 
-> CmdPlus is an inspiration and a market reference, not a codebase to copy. We will build our own product and test each differentiator with users before expanding scope.
->
-> CmdPlus — источник вдохновения и рыночный ориентир, а не кодовая база для копирования. Мы создаём свой продукт и проверяем отличия на пользователях, прежде чем расширять объём.
+## Цель / Goal
 
-## Product goal / Цель
+Создать удобный и доступный по цене продукт для пользователей по всему миру. Spog должен выигрывать качеством ежедневного опыта: быстрое управление, понятные настройки, надёжность, приватность и лёгкая установка.
 
-Build a genuinely useful Mac app that people choose because it saves time in recurring workflows, feels intuitive, respects privacy, and costs little enough to be an easy decision.
+Build a convenient, affordable product for users worldwide. Spog should win through the quality of everyday use: fast controls, clear settings, reliability, privacy, and easy installation.
 
-Создать действительно полезное приложение для Mac, которое выбирают за экономию времени в регулярных задачах, понятное управление, уважение к приватности и доступную цену.
+Это не обещание «самого лучшего» и не список функций наугад. Сначала найдём повторяющуюся проблему, которую существующие решения закрывают плохо, затем проверим её на пользователях и сделаем небольшой отличный MVP.
 
-We are not trying to win by shipping the longest list of modules. We will find a real unmet need, make the smallest excellent solution, and earn the right to add more.
+This is not a claim that we are already “the best,” or a guessed feature list. First we will find a recurring problem that existing solutions handle poorly, validate it with users, and build a small, excellent MVP.
 
-Мы не соревнуемся длиной списка функций. Сначала найдём нерешённую задачу, сделаем для неё небольшое, но отличное решение и только потом будем расширять продукт.
+## Семейство приложений Spog / The Spog app family
 
-## Current stage / Текущий этап
+**Spog** — имя семейства. Название каждого отдельного приложения будет включать отличающее его слово: например, **Spog Mac** для этого продукта, а другие приложения позже получат собственные названия вида **Spog + функция**.
 
-**Research and problem validation — no product direction or pricing is validated yet.**
+**Spog** is the family name. Each standalone app will use a distinct qualifier: for example, **Spog Mac** for this product, while future apps can use **Spog + function**.
 
-**Исследование и проверка проблемы — направление продукта и цена пока не подтверждены.**
+Названия пока рабочие. Перед релизом проверим, легко ли их произносить и искать на международных рынках и нет ли конфликтов товарных знаков.
 
-Start with [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md), [TASKS.md](TASKS.md), and [AGENTS.md](AGENTS.md).
+Names are provisional. Before release, we will test how easy they are to pronounce and find internationally and check for trademark conflicts.
 
-Начинай с [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md), [TASKS.md](TASKS.md) и [AGENTS.md](AGENTS.md).
+## Текущий этап / Current stage
 
-## Principles / Принципы
+**Исследование проблемы и рынка.** Направление MVP, аудитория и цена ещё не подтверждены. Не добавляй код продукта, пока очередь задач не даст проверенную проблему и критерии успеха.
 
-- Native, responsive, keyboard-friendly Mac experience. / Нативный, отзывчивый интерфейс для Mac с удобным управлением клавиатурой.
-- Local-first handling of sensitive content; permissions are explained and optional where possible. / Чувствительные данные обрабатываются локально; разрешения объясняются и по возможности запрашиваются только для нужных функций.
-- Russian and English from the start; plan for a global audience. / Русский и английский с самого начала; продукт рассчитан на мировой рынок.
-- Affordable pricing is a goal, not a guess: test willingness to pay before setting a price. / Доступная цена — цель, а не догадка: проверяем готовность платить до выбора цены.
-- Evidence before features; small scope before a large suite. / Сначала факты, потом функции; сначала небольшой сценарий, потом большой набор.
-- Never copy another project's code, design assets, brand, or text. Check licenses and create original implementation. / Не копировать код, дизайн, бренд и тексты других проектов. Проверять лицензии и писать собственную реализацию.
+**Problem and market research.** The MVP direction, audience, and price are not validated yet. Do not add product code until the task queue contains a validated problem and success criteria.
 
-## Contributing / Вклад в проект
+- [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) — цель и гипотезы / goals and hypotheses
+- [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — аналоги и пользовательские запросы / alternatives and user requests
+- [TASKS.md](TASKS.md) — очередность работы / work queue
+- [AGENTS.md](AGENTS.md) — правила работы / agent instructions
 
-Read [AGENTS.md](AGENTS.md) before research or implementation. Do not treat a successful build or a long feature list as proof of product-market fit.
+## Принципы / Principles
 
-Перед исследованием или разработкой прочитай [AGENTS.md](AGENTS.md). Успешная сборка и большой список функций не доказывают, что продукт нужен рынку.
+- Сначала польза и удобство, потом ширина набора функций. / Validate usefulness and usability before expanding the feature set.
+- Русский и английский с начала проекта; продукт рассчитан на мировой рынок. / Russian and English from the start; design for a global market.
+- Доступная цена — цель; конкретную модель и цену проверяем с пользователями. / Affordable pricing is a goal; validate the model and price with users.
+- Чувствительные данные по возможности остаются на устройстве; каждое разрешение объясняется. / Keep sensitive data on-device where possible; explain every permission.
+- Никаких выдуманных отзывов, рынка, спроса или результатов интервью. / Never invent reviews, market size, demand, or interview results.
+- Не копировать код, дизайн, тексты и бренд других продуктов. Создавать собственную реализацию. / Do not copy other products’ code, design, writing, or brand. Build an original implementation.
+
+## Работа с проектом / Working on the project
+
+Перед задачей прочитай [AGENTS.md](AGENTS.md) и возьми первую доступную задачу из [TASKS.md](TASKS.md). Результат исследования или реализации должен иметь ссылки, проверяемые критерии и русский и английский текст, где это нужно.
+
+Read [AGENTS.md](AGENTS.md) before starting and take the first available task from [TASKS.md](TASKS.md). Research or implementation must include sources, verifiable acceptance criteria, and Russian and English text where appropriate.
