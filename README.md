@@ -31,7 +31,7 @@ This is a direction we are validating, not a finished product. The goal is to ma
 | ◷ Фокус и отдых / Focus & breaks | Гибкий таймер, необязательный Pomodoro, напоминания о перерыве для глаз. / Flexible timer, optional Pomodoro, eye-rest break reminders. |
 | ▦ Планирование / Planning | Главный кандидат — учебный семестр: предметы, экзамены, зачёты, курсовые, сроки и простой список важного на сегодня/неделю. / Main candidate: a semester planner for classes, exams, tests, coursework, deadlines, and a clear today/this-week priority list. |
 | ♫ Атмосфера / Sound | Фоновые звуки, личные плейлисты и таймер воспроизведения. / Ambient sound, personal playlists, playback timer. |
-| ⌘ Удобства Mac / Mac helpers | Выбор стороны Dock, полезные команды мыши и окон, камера-зеркальце по нажатию. / Dock-side choice, useful mouse and window controls, on-demand camera mirror. |
+| ⌘ Удобства Mac / Mac helpers | Выбор стороны ленты Stage Manager, полезные команды мыши и окон, камера-зеркальце по нажатию. / Stage Manager strip side choice, useful mouse and window controls, on-demand camera mirror. |
 | ◉ Медиа и документы / Media & documents | Поэтапно изучить простые операции с PDF, Office-файлами, фото и видео. Полноценные редакторы — отдельная большая задача. / Explore basic PDF, Office, photo, and video workflows in stages. Full editors are a separate major effort. |
 | ✧ Дополнительно / More | Цитаты-настроения, опциональный Liquid Glass, эквалайзер и AI-помощник — только после проверки спроса, доступности и безопасности. / Quote cards, optional Liquid Glass, equalizer, and AI helper—only after validating demand, feasibility, and safety. |
 
