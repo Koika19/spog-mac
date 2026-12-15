@@ -1,0 +1,38 @@
+name: macOS planner build
+
+on:
+  pull_request:
+    paths:
+      - "Package.swift"
+      - "Sources/**"
+      - "Tests/**"
+      - ".github/workflows/macos-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Swift build (${{ matrix.architecture }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            architecture: Apple Silicon
+          - runner: macos-15-intel
+            architecture: Intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Record macOS and Swift toolchain
+        run: |
+          sw_vers
+          swift --version
+          uname -m
+      - name: Run planner tests
+        run: swift test
+      - name: Build SwiftUI prototype
+        run: swift build --target SpogMac

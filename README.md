@@ -14,6 +14,46 @@
 
 ---
 
+## Прототип планера семестра / Semester planner prototype
+
+В репозитории есть ограниченный SwiftUI-прототип: предметы, экзамены,
+зачёты и курсовые со сроком и статусом, списки «сегодня» и «на этой неделе».
+Примерные записи демонстрационные; новые и изменённые данные хранятся локально
+в `UserDefaults`. Сеть, учётная запись и фоновые задачи не используются.
+
+Собрать и проверить на Mac с установленным Swift:
+
+```sh
+swift test
+swift build --target SpogMac
+swift run SpogMac
+```
+
+GitHub Actions собирает и тестирует прототип на стандартных macOS runner для
+Apple Silicon и Intel. Сам факт успешной сборки на актуальном runner не
+подтверждает запуск на старых версиях macOS; Swift Package объявляет target
+macOS 11, но запуск на macOS 11 отдельно не проверен. Спрос на сценарий также
+не подтверждён.
+
+The repository contains a bounded SwiftUI prototype: courses, exams, tests,
+and coursework with due dates and statuses, plus today and this-week lists.
+Seed entries are synthetic; new and updated data is stored locally in
+`UserDefaults`. No network, account, or background task is used.
+
+Build and test on a Mac with Swift installed:
+
+```sh
+swift test
+swift build --target SpogMac
+swift run SpogMac
+```
+
+GitHub Actions builds and tests the prototype on standard macOS runners for
+Apple Silicon and Intel. A successful build on current runners does not prove
+compatibility with older macOS releases; the Swift Package declares macOS 11
+as its deployment target, but runtime on macOS 11 has not been tested. Demand
+for this workflow remains unvalidated.
+
 ## Идея / The idea
 
 **Spog Mac** — задумка лёгкого рабочего набора для тех, кто хочет открыть одно приложение и быстро найти нужное: собрать учебный семестр, понять что важнее сегодня, запустить таймер, записать мысль или выполнить простое действие на Mac. Не нужно быть техническим специалистом или вручную собирать сложную систему. Человек сможет включить только нужные модули, а остальное убрать.
