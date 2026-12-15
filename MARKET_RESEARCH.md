@@ -4,6 +4,21 @@
 
 **Snapshot: 2026-12-15.** Public evidence only. This is initial research, not a market-size or willingness-to-pay estimate.
 
+
+## Целевая аудитория и «одно приложение» / Audience and one-app hypothesis
+
+**Позиция владельца / Owner's direction:** Spog должен быть особенно понятен студентам и людям, которые не хотят разбираться в технике и предпочитают одно приложение для базовых ежедневных задач. Владелец также попросил рассмотреть приложения для Windows, Linux, Android, iOS и iPadOS после проверки Mac-версии; это будущая гипотеза, не существующий охват.
+
+**Owner's direction:** Spog should be especially approachable for students and people who do not want technical setup and would prefer one app for basic everyday tasks. The owner also wants to explore Windows, Linux, Android, iOS, and iPadOS after the Mac version is validated; this is a future hypothesis, not current platform coverage.
+
+Это описание желаемого пользователя от владельца, а не независимое доказательство массового спроса. В этом первичном просмотре пока нет надёжной выборки с подтверждёнными студентами или начинающими пользователями, позволяющей сказать, чего им всем не хватает. Публичные жалобы на перегруженность приложениями и желание «всё в одном» нужно проверять отдельно на разных аудиториях; единственный пост или отзыв не является достаточным основанием.
+
+This is the owner's intended user profile, not independent evidence of broad demand. This initial review has not yet found a reliable sample of verified students or novice users from which to claim what they all need. Public complaints about app overload or requests for an all-in-one tool must be validated across user groups; one post or review is not enough.
+
+**Следующая проверка / Next validation:** сравнить 5–8 Mac-наборов утилит и узких приложений; собрать публичные отзывы/запросы о простоте установки и обучения; подготовить короткое интервью для студентов и менее технических пользователей. Не связываться с ними от имени владельца. Отдельно проверить женщин, пользователей с разным возрастом и доступностью, но не приписывать предпочтения по полу или аватару; личные пожелания владельца — отдельный сигнал.
+
+Compare 5–8 Mac utility suites and focused apps; collect public feedback about setup and learning effort; prepare short interviews for students and less technical users. Do not contact people on the owner's behalf. Include women, users of different ages, and accessibility needs in future research without inferring preferences from gender or avatars; keep the owner's personal preferences as a separate signal.
+
 ## Наблюдаемые запросы / Observed requests
 
 | Источник и дата | Что сообщил пользователь | Что это доказывает и чего не доказывает |
