@@ -12,6 +12,7 @@ struct SpogMacApp: App {
     @State private var showAllTasks = false
     @State private var statusMessage: String?
     @State private var isError = false
+    private let canSaveToStorage: Bool
 
     private let storageURL: URL
 
@@ -23,6 +24,7 @@ struct SpogMacApp: App {
         _planner = State(initialValue: loaded.planner)
         _statusMessage = State(initialValue: loaded.warning)
         _isError = State(initialValue: loaded.warning != nil)
+        self.canSaveToStorage = loaded.canOverwriteStorage
     }
 
     private var visibleTasks: [StudyTask] {
@@ -117,6 +119,11 @@ struct SpogMacApp: App {
     }
 
     private func savePlanner() {
+        guard canSaveToStorage else {
+            isError = true
+            statusMessage = "Запись заблокирована: сначала восстановите исходный файл / Saving blocked: recover the original file first."
+            return
+        }
         do {
             try SemesterPlannerStore.save(planner, to: storageURL)
         } catch {

@@ -7,9 +7,9 @@ public enum AssessmentKind: String, Codable, CaseIterable {
 
     public var displayTitle: String {
         switch self {
-        case .exam: return "Экзамен"
-        case .test: return "Зачёт"
-        case .coursework: return "Курсовая"
+        case .exam: return "Экзамен / Exam"
+        case .test: return "Зачёт / Test"
+        case .coursework: return "Курсовая / Coursework"
         }
     }
 
@@ -33,9 +33,9 @@ public enum TaskStatus: String, Codable, CaseIterable {
 
     public var displayTitle: String {
         switch self {
-        case .pending: return "К выполнению"
-        case .inProgress: return "В работе"
-        case .done: return "Готово"
+        case .pending: return "К выполнению / Pending"
+        case .inProgress: return "В работе / In Progress"
+        case .done: return "Готово / Done"
         }
     }
 
@@ -155,6 +155,7 @@ public struct PlannerLoadResult: Equatable {
     public let planner: SemesterPlanner
     public let warning: String?
     public let backupURL: URL?
+    public let canOverwriteStorage: Bool
 }
 
 public enum SemesterPlannerStore {
@@ -167,9 +168,9 @@ public enum SemesterPlannerStore {
         try data.write(to: url, options: .atomic)
     }
 
-    public static func loadResult(from url: URL, defaultSemester: String = "Текущий семестр") -> PlannerLoadResult {
+    public static func loadResult(from url: URL, defaultSemester: String = "Текущий семестр / Current Semester") -> PlannerLoadResult {
         guard FileManager.default.fileExists(atPath: url.path) else {
-            return PlannerLoadResult(planner: SemesterPlanner(semesterName: defaultSemester), warning: nil, backupURL: nil)
+            return PlannerLoadResult(planner: SemesterPlanner(semesterName: defaultSemester), warning: nil, backupURL: nil, canOverwriteStorage: true)
         }
         let data: Data
         do {
@@ -177,15 +178,16 @@ public enum SemesterPlannerStore {
         } catch {
             return PlannerLoadResult(
                 planner: SemesterPlanner(semesterName: defaultSemester),
-                warning: "Не удалось прочитать файл расписания: \(error.localizedDescription)",
-                backupURL: nil
+                warning: "Не удалось прочитать файл расписания (запись заблокирована) / Failed to read planner file (saving blocked): \(error.localizedDescription)",
+                backupURL: nil,
+                canOverwriteStorage: false
             )
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         do {
             let decoded = try decoder.decode(SemesterPlanner.self, from: data)
-            return PlannerLoadResult(planner: decoded, warning: nil, backupURL: nil)
+            return PlannerLoadResult(planner: decoded, warning: nil, backupURL: nil, canOverwriteStorage: true)
         } catch {
             let backupURL = url.deletingLastPathComponent()
                 .appendingPathComponent("planner.corrupted-\(Int(Date().timeIntervalSince1970)).json")
@@ -193,20 +195,22 @@ public enum SemesterPlannerStore {
                 try data.write(to: backupURL, options: .atomic)
                 return PlannerLoadResult(
                     planner: SemesterPlanner(semesterName: defaultSemester),
-                    warning: "Файл расписания повреждён. Копия сохранена в \(backupURL.lastPathComponent).",
-                    backupURL: backupURL
+                    warning: "Файл расписания повреждён; копия сохранена в \(backupURL.lastPathComponent) / Planner file corrupted; backup saved to \(backupURL.lastPathComponent).",
+                    backupURL: backupURL,
+                    canOverwriteStorage: true
                 )
             } catch let backupError {
                 return PlannerLoadResult(
                     planner: SemesterPlanner(semesterName: defaultSemester),
-                    warning: "Файл расписания повреждён; не удалось сохранить резервную копию: \(backupError.localizedDescription)",
-                    backupURL: nil
+                    warning: "Файл расписания повреждён, копию создать не удалось (запись заблокирована) / Planner file corrupted and backup failed (saving blocked): \(backupError.localizedDescription)",
+                    backupURL: nil,
+                    canOverwriteStorage: false
                 )
             }
         }
     }
 
-    public static func load(from url: URL, defaultSemester: String = "Текущий семестр") -> SemesterPlanner {
+    public static func load(from url: URL, defaultSemester: String = "Текущий семестр / Current Semester") -> SemesterPlanner {
         loadResult(from: url, defaultSemester: defaultSemester).planner
     }
 }

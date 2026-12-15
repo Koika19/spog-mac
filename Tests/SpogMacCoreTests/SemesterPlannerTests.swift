@@ -99,4 +99,16 @@ final class SemesterPlannerTests: XCTestCase {
         XCTAssertEqual(decoded.tasks.first?.kind, .exam)
         XCTAssertEqual(decoded.tasks.first?.status, .inProgress)
     }
+
+    func testUnreadableFileBlocksOverwrite() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // Passing a directory URL triggers a read error in Data(contentsOf:).
+        let result = SemesterPlannerStore.loadResult(from: tempDir)
+        XCTAssertFalse(result.canOverwriteStorage)
+        XCTAssertNotNil(result.warning)
+        XCTAssertNil(result.backupURL)
+    }
 }
