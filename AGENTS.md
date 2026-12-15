@@ -14,7 +14,7 @@ Build the **Spog** app family and **Spog Mac** for users worldwide. Aim for exce
 4. Для каждой рыночной записи укажи дату, ссылку на источник, контекст и ограничения выборки.
 5. Не публикуй частные разговоры, имена друзей, закрытые планы, токены или секреты. Публичные материалы описывают Spog и подтверждённые характеристики продукта.
 
-1. Read this file, PRODUCT_BRIEF.md, MARKET_RESEARCH.md, and TASKS.md.
+1. Read this file, PROJECT_LOG.md, FEATURE_ROADMAP.md, PRODUCT_BRIEF.md, MARKET_RESEARCH.md, and TASKS.md.
 2. Take the first open task with clear acceptance criteria. Record its result before starting another.
 3. Distinguish facts, user signals, hypotheses, and recommendations.
 4. Every market entry must include its date, source link, context, and sampling limits.
@@ -52,20 +52,20 @@ Build the **Spog** app family and **Spog Mac** for users worldwide. Aim for exce
 
 ## Разработка / Implementation
 
-- Пока в TASKS.md не выбраны аудитория и задача MVP, работай над исследованием и прототипами проверки, а не полной реализацией продукта.
+- Пока аудитория и задача MVP не подтверждены, разрешены ограниченные прототипы для проверки выбранных гипотез. Не превращай список пожеланий в одновременную реализацию всех модулей; следуй FEATURE_ROADMAP.md и фиксируй следующий шаг в PROJECT_LOG.md.
 - Перед изменением кода изучи локальные правила проекта и поддерживаемые версии macOS/Xcode.
 - Не копируй код, дизайн, иллюстрации, тексты и бренд других продуктов. Проверяй лицензии зависимостей.
 - Минимизируй разрешения, объясняй каждое разрешение и предусматривай отключение и удаление данных.
 - Не сохраняй содержимое буфера обмена без явного согласия, исключений для секретов и настройки очистки.
 - Все пользовательские тексты и важные пояснения в документации пиши по-русски и по-английски.
 - Перед публикацией подготовь короткий diff, проверки, ограничения и черновой PR. Не сливай PR без указания владельца.
-- Обновляй TASKS.md только точным статусом и проверяемыми ссылками.
+- Обновляй TASKS.md и PROJECT_LOG.md только фактическими статусами, проверками и ссылками. Не называй запущенным то, что только запланировано.
 
-- Until TASKS.md establishes the MVP audience and problem, work on research and validation prototypes, not a full product build.
+- Until the MVP audience and problem are validated, bounded hypothesis-testing prototypes are allowed. Do not implement the entire wishlist at once; follow FEATURE_ROADMAP.md and record the next step in PROJECT_LOG.md.
 - Before code changes, inspect project-local rules and supported macOS/Xcode versions.
 - Do not copy other products' code, design, artwork, writing, or brand. Check dependency licenses.
 - Minimize permissions, explain every permission, and provide controls to disable or delete data.
 - Never retain clipboard contents without explicit consent, secret exclusions, and retention controls.
 - Write user-facing text and important documentation in Russian and English.
 - Before publication, prepare a small diff, checks, limitations, and a draft PR. Do not merge without the owner's instruction.
-- Update TASKS.md only with accurate status and verifiable links.
+- Update TASKS.md and PROJECT_LOG.md only with observed status, checks, and links. Never describe a plan as a run or implementation.
