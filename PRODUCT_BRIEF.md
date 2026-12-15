@@ -79,9 +79,9 @@ Start with Mac. The minimum macOS must be selected through build and compatibili
 
 ## Дополнительные идеи / Additional ideas
 
-Владелец также запросил настройку стороны Dock, плавные короткие анимации, необязательный Liquid Glass, цитаты, фото/видео/PDF/Word/Excel-функции, а также эквалайзер. Это пожелания для изучения: проверять отдельно техническую возможность, лицензию, безопасность файлов, нагрузку и спрос. См. FEATURE_ROADMAP и SECURITY.
+Владелец также запросил выбор стороны ленты Stage Manager, плавные короткие анимации, необязательный Liquid Glass, цитаты, фото/видео/PDF/Word/Excel-функции, а также эквалайзер. Это пожелания для изучения: проверять отдельно техническую возможность, лицензию, безопасность файлов, нагрузку и спрос. См. FEATURE_ROADMAP и SECURITY.
 
-The owner also requested Dock-side choice, short smooth animations, optional Liquid Glass, quote cards, photo/video/PDF/Word/Excel features, and an equalizer. These are candidates to study individually for feasibility, licensing, file safety, resource use, and demand. See FEATURE_ROADMAP and SECURITY.
+The owner also requested Stage Manager strip-side choice, short smooth animations, optional Liquid Glass, quote cards, photo/video/PDF/Word/Excel features, and an equalizer. These are candidates to study individually for feasibility, licensing, file safety, resource use, and demand. See FEATURE_ROADMAP and SECURITY.
 
 
 ## Главный кандидат для студентов / Primary student workflow candidate
