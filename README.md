@@ -12,12 +12,6 @@
 <p align="center">Для студентов и людей, которым хочется меньше настроек и отдельных приложений.</p>
 <p align="center"><em>For students and anyone who wants fewer apps and less setup.</em></p>
 
-<p align="center">
-  <img src="assets/spog-intro.svg" alt="Анимированная концепция: лента Spog превращается в набор простых инструментов" width="760">
-</p>
-
-<p align="center"><sub>Анимированный концепт бренда и модульной идеи — не скриншот готового приложения. / Animated brand and modularity concept — not a screenshot of a finished app.</sub></p>
-
 ---
 
 ## Идея / The idea
@@ -94,4 +88,4 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 
 </details>
 
-<p align="center"><sub>Иконка и анимация — ранние концепты. / Icon and animation are early concepts.</sub></p>
+<p align="center"><sub>Иконка — временная. Анимированный GIF добавим после появления проверенного интерфейса. / The icon is temporary. An animated GIF will follow once a real interface has been validated.</sub></p>
