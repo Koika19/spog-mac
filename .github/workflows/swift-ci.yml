@@ -16,6 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  core-tests:
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build core and run core tests
+        run: |
+          swift build --target SpogMacCore
+          swift test
+
   test:
     runs-on: macos-15-intel
     timeout-minutes: 30
