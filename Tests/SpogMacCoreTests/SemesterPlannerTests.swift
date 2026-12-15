@@ -35,31 +35,68 @@ final class SemesterPlannerTests: XCTestCase {
     func testRejectsEmptyTitlesAndDuplicates() {
         let now = Date()
         var planner = SemesterPlanner(semesterName: "Семестр")
-        XCTAssertFalse(planner.addTask(StudyTask(course: "   ", title: "Экзамен", kind: .exam, dueDate: now)))
-        XCTAssertFalse(planner.addTask(StudyTask(course: "Физика", title: "  ", kind: .test, dueDate: now)))
+        XCTAssertThrowsError(try planner.addTaskValidated(StudyTask(course: "   ", title: "Экзамен", kind: .exam, dueDate: now))) {
+            XCTAssertEqual($0 as? AddTaskError, .emptyCourse)
+        }
+        XCTAssertThrowsError(try planner.addTaskValidated(StudyTask(course: "Физика", title: "  ", kind: .test, dueDate: now))) {
+            XCTAssertEqual($0 as? AddTaskError, .emptyTitle)
+        }
 
         let task = StudyTask(course: " Физика ", title: " Зачёт ", kind: .test, dueDate: now)
         XCTAssertTrue(planner.addTask(task))
-        XCTAssertFalse(planner.addTask(StudyTask(course: "Физика", title: "Зачёт", kind: .test, dueDate: now)))
+        XCTAssertThrowsError(try planner.addTaskValidated(StudyTask(course: "Физика", title: "Зачёт", kind: .test, dueDate: now))) {
+            XCTAssertEqual($0 as? AddTaskError, .duplicate)
+        }
         XCTAssertEqual(planner.courses, ["Физика"])
     }
 
-    func testStoreSavesAndHandlesCorruptedData() throws {
+    func testStoreSavesStatusAndBacksUpCorruptedFile() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let fileURL = tempDir.appendingPathComponent("planner.json")
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
         var planner = SemesterPlanner(semesterName: "Весна")
-        planner.addTask(StudyTask(course: "История", title: "Зачёт", kind: .test, dueDate: Date(timeIntervalSince1970: 1_800_000_000)))
+        let task = StudyTask(course: "История", title: "Зачёт", kind: .test, dueDate: Date(timeIntervalSince1970: 1_800_000_000), status: .inProgress)
+        planner.addTask(task)
         try SemesterPlannerStore.save(planner, to: fileURL)
 
-        let loaded = SemesterPlannerStore.load(from: fileURL)
-        XCTAssertEqual(loaded.semesterName, "Весна")
-        XCTAssertEqual(loaded.tasks.count, 1)
+        let rawJSON = try String(contentsOf: fileURL, encoding: .utf8)
+        XCTAssertTrue(rawJSON.contains("\"inProgress\""))
+        XCTAssertTrue(rawJSON.contains("\"test\""))
+
+        let loaded = SemesterPlannerStore.loadResult(from: fileURL)
+        XCTAssertNil(loaded.warning)
+        XCTAssertEqual(loaded.planner.tasks.first?.status, .inProgress)
 
         try Data("not-json".utf8).write(to: fileURL)
-        let fallback = SemesterPlannerStore.load(from: fileURL, defaultSemester: "Резерв")
-        XCTAssertEqual(fallback.semesterName, "Резерв")
-        XCTAssertTrue(fallback.tasks.isEmpty)
+        let fallback = SemesterPlannerStore.loadResult(from: fileURL, defaultSemester: "Резерв")
+        XCTAssertEqual(fallback.planner.semesterName, "Резерв")
+        XCTAssertNotNil(fallback.warning)
+        XCTAssertNotNil(fallback.backupURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fallback.backupURL!.path))
+    }
+
+    func testDecodesLegacyRussianEnumValues() throws {
+        let legacyJSON = """
+        {
+          "semesterName": "Осень",
+          "courses": ["Матанализ"],
+          "tasks": [
+            {
+              "id": "00000000-0000-0000-0000-000000000001",
+              "course": "Матанализ",
+              "title": "Экзамен",
+              "kind": "Экзамен",
+              "dueDate": "2026-12-20T10:00:00Z",
+              "status": "В работе"
+            }
+          ]
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let decoded = try decoder.decode(SemesterPlanner.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decoded.tasks.first?.kind, .exam)
+        XCTAssertEqual(decoded.tasks.first?.status, .inProgress)
     }
 }

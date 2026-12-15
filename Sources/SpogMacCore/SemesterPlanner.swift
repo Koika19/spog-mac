@@ -1,15 +1,55 @@
 import Foundation
 
 public enum AssessmentKind: String, Codable, CaseIterable {
-    case exam = "Экзамен"
-    case test = "Зачёт"
-    case coursework = "Курсовая"
+    case exam
+    case test
+    case coursework
+
+    public var displayTitle: String {
+        switch self {
+        case .exam: return "Экзамен"
+        case .test: return "Зачёт"
+        case .coursework: return "Курсовая"
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        switch raw {
+        case "exam", "Экзамен": self = .exam
+        case "test", "Зачёт": self = .test
+        case "coursework", "Курсовая": self = .coursework
+        default:
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown AssessmentKind: \(raw)")
+        }
+    }
 }
 
 public enum TaskStatus: String, Codable, CaseIterable {
-    case pending = "К выполнению"
-    case inProgress = "В работе"
-    case done = "Готово"
+    case pending
+    case inProgress
+    case done
+
+    public var displayTitle: String {
+        switch self {
+        case .pending: return "К выполнению"
+        case .inProgress: return "В работе"
+        case .done: return "Готово"
+        }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        switch raw {
+        case "pending", "К выполнению": self = .pending
+        case "inProgress", "В работе": self = .inProgress
+        case "done", "Готово": self = .done
+        default:
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unknown TaskStatus: \(raw)")
+        }
+    }
 }
 
 public struct StudyTask: Identifiable, Codable, Equatable {
@@ -37,6 +77,12 @@ public struct StudyTask: Identifiable, Codable, Equatable {
     }
 }
 
+public enum AddTaskError: Error, Equatable {
+    case emptyCourse
+    case emptyTitle
+    case duplicate
+}
+
 public struct SemesterPlanner: Codable, Equatable {
     public let semesterName: String
     public private(set) var courses: [String]
@@ -56,9 +102,14 @@ public struct SemesterPlanner: Codable, Equatable {
 
     @discardableResult
     public mutating func addTask(_ task: StudyTask) -> Bool {
+        (try? addTaskValidated(task)) != nil
+    }
+
+    public mutating func addTaskValidated(_ task: StudyTask) throws {
         let course = task.course.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !course.isEmpty, !title.isEmpty else { return false }
+        guard !course.isEmpty else { throw AddTaskError.emptyCourse }
+        guard !title.isEmpty else { throw AddTaskError.emptyTitle }
 
         let normalized = StudyTask(
             id: task.id,
@@ -74,11 +125,10 @@ public struct SemesterPlanner: Codable, Equatable {
             $0.kind == normalized.kind &&
             $0.dueDate == normalized.dueDate
         }
-        guard !isDuplicate else { return false }
+        guard !isDuplicate else { throw AddTaskError.duplicate }
 
         addCourse(course)
         tasks.append(normalized)
-        return true
     }
 
     public mutating func setStatus(taskID: UUID, status: TaskStatus) {
@@ -101,6 +151,12 @@ public struct SemesterPlanner: Codable, Equatable {
     }
 }
 
+public struct PlannerLoadResult: Equatable {
+    public let planner: SemesterPlanner
+    public let warning: String?
+    public let backupURL: URL?
+}
+
 public enum SemesterPlannerStore {
     public static func save(_ planner: SemesterPlanner, to url: URL) throws {
         let encoder = JSONEncoder()
@@ -111,15 +167,38 @@ public enum SemesterPlannerStore {
         try data.write(to: url, options: .atomic)
     }
 
-    public static func load(from url: URL, defaultSemester: String = "Текущий семестр") -> SemesterPlanner {
-        guard let data = try? Data(contentsOf: url) else {
-            return SemesterPlanner(semesterName: defaultSemester)
+    public static func loadResult(from url: URL, defaultSemester: String = "Текущий семестр") -> PlannerLoadResult {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return PlannerLoadResult(planner: SemesterPlanner(semesterName: defaultSemester), warning: nil, backupURL: nil)
+        }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return PlannerLoadResult(
+                planner: SemesterPlanner(semesterName: defaultSemester),
+                warning: "Не удалось прочитать файл расписания: \(error.localizedDescription)",
+                backupURL: nil
+            )
         }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        if let decoded = try? decoder.decode(SemesterPlanner.self, from: data) {
-            return decoded
+        do {
+            let decoded = try decoder.decode(SemesterPlanner.self, from: data)
+            return PlannerLoadResult(planner: decoded, warning: nil, backupURL: nil)
+        } catch {
+            let backupURL = url.deletingLastPathComponent()
+                .appendingPathComponent("planner.corrupted-\(Int(Date().timeIntervalSince1970)).json")
+            try? data.write(to: backupURL, options: .atomic)
+            return PlannerLoadResult(
+                planner: SemesterPlanner(semesterName: defaultSemester),
+                warning: "Файл расписания повреждён. Копия сохранена в \(backupURL.lastPathComponent).",
+                backupURL: backupURL
+            )
         }
-        return SemesterPlanner(semesterName: defaultSemester)
+    }
+
+    public static func load(from url: URL, defaultSemester: String = "Текущий семестр") -> SemesterPlanner {
+        loadResult(from: url, defaultSemester: defaultSemester).planner
     }
 }
