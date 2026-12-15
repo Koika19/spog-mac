@@ -1,84 +1,97 @@
 <p align="center">
-  <img src="assets/spog-mac-icon.png" alt="Временная иконка Spog Mac" width="160">
+  <img src="assets/spog-mac-icon.png" alt="Иконка Spog Mac — концепт" width="132">
 </p>
 
 <h1 align="center">Spog Mac</h1>
 
 <p align="center">
-  <strong>Меньше трения в ежедневной работе на Mac.</strong><br>
-  <em>Less friction in everyday Mac work.</em>
+  <strong>Одна понятная программа для повседневных дел на Mac.</strong><br>
+  <em>One approachable app for everyday Mac tasks.</em>
 </p>
 
-<p align="center">Нативные утилиты · модульный подход · поддержка старых Mac — цель проекта</p>
-<p align="center"><em>Native utilities · modular by design · older Mac support is a project goal</em></p>
+<p align="center">Для студентов и людей, которым хочется меньше настроек и отдельных приложений.</p>
+<p align="center"><em>For students and anyone who wants fewer apps and less setup.</em></p>
+
+<p align="center">
+  <img src="assets/spog-intro.svg" alt="Анимированная концепция: лента Spog превращается в набор простых инструментов" width="760">
+</p>
+
+<p align="center"><sub>Анимированный концепт бренда и модульной идеи — не скриншот готового приложения. / Animated brand and modularity concept — not a screenshot of a finished app.</sub></p>
 
 ---
 
-## О проекте / About
+## Идея / The idea
 
-**Spog Mac** — проект лёгкого рабочего пространства для Mac. Пользователь сможет оставить только нужные модули: таймеры и перерывы, планер и заметки, звуки, быстрые системные инструменты и другие проверенные функции.
+**Spog Mac** — задумка лёгкого рабочего набора для тех, кто хочет открыть одно приложение и быстро найти нужное: спланировать день, запустить таймер, записать мысль или выполнить простое действие на Mac. Не нужно быть техническим специалистом или вручную собирать сложную систему. Человек сможет включить только нужные модули, а остальное убрать.
 
-**Spog Mac** explores a lightweight Mac workspace. People should be able to keep only the modules they use: timers and breaks, planning and notes, sound, practical system utilities, and other validated workflows.
+**Spog Mac** is a concept for a lightweight everyday workspace: open one app to plan the day, start a timer, capture a note, or handle a simple Mac task. It should not require technical knowledge or a carefully assembled tool stack. People can keep the modules they need and hide the rest.
 
-Мы хотим сделать продукт удобным, доступным и международным. Это цель, а не утверждение, что приложение уже создано или доказало спрос.
+Это направление, которое мы проверяем, а не уже готовый продукт. Цель — сделать базовые задачи понятнее; Spog не обещает заменить профессиональные инструменты для каждой сложной задачи.
 
-We aim for a convenient, affordable product for a global audience. That is a goal, not a claim that the app is built or that demand has been proven.
+This is a direction we are validating, not a finished product. The goal is to make common tasks easier; Spog does not claim to replace specialist tools for every advanced workflow.
 
-## Что рассматриваем / What we are exploring
+## Что хотим собрать / What we may bring together
 
-| Направление / Area | Идеи / Candidates |
+| ✦ Раздел / Area | Примеры / Examples |
 | --- | --- |
-| Фокус / Focus | Гибкие интервалы работы и отдыха, Pomodoro как необязательный пресет, таймер задач и напоминания дать отдых глазам. / Flexible work and break intervals, optional Pomodoro preset, task timer, and eye-rest reminders. |
-| Планирование / Planning | Почасовой планер, календарный вид, локальные Markdown-заметки и поиск. / Hourly planner, calendar view, local Markdown notes and search. |
-| Звуки / Sound | Фоновые звуки, личные плейлисты и таймер воспроизведения. / Ambient sounds, personal playlists and a playback timer. |
-| Утилиты Mac / Mac utilities | Камера-зеркальце по нажатию, удобные команды для мыши и окон. / On-demand camera mirror, useful mouse and window controls. |
-| Аудио / Audio | Эквалайзер с пресетами для выбранных приложений — после проверки технических ограничений macOS. / App-specific equalizer presets, pending macOS feasibility work. |
-| Помощник / Assistant | Простой AI-помощник, выключенный по умолчанию и работающий только по запросу. / A simple AI helper, off by default and used only on request. |
+| ◷ Фокус и отдых / Focus & breaks | Гибкий таймер, необязательный Pomodoro, напоминания о перерыве для глаз. / Flexible timer, optional Pomodoro, eye-rest break reminders. |
+| ▦ Планирование / Planning | Почасовой планер, календарный вид, простые локальные заметки. / Hourly planner, calendar view, simple local notes. |
+| ♫ Атмосфера / Sound | Фоновые звуки, личные плейлисты и таймер воспроизведения. / Ambient sound, personal playlists, playback timer. |
+| ⌘ Удобства Mac / Mac helpers | Выбор стороны Dock, полезные команды мыши и окон, камера-зеркальце по нажатию. / Dock-side choice, useful mouse and window controls, on-demand camera mirror. |
+| ◉ Медиа и документы / Media & documents | Поэтапно изучить простые операции с PDF, Office-файлами, фото и видео. Полноценные редакторы — отдельная большая задача. / Explore basic PDF, Office, photo, and video workflows in stages. Full editors are a separate major effort. |
+| ✧ Дополнительно / More | Цитаты-настроения, опциональный Liquid Glass, эквалайзер и AI-помощник — только после проверки спроса, доступности и безопасности. / Quote cards, optional Liquid Glass, equalizer, and AI helper—only after validating demand, feasibility, and safety. |
 
-Это кандидаты для поэтапной проверки, а не список функций, уже реализованных в приложении. Ненужные модули должны отключаться без фоновых задач и сетевой активности.
+**Всё перечисленное — планы и кандидаты, не функции готового приложения.** Настройки должны оставаться простыми: выключенные модули не должны незаметно работать в фоне.
 
-These are candidates for staged validation, not features already implemented. Disabled modules should not run background tasks or use the network.
+**Everything above is planned or under consideration, not implemented app functionality.** Settings should stay simple, and disabled modules should not run invisibly in the background.
 
-## Очередность / Roadmap
+## Сначала Mac, затем — если получится / Mac first, then possible expansion
 
-1. Уточнить реальные задачи пользователей, сравнить альтернативы и проверить совместимость Mac.
-2. Создать один маленький прототип: оболочка модулей и один ежедневный сценарий.
-3. Добавить основу локализации; перевести стабильный интерфейс.
-4. Расширять продукт по одному модулю, проверяя производительность, приватность и старые версии macOS.
+Первая проверяемая версия нацелена на Mac. Минимальная версия macOS и список совместимых моделей ещё не определены: агенты должны проверить сборку, Intel и Apple Silicon и предложить обоснованный минимум. Разные модули могут иметь разные требования.
 
-1. Identify recurring user workflows, compare alternatives, and check Mac compatibility.
-2. Build one small prototype: a modular shell and one daily workflow.
-3. Add localization infrastructure and translate a stable interface.
-4. Expand one module at a time, checking performance, privacy, and older macOS.
+The first version under consideration targets Mac. The minimum macOS version and compatible Mac models are not decided yet: agents must check the build, Intel and Apple Silicon, and recommend a justified baseline. Individual modules may have different requirements.
 
-## Языки / Languages
+Позже хотим изучить версии для **Windows и Linux**, а также **Android, iOS и iPadOS**. На телефонах и планшетах интерфейс может быть адаптирован под короткие действия и маленький экран, а не копировать Mac-версию. Поддержка этих платформ пока не начата и не гарантируется.
 
-Сохраняем русский и английский. Целевой список: турецкий, армянский, французский, немецкий, португальский, испанский, японский, китайский и корейский. Региональные варианты и следующая возможная волна — в [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md). Переводы должны пройти проверку носителями языка.
+Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS**. Phone and tablet interfaces may focus on quick tasks and smaller screens instead of copying the Mac layout. Work on those platforms has not started and is not guaranteed.
 
-Russian and English stay. The requested target set also includes Turkish, Armenian, French, German, Portuguese, Spanish, Japanese, Chinese, and Korean. Regional variants and a possible next wave are listed in the roadmap. Translations need native review.
+## Как будем решать, что делать дальше / How we choose what to build
+
+1. Сверять идеи с реальными задачами студентов и пользователей, которым важна простота.
+2. Проверить конкурентов, безопасность, доступность и совместимость Mac.
+3. Сначала сделать один небольшой сценарий и проверить его.
+4. Расширять набор только если он остаётся быстрым, понятным и полезным.
+
+1. Check real workflows among students and people who value simplicity.
+2. Review alternatives, security, accessibility, and Mac compatibility.
+3. Build and verify one small workflow first.
+4. Expand only if the product remains fast, clear, and useful.
 
 ## Статус / Status
 
-**Ранний этап: исследование и подготовка прототипа.** В репозитории пока нет кода приложения. MVP, рынок, цена, минимальная поддерживаемая macOS и фактическое потребление ресурсов ещё не подтверждены.
+**Ранний этап: подготовка и проверка первой задачи.** Код приложения ещё не добавлен. Ни минимальная macOS, ни будущие платформы, ни спрос, ни цена не подтверждены.
 
-**Early stage: research and prototype preparation.** This repository does not yet contain app code. The MVP, market, pricing, minimum supported macOS, and resource use remain unvalidated.
+**Early stage: preparing and validating the first task.** No app code has been added. Minimum macOS, future platforms, demand, and pricing are not yet confirmed.
 
-## Документы / Project files
+## Дневник и планы / Project files
 
-- [PROJECT_LOG.md](PROJECT_LOG.md) — решения, история и переносимый контекст / decisions, history and handoff
-- [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) — очередность, сложность и критерии / order, effort and acceptance criteria
-- [TASKS.md](TASKS.md) — конкретная очередь агентов / agent task queue
+- [PROJECT_LOG.md](PROJECT_LOG.md) — решения и перенос контекста / decisions and handoff
+- [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md) — очередность функций и критерии / feature order and criteria
+- [TASKS.md](TASKS.md) — очередь задач агентам / agent task queue
 - [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) — аудитория и продуктовые гипотезы / audience and product hypotheses
-- [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — источники, аналоги и ограничения данных / sources, alternatives and evidence limits
+- [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — источники, аналоги и пробелы / sources, alternatives and evidence gaps
+- [SECURITY.md](SECURITY.md) — план снижения рисков / risk-reduction plan
 - [AGENTS.md](AGENTS.md) — правила работы / agent rules
 
-## Принципы / Principles
+<details>
+<summary>Принципы / Principles</summary>
 
-- Сначала один полезный ежедневный сценарий, затем рост набора функций. / One useful daily workflow first, then expand.
-- Модули отключаемые; чувствительные данные по возможности остаются локально. / Modules are disableable; sensitive data stays local where practical.
-- Старые Mac учитываются, но минимум macOS проверяется для каждой функции. / Older Macs matter, but each feature's minimum macOS must be verified.
-- Не обещаем улучшение здоровья, производительности, спроса или коммерческого успеха без доказательств. / No unsupported claims about health, productivity, demand, or commercial success.
-- Никаких платных API в агентских задачах без явного согласования; не помещать секреты в приложение. / No paid APIs in agent work without explicit approval; never embed secrets in the app.
-- Создаём свой код, тексты и визуальный стиль. / Build original code, writing and visual identity.
+- Писать просто и объяснять разрешения понятным языком. / Use plain language and explain permissions clearly.
+- Сначала лёгкие базовые сценарии; сложные редакторы и системные функции — позже. / Start with light everyday tasks; complex editors and system features come later.
+- Защищать личные данные и не обещать абсолютную безопасность. / Protect personal data without claiming absolute security.
+- Проверять поддержку каждой версии macOS и платформы отдельно. / Verify each macOS version and platform separately.
+- Не обещать доказанный спрос или коммерческий успех без подтверждений. / Do not claim validated demand or commercial success without evidence.
 
-Иконка вверху временная, для первого этапа. / The icon above is temporary and approved for the first stage.
+</details>
+
+<p align="center"><sub>Иконка и анимация — ранние концепты. / Icon and animation are early concepts.</sub></p>
