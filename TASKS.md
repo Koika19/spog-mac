@@ -1,53 +1,41 @@
 # Очередь задач / Agent task queue
 
-Владелец хочет простое приложение для студентов и людей, которые не хотят разбираться в технике: сначала Mac, затем — если проверка и ресурсы позволят — Windows, Linux, Android, iOS и iPadOS. Начинай с PROJECT_LOG.md, затем читай FEATURE_ROADMAP.md, SECURITY.md и AGENTS.md. Один запуск — один ограниченный результат. Не заявляй о реализованных функциях без кода и проверок.
+Владелец хочет простое приложение для студентов и людей, которым не хочется разбираться в технике: сначала Mac, затем — если проверка и ресурсы позволят — Windows, Linux, Android, iOS и iPadOS. Начинай с PROJECT_LOG.md, затем читай FEATURE_ROADMAP.md, SECURITY.md и AGENTS.md. Один запуск — один ограниченный результат. Не заявляй о реализованных функциях без кода и проверок.
 
 The owner wants an approachable app for students and less technical users: Mac first, then possibly Windows, Linux, Android, iOS, and iPadOS if validated and feasible. Start with the project diary, roadmap, security plan, and agent rules. One bounded deliverable per run; never claim a feature exists without code and checks.
 
-## 1. Проверить настройку стороны Dock / Investigate Dock position choice
+## 1. Первый сценарий: планер учебного семестра / First workflow: student semester planner
 
 **Статус / Status: Open — первая задача облачных агентов / first cloud-agent task**
 
-Проверь доступ облака на чтение и запись именно в Koika19/spog-mac. Изучи документированные способы настройки Dock на поддерживаемых macOS: можно ли надёжно выбрать левую/нижнюю/правую сторону, что потребуется для применения, обратимо ли изменение, что делает рестарт Dock и есть ли более безопасный вариант. Не используй неподтверждённые команды и не перезапускай системный процесс скрытно. Отдельно выясни минимальную macOS и поведение на Intel/Apple Silicon. Если способ безопасен и документирован — сделай узкий прототип UI с понятным выбором стороны, описанием эффекта, отменой и проверкой; иначе опиши точный блокер и альтернативу. Обнови журнал и открой черновой PR только если запись и нужная среда проверены. Не делать другие модули в этом запуске.
+Проверь, что облачная среда может читать и писать именно Koika19/spog-mac. Сначала исследуй актуальные студенческие планеры и реальные отзывы студентов о том, как они ведут предметы, экзамены, зачёты и дедлайны; укажи источники, дату и ограничения. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Сверь доступную сборку Swift/macOS, Intel и Apple Silicon, старые версии ОС и предложи обоснованный минимум macOS.
 
-Research documented ways to choose the Dock's left/bottom/right position on supported macOS. Check application steps, reversibility, Dock restart effects, and safer options. Do not rely on undocumented commands or silently restart a system process. Determine minimum macOS and Intel/Apple Silicon behavior. If a safe documented route exists, build a narrow UI prototype with a clear side selector, impact explanation, undo, and verification; otherwise record the blocker and alternative. Update the diary and open a draft PR only if write access and validation are confirmed. Do not build other modules in this run.
+Если среда может собрать и проверить приложение, подготовь минимальный оригинальный прототип одной понятной функции планера: текущий семестр с предметами, отдельными экзаменами/зачётами/курсовыми, сроком и статусом, плюс короткий список важного на сегодня/неделю. Держи добавление простым для новичка, работай локально и не добавляй фоновых служб/сетевых запросов. Не делай полный календарь, редакторы, другие платформы или весь набор функций. Если сборка/доступ невозможны — запиши точный блокер. Попроси независимое ревью; черновой PR открывай только при подтверждённой записи и прохождении проверок. Не мержить. Обнови TASKS.md и PROJECT_LOG.md фактическими результатами.
 
-**Готово, когда / Done when:** есть подтверждённый источник/проба для способа, точный минимум ОС, проверенный diff/сборка при доступности, независимое ревью или явно записанный блокер. PR — черновой; автоматического слияния нет.
+Research current student planners and real student feedback about courses, exams, tests, and deadlines. Include source, date, and limits. Do not invent interviews or contact users on the owner's behalf. Check available Swift/macOS build, Intel/Apple Silicon, older OS, and recommend a justified minimum macOS.
 
-## 2. Исследовать студентов и начинающих пользователей / Research students and novice users
+If the environment can build and validate the app, make a minimal original prototype of one clear planner feature: current semester with courses, separate exams/tests/coursework, deadlines and status, plus a short today/this-week priority list. Keep adding items simple for novices; local-first, no background services or network requests. Do not build a full calendar, editors, other platforms, or all modules. Record the exact blocker if access/build is unavailable. Request independent review; open a draft PR only after verified write access and checks; never merge. Update TASKS.md and PROJECT_LOG.md with observed results.
 
-**Статус / Status: Open**
+**Готово, когда / Done when:** один сценарий проверен; показан реальный build/test результат или точный блокер, независимое ревью, список неподтверждённых систем; PR черновой при успехе.
 
-Сравни базовые повседневные задачи студентов и людей, которым важна простота настройки. Сверь наборы всё-в-одном и отдельные приложения, реальные отзывы о перегруженности и желаемой простоте. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Отдельно изучай женщин и потребности доступности, но не делай выводов по единичным сигналам или профилю автора.
+## 2. Проверить настройку стороны Dock / Investigate Dock position choice
 
-Compare everyday student and less technical user tasks; review all-in-one suites and focused apps; record real feedback about setup complexity. Do not invent interviews or contact users on the owner's behalf. Include women and accessibility needs in research without generalizing from isolated signals or profile images.
+**Статус / Status: Backlog**
 
-**Готово, когда / Done when:** evidence table с источником, датой, сценарием и ограничениями выборки; один сценарий для проверки; список неизвестного.
+Исследовать документированный безопасный и обратимый способ выбрать Dock слева/снизу/справа, эффект применения, минимум macOS, Intel и Apple Silicon. Не использовать неподтверждённые команды и не перезапускать Dock скрытно. Делать прототип только при найденном безопасном документированном пути и отдельной задаче.
 
-## 3. Зафиксировать матрицу платформ / Establish platform support matrix
+## 3. Матрица платформ / Platform support matrix
 
-**Статус / Status: Open**
+Для Mac проверить реальную сборку, минимальную macOS, Xcode/Swift, Intel и Apple Silicon. Позже отдельно исследовать Windows, Linux, Android, iOS и iPadOS; телефонные сценарии адаптировать к небольшому экрану. Не обещать поддержку без реального build/test.
 
-Для Mac установить обоснованный минимум macOS, версию Xcode/Swift и Intel/Apple Silicon на основании реальной сборки и проверок. Позже отдельно исследовать Windows, Linux, Android, iOS и iPadOS; телефонные/планшетные потоки должны учитывать маленькие экраны и отличаться от desktop UI. Не обещать поддержку без реального build/test.
+## 4. Исследование аудитории / Audience research
 
-For Mac, identify a justified minimum macOS, Xcode/Swift version, Intel and Apple Silicon based on actual builds and tests. Later investigate Windows, Linux, Android, iOS, and iPadOS separately; mobile/tablet workflows should fit small screens rather than copy desktop UI. Do not claim support without builds and tests.
-
-**Готово, когда / Done when:** таблица поддерживаемых/планируемых систем с фактическими доказательствами, минимумом для каждого модуля и пробелами.
-
-## 4. Первый основной сценарий и прототип / First core workflow and prototype
-
-**Статус / Status: Open — после исследования / after research**
-
-Выбрать один небольшой сценарий (кандидаты в roadmap: фокус/перерыв, простой планер/заметка, Dock-side helper) по публичным данным и простому пользовательскому пути. Сначала построить оригинальный минимальный нативный прототип. Не пытаться сразу сделать редакторы Word/Excel/Photoshop или видео. Следовать SECURITY.md, учитывать простоту для нетехнического пользователя и отключаемость модулей.
-
-Choose one small workflow (roadmap candidates include focus/breaks, simple planner/notes, or a Dock-side helper) using public evidence and a clear user path. Build an original minimal native prototype first. Do not attempt Word/Excel/Photoshop or video editor equivalents in this task. Follow SECURITY.md, make the first-use path approachable, and keep modules disableable.
-
-**Готово, когда / Done when:** один сценарий проходит от начала до результата; есть реальная сборка/проверки, ограничения, независимое ревью и запись в дневнике. Черновой PR только при подтверждённом доступе.
+Сравнить студентов и менее технических пользователей; наборы «всё-в-одном» и отдельные приложения; запросы о простоте настройки. Изучать разные возраста, женщин и доступность, не обобщая единичные сигналы. Не связываться с людьми от имени владельца.
 
 ## Дальше / Later
 
-- Основу локализации RU/EN, затем остальные языки волнами с проверкой носителями.
-- Почасовой планер, заметки и цитаты.
+- Локализация RU/EN, затем остальные языки волнами с проверкой носителями.
+- Таймер и перерывы, звуки, заметки и цитаты.
 - Фото/видео/PDF/Office — сначала ограниченные операции и проверка безопасности/лицензий; полноценные редакторы отдельно.
 - Остальные платформы — после проверки Mac-сценария и переносимости.
-- Полный порядок модулей и критерии: FEATURE_ROADMAP.md.
+- Полный порядок функций и критерии: FEATURE_ROADMAP.md.
