@@ -50,6 +50,20 @@ Build the **Spog** app family and **Spog Mac** for users worldwide. Aim for exce
 - **Never run GigaChat alone:** use it only in a cycle where a different provider has already returned successfully. Otherwise skip GigaChat.
 - Keep each run to a small request budget. Never send personal data or clipboard contents to external models.
 
+## Простота и платформы / Simplicity and platforms
+
+- Целевая гипотеза владельца: студенты и люди, которым не хочется изучать настройки и собирать много отдельных программ. Начальный поток должен объяснять следующий шаг простыми словами, иметь хорошие значения по умолчанию и не перегружать стартовый экран. Проверяй эту гипотезу исследованиями.
+- Начинать с Mac; минимальную macOS не угадывать. Записать версию Swift/Xcode, минимальный OS и Intel/Apple Silicon на основе работающей сборки.
+- Windows, Linux, Android, iOS, iPadOS — возможное будущее, не текущая поддержка. Не строить преждевременно сложную кроссплатформенную архитектуру; выносить общую логику только когда есть реальный повторяемый сценарий. Телефон/планшет требует адаптированного потока.
+- Для Dock-side change исследовать документированный способ и обратимость прежде чем писать код; не исполнять скрытый системный рестарт.
+- Редакторы и импорт файлов следуют SECURITY.md; учитывать размер, зависимости, лицензию и обработку недоверенных данных.
+
+- Owner's audience hypothesis: students and people who do not want to learn settings or assemble many separate apps. First-run flows should explain the next step plainly, use sensible defaults, and avoid a crowded home screen. Validate this hypothesis with research.
+- Start with Mac; do not guess the minimum macOS. Record Swift/Xcode, minimum OS, Intel and Apple Silicon based on an actual working build.
+- Windows, Linux, Android, iOS, and iPadOS are possible future targets, not current support. Avoid premature cross-platform architecture; extract shared logic only for a real repeated workflow. Phone/tablet needs an adapted flow.
+- For Dock-side changes, research a documented, reversible method before coding; never silently restart a system process.
+- Editors and imported files must follow SECURITY.md and account for size, dependencies, licenses, and untrusted input.
+
 ## Разработка / Implementation
 
 - Пока аудитория и задача MVP не подтверждены, разрешены ограниченные прототипы для проверки выбранных гипотез. Не превращай список пожеланий в одновременную реализацию всех модулей; следуй FEATURE_ROADMAP.md и фиксируй следующий шаг в PROJECT_LOG.md.
