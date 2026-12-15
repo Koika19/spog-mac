@@ -19,6 +19,17 @@ This is the owner's intended user profile, not independent evidence of broad dem
 
 Compare 5–8 Mac utility suites and focused apps; collect public feedback about setup and learning effort; prepare short interviews for students and less technical users. Do not contact people on the owner's behalf. Include women, users of different ages, and accessibility needs in future research without inferring preferences from gender or avatars; keep the owner's personal preferences as a separate signal.
 
+## Технический запрос: сторона Stage Manager / Stage Manager side request
+
+Владелец уточнил, что под «Постановщиком» имеется в виду macOS Stage Manager, а именно лента недавних приложений, которую он хочет перемещать влево/вправо.
+
+- [Apple Support: Organize your Mac desktop with Stage Manager](https://support.apple.com/en-ie/guide/mac-help/mchl534ba392/27/mac/27), проверено 2026-12-15: описывает недавно использованные приложения слева, настройки видимости, desktop items и показа окон. Отдельная настройка стороны в данном руководстве не перечислена.
+- [Mac Field Guide: Stage Manager settings and fixes](https://macfieldguide.com/spaces/stage-manager-not-working/), проверено 2026-12-15: утверждает, что Stage Manager перемещается вправо, если Dock расположен слева. Это стороннее руководство, не документация Apple; реальное поведение и поддерживаемые версии нужно проверить на Mac.
+
+Вывод пока ограниченный: может быть доступен обходной путь через расположение Dock, но он меняет ещё и Dock. Нельзя описывать его как независимую настройку Stage Manager. Перед прототипом нужно проверить на целевой ОС и показать побочный эффект.
+
+The owner clarified that “Stage Manager” means macOS Stage Manager's recent-app strip, which they want to move left/right. Apple's guide documents the strip on the left and settings for visibility, desktop items, and window behavior; it does not list a separate side control. A current third-party guide says Stage Manager shifts right when the Dock is placed on the left; this is not Apple documentation and needs real-Mac verification. The workaround changes the Dock too, so it must not be presented as an independent Stage Manager control.
+
 ## Наблюдаемые запросы / Observed requests
 
 | Источник и дата | Что сообщил пользователь | Что это доказывает и чего не доказывает |
