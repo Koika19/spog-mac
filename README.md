@@ -63,9 +63,9 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 
 ## Статус / Status
 
-**Ранний этап: подготовка и проверка первой задачи.** Код приложения ещё не добавлен. Ни минимальная macOS, ни будущие платформы, ни спрос, ни цена не подтверждены.
+**Ранний этап: есть проверяемый прототип одного сценария.** В `Sources/` лежат ядро планера семестра и SwiftUI-интерфейс (влито через PR #4 и #5). 2026-12-16 локальная сборка и тесты на macOS arm64 прошли: `swift build` и `swift test` (5 тестов, 0 ошибок) на macOS 27.3, Xcode 27.2, Swift 6.4.2. `Package.swift` объявляет macOS 13 нижней границей сборки, но реальная совместимость с macOS 13 и с Intel не проверена. Облачная macOS-джоба CI пока не получает runner и потому не подтверждает сборку; Linux-тесты ядра проходят. Спрос, цена и готовность продукта не подтверждены.
 
-**Early stage: preparing and validating the first task.** No app code has been added. Minimum macOS, future platforms, demand, and pricing are not yet confirmed.
+**Early stage: one workflow has a testable prototype.** `Sources/` contains the semester-planner core and a SwiftUI interface (merged via PR #4 and #5). On 2026-12-16 a local macOS arm64 build and tests passed: `swift build` and `swift test` (5 tests, 0 failures) on macOS 27.3, Xcode 27.2, Swift 6.4.2. `Package.swift` declares macOS 13 as the build floor, but real macOS 13 and Intel compatibility are unverified. The cloud macOS CI job has not been acquiring a runner, so it does not yet confirm the build; Linux core tests pass. Demand, pricing, and product readiness are not confirmed.
 
 ## Дневник и планы / Project files
 
