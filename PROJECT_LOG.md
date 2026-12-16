@@ -54,6 +54,33 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 
 ## Дневник запусков / Run log
 
+### 2026-12-16 — macOS-проверка и статус документации / macOS verification and status accuracy
+
+**Задача / Task:** сверить реальное состояние `Koika19/spog-mac`, проверить macOS-сборку и привести документацию/CI в соответствие с фактами. / Verify the real state of `Koika19/spog-mac`, check the macOS build, and align docs/CI with the facts.
+
+**Роли и модели / Roles and models:**
+
+- Координация и изменение файлов: `opencode/deepseek-v4.1-flash-free` (каталог OpenCode: цена входа/выхода 0 USD за млн токенов). / Coordination and edits: `opencode/deepseek-v4.1-flash-free` (OpenCode catalog: 0 USD per million input/output tokens).
+- Независимое ревью: попытка с `opencode/flint-v1.1-free` завершилась ошибкой провайдера `Free usage limit reached`. Ревью другой моделью **не выполнено**; запрос не повторялся. / Independent review: an attempt with `opencode/flint-v1.1-free` returned `Free usage limit reached`. Review by another model was **not completed**, and the request was not repeated.
+- GigaChat API, GPT/Codex, OpenRouter, Gemini, Copilot и другие провайдеры не использовались; в OpenCode настроен только провайдер `opencode`. / GigaChat API, GPT/Codex, OpenRouter, Gemini, Copilot and other providers were not used; only the `opencode` provider is configured in OpenCode.
+
+**Изменённые файлы / Changed files:**
+
+- `README.md` — статус заменён на фактический: прототип в `Sources/`, локальная macOS-проверка, неподтверждённые Intel/macOS 13.
+- `TASKS.md` — задача 1 переведена в «In progress» с блоком наблюдённого состояния.
+- `.github/workflows/swift-ci.yml` — macOS-джоба переведена с `macos-15-intel` на `macos-15` (arm64); причина и непроверенный Intel указаны в комментарии.
+- Ветка: `codex/macos-ci-verification-2026-12-16`. Черновой PR: [#6](https://github.com/Koika19/spog-mac/pull/6). Не слит. / Branch `codex/macos-ci-verification-2026-12-16`; draft PR [#6](https://github.com/Koika19/spog-mac/pull/6), not merged.
+
+**Проверки / Checks:**
+
+- `swift build` — успех; `swift test` — 5 тестов, 0 ошибок. Окружение: macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64. / `swift build` passed; `swift test` ran 5 tests with 0 failures (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
+- YAML workflow разобран Ruby/Psych без ошибок; джобы: `core-tests` → `ubuntu-latest`, `test` → `macos-15`. / The workflow YAML parsed without errors; jobs: `core-tests` → `ubuntu-latest`, `test` → `macos-15`.
+- CI `main` #49644349982: Linux `core-tests` прошёл, macOS `test` — «The job was not acquired by Runner of type hosted» (инфраструктура). / CI `main` #49644349982: Linux `core-tests` passed; macOS `test` failed to acquire a hosted runner (infrastructure).
+
+**Не подтверждено / Unverified:** Intel, реальная macOS 13 и старше, доступность интерфейса, сценарий с настоящими студентами, спрос и цена. Успешный облачный macOS-прогон появится только после выполнения новой джобы на `macos-15`. / Intel, real macOS 13 and older, accessibility, a workflow with actual students, demand, and pricing. A successful cloud macOS run exists only after the new `macos-15` job completes.
+
+**Следующее действие владельца / Next owner action:** проверить черновой PR #6 и результат его CI; при необходимости разрешить независимое ревью другой моделью с доступной квотой. / Review draft PR #6 and its CI result; if needed, allow independent review by another model with available quota.
+
 ### 2026-12-15 — зафиксирован запрос владельца / owner request recorded
 
 - README оформлен с временной иконкой; добавлены roadmap и переносимый дневник. В очереди создана первая задача агентам [#1](https://github.com/Koika19/spog-mac/issues/1). Это настройка проекта, не факт реализации продукта. / README was styled with the temporary icon; roadmap and handoff diary added; agent task #1 opened. This is setup, not an app implementation.
