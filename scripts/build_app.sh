@@ -75,7 +75,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+# Finder/resource-fork xattrs break codesign ("detritus not allowed"), so strip them first.
+xattr -cr "$APP"
+
 # Ad-hoc signature keeps local Gatekeeper checks quiet; it is not notarization.
-codesign --force --sign - "$APP" >/dev/null 2>&1 || true
+codesign --force --sign - "$APP"
 
 echo "$APP"
