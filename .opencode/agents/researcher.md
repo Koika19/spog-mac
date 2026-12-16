@@ -2,14 +2,29 @@
 description: Read-only research and planning for a bounded task
 mode: subagent
 permissions:
-  - action: edit
+  - action: shell
     resource: "*"
     effect: deny
   - action: shell
-    resource: "git push*"
-    effect: deny
+    resource: "git diff *"
+    effect: allow
   - action: shell
-    resource: "git commit*"
+    resource: "git log *"
+    effect: allow
+  - action: shell
+    resource: "git show *"
+    effect: allow
+  - action: shell
+    resource: "git status *"
+    effect: allow
+  - action: shell
+    resource: "git rev-parse *"
+    effect: allow
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: execute
+    resource: "*"
     effect: deny
 ---
 

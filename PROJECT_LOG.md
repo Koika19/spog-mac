@@ -54,6 +54,35 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 
 ## Дневник запусков / Run log
 
+### 2026-12-16 — запускаемый .app и роли агентов / Launchable .app and agent roles
+
+**Задача / Task:** сделать Spog Mac реально запускаемым приложением и настроить работу моделей по ролям. / Make Spog Mac an actually launchable app and set up role-based model work.
+
+**Роли и модели / Roles and models:**
+
+- Координация, реализация, проверки: `opencode/deepseek-v4.1-flash-free`. / Coordination, implementation, checks: `opencode/deepseek-v4.1-flash-free`.
+- Независимое ревью: `opencode/mimo-v2.6-flash-free` (`OK` в пробе, цена 0/0 в каталоге). Вердикт: **approve with fixes**; найдена реальная дыра в правах агентов, исправлена. / Independent review: `opencode/mimo-v2.6-flash-free` (probe returned `OK`, catalog price 0/0). Verdict: **approve with fixes**; it found a real permissions gap, which was fixed.
+- Пропущены из-за `Free usage limit reached`: `opencode/flint-v1.1-free`, `opencode/subq-savant-1.4-free`. Повторы не выполнялись. / Skipped on `Free usage limit reached`: `opencode/flint-v1.1-free`, `opencode/subq-savant-1.4-free`. No retries.
+- GigaChat, GPT/Codex, OpenRouter, Gemini, Copilot не использовались. / GigaChat, GPT/Codex, OpenRouter, Gemini, Copilot were not used.
+
+**Что изменено / Changed:**
+
+- `scripts/build_app.sh` — сборка `build/Spog Mac.app`: release-бинарник, Info.plist, `AppIcon.icns` через `sips`/`iconutil`, очистка xattr и ad-hoc подпись с проверкой.
+- `.gitignore` — `build/` исключён.
+- `README.md` — инструкции сборки/запуска и предупреждение про `BackgroundOnly` и ad-hoc подпись.
+- `.opencode/agents/reviewer.md`, `.opencode/agents/researcher.md` — роли только для чтения: `shell *` запрещён, разрешены только `git diff/log/show/status/rev-parse`, `edit *` и `execute *` запрещены.
+
+**Проверки / Checks:**
+
+- `swift test` — 5 тестов, 0 ошибок (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
+- Чистая сборка `scripts/build_app.sh release` — успех; `plutil -lint` Info.plist — OK; `codesign --verify --deep --strict` сразу после подписи — valid, `Identifier=com.koika19.spog-mac`.
+- После `open "build/Spog Mac.app"`: `lsappinfo` показывает `bundleID="com.koika19.spog-mac"` и foreground; CoreGraphics находит окно layer 0 размером 894×468. Голый бинарник до этого был `BackgroundOnly` без bundle ID.
+- Замечание ревью: папка синхронизируется, и Finder/iCloud заново добавляет xattrs после подписи, поэтому строгая проверка может позже падать на `detritus not allowed`. Локальный запуск работает; это записано в README.
+
+**Не проверено / Unverified:** Intel, реальная macOS 13, нотаризация, клики по интерфейсу (нет разрешения Accessibility), сценарий с настоящими студентами, спрос и цена. / Intel, real macOS 13, notarization, UI clicks (no Accessibility permission), a workflow with actual students, demand, and pricing.
+
+**Ссылки / Links:** ветка `codex/macos-ci-verification-2026-12-16`, черновой PR [#6](https://github.com/Koika19/spog-mac/pull/6). / Branch `codex/macos-ci-verification-2026-12-16`, draft PR [#6](https://github.com/Koika19/spog-mac/pull/6).
+
 ### 2026-12-16 — macOS-проверка и статус документации / macOS verification and status accuracy
 
 **Задача / Task:** сверить реальное состояние `Koika19/spog-mac`, проверить macOS-сборку и привести документацию/CI в соответствие с фактами. / Verify the real state of `Koika19/spog-mac`, check the macOS build, and align docs/CI with the facts.

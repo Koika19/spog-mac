@@ -76,9 +76,22 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 PLIST
 
 # Finder/resource-fork xattrs break codesign ("detritus not allowed"), so strip them first.
-xattr -cr "$APP"
+sign_app() {
+  xattr -cr "$APP"
+  codesign --force --sign - "$APP"
+}
 
 # Ad-hoc signature keeps local Gatekeeper checks quiet; it is not notarization.
-codesign --force --sign - "$APP"
+sign_app
+
+# iCloud/Finder-synced folders can re-add xattrs seconds after signing. Retry once,
+# then warn: the app still launches locally, but strict verification will fail.
+if ! codesign --verify --deep --strict "$APP" >/dev/null 2>&1; then
+  sign_app >/dev/null 2>&1 || sign_app
+fi
+if ! codesign --verify --deep --strict "$APP" >/dev/null 2>&1; then
+  echo "warning: the synced folder re-adds xattrs, so strict codesign verification fails." >&2
+  echo "warning: local launch still works; move the .app to an unsynced folder for a strict check." >&2
+fi
 
 echo "$APP"
