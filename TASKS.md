@@ -24,12 +24,14 @@ If the environment can build and validate the app, make a minimal original proto
 - Исследование планеров остаётся в черновом PR [#3](https://github.com/Koika19/spog-mac/pull/3); оно не слито.
 - Локальная проверка на macOS arm64 (macOS 27.3, Xcode 27.2, Swift 6.4.2): `swift build` — успех, `swift test` — 5 тестов, 0 ошибок.
 - Облачный Swift CI на `main` (#49644349982): Linux-джоба `core-tests` прошла; macOS-джоба `test` завершилась ошибкой «The job was not acquired by Runner of type hosted», то есть это инфраструктурный блокер, а не падение кода.
+- Прогон PR #6 (#49761610095) с runner `macos-15` повторил блокер: джоба `test` отменена через 15 мин без runner'а, аннотация «Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times». Смена метки runner'а проблему не решила.
 - Не проверено: Intel, реальная macOS 13, более старые версии, доступность интерфейса, сценарий с настоящими студентами.
 
 - The planner prototype is in `main` via PR [#4](https://github.com/Koika19/spog-mac/pull/4) and [#5](https://github.com/Koika19/spog-mac/pull/5). That is code and tests, not demand validation.
 - Planner research stays in draft PR [#3](https://github.com/Koika19/spog-mac/pull/3); it is not merged.
 - Local macOS arm64 check (macOS 27.3, Xcode 27.2, Swift 6.4.2): `swift build` passed, `swift test` ran 5 tests with 0 failures.
 - Cloud Swift CI on `main` (#49644349982): the Linux `core-tests` job passed; the macOS `test` job failed with “The job was not acquired by Runner of type hosted” — an infrastructure blocker, not a code failure.
+- The PR #6 run (#49761610095) on `macos-15` hit the same blocker: the `test` job was cancelled after 15 min without a runner, with the notice “Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times”. Changing the runner label did not resolve it.
 - Unverified: Intel, real macOS 13 and older, accessibility, and the workflow with actual students.
 
 ## 2. Проверить сторону ленты Stage Manager / Investigate Stage Manager strip side
