@@ -31,7 +31,13 @@ jobs:
           swift test
 
   test:
-    runs-on: macos-15-intel
+    # Hosted macOS runners are not being acquired for this repository: both
+    # macos-15-intel and macos-15 were cancelled after ~15 min with "The job was
+    # not acquired by Runner of type hosted" and a macOS arm64 capacity notice.
+    # Keep the standard arm64 image; expect this blocker until a runner appears.
+    # macOS build/test was verified locally on arm64 (see PROJECT_LOG.md), and
+    # Intel remains unverified. Do not claim macOS support from this job.
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

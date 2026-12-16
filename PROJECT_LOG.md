@@ -54,6 +54,75 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 
 ## Дневник запусков / Run log
 
+### 2026-12-16 — запускаемый .app и роли агентов / Launchable .app and agent roles
+
+**Задача / Task:** сделать Spog Mac реально запускаемым приложением и настроить работу моделей по ролям. / Make Spog Mac an actually launchable app and set up role-based model work.
+
+**Роли и модели / Roles and models:**
+
+- Координация, реализация, проверки: `opencode/deepseek-v4.1-flash-free`. / Coordination, implementation, checks: `opencode/deepseek-v4.1-flash-free`.
+- Независимое ревью: `opencode/mimo-v2.6-flash-free` (`OK` в пробе, цена 0/0 в каталоге). Вердикт: **approve with fixes**; найдена реальная дыра в правах агентов, исправлена. / Independent review: `opencode/mimo-v2.6-flash-free` (probe returned `OK`, catalog price 0/0). Verdict: **approve with fixes**; it found a real permissions gap, which was fixed.
+- Пропущены из-за `Free usage limit reached`: `opencode/flint-v1.1-free`, `opencode/subq-savant-1.4-free`. Повторы не выполнялись. / Skipped on `Free usage limit reached`: `opencode/flint-v1.1-free`, `opencode/subq-savant-1.4-free`. No retries.
+- GigaChat, GPT/Codex, OpenRouter, Gemini, Copilot не использовались. / GigaChat, GPT/Codex, OpenRouter, Gemini, Copilot were not used.
+
+**Что изменено / Changed:**
+
+- `scripts/build_app.sh` — сборка `build/Spog Mac.app`: release-бинарник, Info.plist, `AppIcon.icns` через `sips`/`iconutil`, очистка xattr и ad-hoc подпись с проверкой.
+- `.gitignore` — `build/` исключён.
+- `README.md` — инструкции сборки/запуска и предупреждение про `BackgroundOnly` и ad-hoc подпись.
+- `.opencode/agents/reviewer.md`, `.opencode/agents/researcher.md` — роли только для чтения: `shell *` запрещён, разрешены только `git diff/log/show/status/rev-parse`, `edit *` и `execute *` запрещены. Повторная проверка той же моделью подтвердила исправление: `FIXED` по всем пунктам, новых блокеров нет.
+- `docs/AGENT_WORKFLOW.md` — роли, правила и проверенная доступность моделей на 2026-12-16.
+
+**Проверки / Checks:**
+
+- `swift test` — 5 тестов, 0 ошибок (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
+- Чистая сборка `scripts/build_app.sh release` — успех; `plutil -lint` Info.plist — OK; `codesign --verify --deep --strict` сразу после подписи — valid, `Identifier=com.koika19.spog-mac`.
+- После `open "build/Spog Mac.app"`: `lsappinfo` показывает `bundleID="com.koika19.spog-mac"` и foreground; CoreGraphics находит окно layer 0. Голый бинарник до этого был `BackgroundOnly` без bundle ID.
+- Окну добавлены `.defaultSize(width: 900, height: 520)`, `.defaultPosition(.center)` и `.windowResizability(.contentMinSize)`: сразу после чистого запуска окно было 894×520. API подтверждены по SDK как macOS 13.0+; микро-ревью той же независимой моделью — `approve`, замечаний нет.
+- **Ограничение среды / Environment limit:** позже в этой же сессии новые GUI-процессы начали запускаться без соединения с WindowServer (`lsappinfo` показывает `!cgsConnection`), и окно становилось placeholder ~113×119. Это не падение приложения (процесс жив, `type="Foreground"`) и не воспроизводилось при первых запусках. Требуется проверка на обычном рабочем Mac; до неё нельзя утверждать, что окно всегда отображается корректно.
+- Замечание ревью: папка синхронизируется, и Finder/iCloud заново добавляет xattrs после подписи, поэтому строгая проверка может позже падать на `detritus not allowed`. Локальный запуск работает; это записано в README.
+
+**Checks (English):**
+
+- `swift test` ran 5 tests with 0 failures (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
+- Clean `scripts/build_app.sh release` succeeded; `plutil -lint` OK; `codesign --verify --deep --strict` valid right after signing, `Identifier=com.koika19.spog-mac`.
+- After `open`, `lsappinfo` reports `bundleID=com.koika19.spog-mac` and foreground; CoreGraphics finds a layer-0 window. The bare binary was `BackgroundOnly` with no bundle ID.
+- Window modifiers `.defaultSize(900×520)`, `.defaultPosition(.center)`, `.windowResizability(.contentMinSize)` produced an 894×520 window right after a clean launch. The SDK confirms all three are macOS 13.0+; a micro-review by the same independent model returned `approve` with no issues.
+- **Environment limit:** later in the same session, new GUI processes began launching without a WindowServer connection (`lsappinfo` reports `!cgsConnection`), and the window became a ~113×119 placeholder. The app did not crash (the process is alive and `type="Foreground"`), and this did not happen on the first launches. Verify on a normal working Mac; until then, do not claim the window always renders correctly.
+- Synced-folder xattrs can make strict `codesign` verification fail later (`detritus not allowed`); local launch still works and this is documented in README.
+
+**Не проверено / Unverified:** Intel, реальная macOS 13, нотаризация, клики по интерфейсу (нет разрешения Accessibility), сценарий с настоящими студентами, спрос и цена. / Intel, real macOS 13, notarization, UI clicks (no Accessibility permission), a workflow with actual students, demand, and pricing.
+
+**Ссылки / Links:** ветка `codex/macos-ci-verification-2026-12-16`, черновой PR [#6](https://github.com/Koika19/spog-mac/pull/6). / Branch `codex/macos-ci-verification-2026-12-16`, draft PR [#6](https://github.com/Koika19/spog-mac/pull/6).
+
+### 2026-12-16 — macOS-проверка и статус документации / macOS verification and status accuracy
+
+**Задача / Task:** сверить реальное состояние `Koika19/spog-mac`, проверить macOS-сборку и привести документацию/CI в соответствие с фактами. / Verify the real state of `Koika19/spog-mac`, check the macOS build, and align docs/CI with the facts.
+
+**Роли и модели / Roles and models:**
+
+- Координация и изменение файлов: `opencode/deepseek-v4.1-flash-free` (каталог OpenCode: цена входа/выхода 0 USD за млн токенов). / Coordination and edits: `opencode/deepseek-v4.1-flash-free` (OpenCode catalog: 0 USD per million input/output tokens).
+- Независимое ревью: попытка с `opencode/flint-v1.1-free` завершилась ошибкой провайдера `Free usage limit reached`. Ревью другой моделью **не выполнено**; запрос не повторялся. / Independent review: an attempt with `opencode/flint-v1.1-free` returned `Free usage limit reached`. Review by another model was **not completed**, and the request was not repeated.
+- GigaChat API, GPT/Codex, OpenRouter, Gemini, Copilot и другие провайдеры не использовались; в OpenCode настроен только провайдер `opencode`. / GigaChat API, GPT/Codex, OpenRouter, Gemini, Copilot and other providers were not used; only the `opencode` provider is configured in OpenCode.
+
+**Изменённые файлы / Changed files:**
+
+- `README.md` — статус заменён на фактический: прототип в `Sources/`, локальная macOS-проверка, неподтверждённые Intel/macOS 13.
+- `TASKS.md` — задача 1 переведена в «In progress» с блоком наблюдённого состояния.
+- `.github/workflows/swift-ci.yml` — macOS-джоба переведена с `macos-15-intel` на `macos-15` (arm64); причина и непроверенный Intel указаны в комментарии.
+- Ветка: `codex/macos-ci-verification-2026-12-16`. Черновой PR: [#6](https://github.com/Koika19/spog-mac/pull/6). Не слит. / Branch `codex/macos-ci-verification-2026-12-16`; draft PR [#6](https://github.com/Koika19/spog-mac/pull/6), not merged.
+
+**Проверки / Checks:**
+
+- `swift build` — успех; `swift test` — 5 тестов, 0 ошибок. Окружение: macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64. / `swift build` passed; `swift test` ran 5 tests with 0 failures (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
+- YAML workflow разобран Ruby/Psych без ошибок; джобы: `core-tests` → `ubuntu-latest`, `test` → `macos-15`. / The workflow YAML parsed without errors; jobs: `core-tests` → `ubuntu-latest`, `test` → `macos-15`.
+- CI `main` #49644349982: Linux `core-tests` прошёл, macOS `test` — «The job was not acquired by Runner of type hosted» (инфраструктура). / CI `main` #49644349982: Linux `core-tests` passed; macOS `test` failed to acquire a hosted runner (infrastructure).
+- Повторная проверка на `macos-15` в PR #6, run #49761610095: джоба `test` отменена через 15 мин без runner'а; аннотация «Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times». Смена метки не помогла — блокер на стороне доступности hosted macOS runner'ов. / Retry on `macos-15` in PR #6, run #49761610095: the `test` job was cancelled after 15 min without a runner, with “Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times”. Changing the label did not help; the blocker is hosted macOS runner availability.
+
+**Не подтверждено / Unverified:** Intel, реальная macOS 13 и старше, доступность интерфейса, сценарий с настоящими студентами, спрос и цена. Успешный облачный macOS-прогон появится только после выполнения новой джобы на `macos-15`. / Intel, real macOS 13 and older, accessibility, a workflow with actual students, demand, and pricing. A successful cloud macOS run exists only after the new `macos-15` job completes.
+
+**Следующее действие владельца / Next owner action:** проверить черновой PR #6 и результат его CI; при необходимости разрешить независимое ревью другой моделью с доступной квотой. / Review draft PR #6 and its CI result; if needed, allow independent review by another model with available quota.
+
 ### 2026-12-15 — зафиксирован запрос владельца / owner request recorded
 
 - README оформлен с временной иконкой; добавлены roadmap и переносимый дневник. В очереди создана первая задача агентам [#1](https://github.com/Koika19/spog-mac/issues/1). Это настройка проекта, не факт реализации продукта. / README was styled with the temporary icon; roadmap and handoff diary added; agent task #1 opened. This is setup, not an app implementation.
