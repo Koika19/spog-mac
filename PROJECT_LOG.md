@@ -78,7 +78,8 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 - `swift test` — 5 тестов, 0 ошибок (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
 - Чистая сборка `scripts/build_app.sh release` — успех; `plutil -lint` Info.plist — OK; `codesign --verify --deep --strict` сразу после подписи — valid, `Identifier=com.koika19.spog-mac`.
 - После `open "build/Spog Mac.app"`: `lsappinfo` показывает `bundleID="com.koika19.spog-mac"` и foreground; CoreGraphics находит окно layer 0. Голый бинарник до этого был `BackgroundOnly` без bundle ID.
-- Окну добавлены `.defaultSize(width: 900, height: 520)`, `.defaultPosition(.center)` и `.windowResizability(.contentMinSize)`: после чистого запуска окно стабильно 894×520 и не схлопывается. API подтверждены по SDK как macOS 13.0+; микро-ревью той же независимой моделью — `approve`, замечаний нет.
+- Окну добавлены `.defaultSize(width: 900, height: 520)`, `.defaultPosition(.center)` и `.windowResizability(.contentMinSize)`: сразу после чистого запуска окно было 894×520. API подтверждены по SDK как macOS 13.0+; микро-ревью той же независимой моделью — `approve`, замечаний нет.
+- **Ограничение среды / Environment limit:** позже в этой же сессии новые GUI-процессы начали запускаться без соединения с WindowServer (`lsappinfo` показывает `!cgsConnection`), и окно становилось placeholder ~113×119. Это не падение приложения (процесс жив, `type="Foreground"`) и не воспроизводилось при первых запусках. Требуется проверка на обычном рабочем Mac; до неё нельзя утверждать, что окно всегда отображается корректно.
 - Замечание ревью: папка синхронизируется, и Finder/iCloud заново добавляет xattrs после подписи, поэтому строгая проверка может позже падать на `detritus not allowed`. Локальный запуск работает; это записано в README.
 
 **Checks (English):**
@@ -86,7 +87,8 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 - `swift test` ran 5 tests with 0 failures (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
 - Clean `scripts/build_app.sh release` succeeded; `plutil -lint` OK; `codesign --verify --deep --strict` valid right after signing, `Identifier=com.koika19.spog-mac`.
 - After `open`, `lsappinfo` reports `bundleID=com.koika19.spog-mac` and foreground; CoreGraphics finds a layer-0 window. The bare binary was `BackgroundOnly` with no bundle ID.
-- Window modifiers `.defaultSize(900×520)`, `.defaultPosition(.center)`, `.windowResizability(.contentMinSize)` keep a clean launch at 894×520. The SDK confirms all three are macOS 13.0+; a micro-review by the same independent model returned `approve` with no issues.
+- Window modifiers `.defaultSize(900×520)`, `.defaultPosition(.center)`, `.windowResizability(.contentMinSize)` produced an 894×520 window right after a clean launch. The SDK confirms all three are macOS 13.0+; a micro-review by the same independent model returned `approve` with no issues.
+- **Environment limit:** later in the same session, new GUI processes began launching without a WindowServer connection (`lsappinfo` reports `!cgsConnection`), and the window became a ~113×119 placeholder. The app did not crash (the process is alive and `type="Foreground"`), and this did not happen on the first launches. Verify on a normal working Mac; until then, do not claim the window always renders correctly.
 - Synced-folder xattrs can make strict `codesign` verification fail later (`detritus not allowed`); local launch still works and this is documented in README.
 
 **Не проверено / Unverified:** Intel, реальная macOS 13, нотаризация, клики по интерфейсу (нет разрешения Accessibility), сценарий с настоящими студентами, спрос и цена. / Intel, real macOS 13, notarization, UI clicks (no Accessibility permission), a workflow with actual students, demand, and pricing.
