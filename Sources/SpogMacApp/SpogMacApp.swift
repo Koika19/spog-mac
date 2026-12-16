@@ -96,6 +96,9 @@ struct SpogMacApp: App {
             .padding()
             .frame(minWidth: 760, minHeight: 440)
         }
+        .defaultSize(width: 900, height: 520)
+        .defaultPosition(.center)
+        .windowResizability(.contentMinSize)
     }
 
     private func addTask() {

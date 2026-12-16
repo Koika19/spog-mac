@@ -77,8 +77,17 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 
 - `swift test` — 5 тестов, 0 ошибок (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
 - Чистая сборка `scripts/build_app.sh release` — успех; `plutil -lint` Info.plist — OK; `codesign --verify --deep --strict` сразу после подписи — valid, `Identifier=com.koika19.spog-mac`.
-- После `open "build/Spog Mac.app"`: `lsappinfo` показывает `bundleID="com.koika19.spog-mac"` и foreground; CoreGraphics находит окно layer 0 размером 894×468. Голый бинарник до этого был `BackgroundOnly` без bundle ID.
+- После `open "build/Spog Mac.app"`: `lsappinfo` показывает `bundleID="com.koika19.spog-mac"` и foreground; CoreGraphics находит окно layer 0. Голый бинарник до этого был `BackgroundOnly` без bundle ID.
+- Окну добавлены `.defaultSize(width: 900, height: 520)`, `.defaultPosition(.center)` и `.windowResizability(.contentMinSize)`: после чистого запуска окно стабильно 894×520 и не схлопывается. Это изменение сделано после независимого ревью и проверено только запуском.
 - Замечание ревью: папка синхронизируется, и Finder/iCloud заново добавляет xattrs после подписи, поэтому строгая проверка может позже падать на `detritus not allowed`. Локальный запуск работает; это записано в README.
+
+**Checks (English):**
+
+- `swift test` ran 5 tests with 0 failures (macOS 27.3, Xcode 27.2, Swift 6.4.2, arm64).
+- Clean `scripts/build_app.sh release` succeeded; `plutil -lint` OK; `codesign --verify --deep --strict` valid right after signing, `Identifier=com.koika19.spog-mac`.
+- After `open`, `lsappinfo` reports `bundleID=com.koika19.spog-mac` and foreground; CoreGraphics finds a layer-0 window. The bare binary was `BackgroundOnly` with no bundle ID.
+- Window modifiers `.defaultSize(900×520)`, `.defaultPosition(.center)`, `.windowResizability(.contentMinSize)` keep a clean launch at 894×520. Added after independent review and verified by launch only.
+- Synced-folder xattrs can make strict `codesign` verification fail later (`detritus not allowed`); local launch still works and this is documented in README.
 
 **Не проверено / Unverified:** Intel, реальная macOS 13, нотаризация, клики по интерфейсу (нет разрешения Accessibility), сценарий с настоящими студентами, спрос и цена. / Intel, real macOS 13, notarization, UI clicks (no Accessibility permission), a workflow with actual students, demand, and pricing.
 
