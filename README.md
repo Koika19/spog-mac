@@ -91,6 +91,7 @@ open "build/Spog Mac.app"
 - [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — источники, аналоги и пробелы / sources, alternatives and evidence gaps
 - [SECURITY.md](SECURITY.md) — план снижения рисков / risk-reduction plan
 - [AGENTS.md](AGENTS.md) — правила работы / agent rules
+- [docs/AGENT_WORKFLOW.md](docs/AGENT_WORKFLOW.md) — роли моделей и проверенная доступность / model roles and verified availability
 
 <details>
 <summary>Принципы / Principles</summary>

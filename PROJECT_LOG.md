@@ -70,7 +70,8 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 - `scripts/build_app.sh` — сборка `build/Spog Mac.app`: release-бинарник, Info.plist, `AppIcon.icns` через `sips`/`iconutil`, очистка xattr и ad-hoc подпись с проверкой.
 - `.gitignore` — `build/` исключён.
 - `README.md` — инструкции сборки/запуска и предупреждение про `BackgroundOnly` и ad-hoc подпись.
-- `.opencode/agents/reviewer.md`, `.opencode/agents/researcher.md` — роли только для чтения: `shell *` запрещён, разрешены только `git diff/log/show/status/rev-parse`, `edit *` и `execute *` запрещены.
+- `.opencode/agents/reviewer.md`, `.opencode/agents/researcher.md` — роли только для чтения: `shell *` запрещён, разрешены только `git diff/log/show/status/rev-parse`, `edit *` и `execute *` запрещены. Повторная проверка той же моделью подтвердила исправление: `FIXED` по всем пунктам, новых блокеров нет.
+- `docs/AGENT_WORKFLOW.md` — роли, правила и проверенная доступность моделей на 2026-12-16.
 
 **Проверки / Checks:**
 
