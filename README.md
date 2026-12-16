@@ -67,6 +67,23 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 
 **Early stage: one workflow has a testable prototype.** `Sources/` contains the semester-planner core and a SwiftUI interface (merged via PR #4 and #5). On 2026-12-16 a local macOS arm64 build and tests passed: `swift build` and `swift test` (5 tests, 0 failures) on macOS 27.3, Xcode 27.2, Swift 6.4.2. `Package.swift` declares macOS 13 as the build floor, but real macOS 13 and Intel compatibility are unverified. The cloud macOS CI job has not been acquiring a runner, so it does not yet confirm the build; Linux core tests pass. Demand, pricing, and product readiness are not confirmed.
 
+## Сборка и запуск / Build and run
+
+```sh
+swift build          # собрать пакет
+swift test           # тесты ядра планировщика
+scripts/build_app.sh # собрать двойным щелчком запускаемый build/Spog Mac.app
+open "build/Spog Mac.app"
+```
+
+`swift run SpogMacApp` запускает голый бинарник без bundle: macOS помечает его как `BackgroundOnly`, и обычного окна приложения не будет. Для запуска используйте `scripts/build_app.sh`.
+
+The app bundle is ad-hoc signed for local use, not notarized. `Package.swift` declares macOS 13 as the build floor; the build was locally verified on macOS 27.3 arm64 (Xcode 27.2, Swift 6.4.2). Intel and real macOS 13 remain unverified.
+
+`swift run SpogMacApp` starts a bare binary without a bundle: macOS registers it as `BackgroundOnly`, so there is no normal app window. Use `scripts/build_app.sh` to launch it.
+
+Бандл подписан ad-hoc только для локального запуска и не нотаризован. `Package.swift` объявляет macOS 13 нижней границей; сборка локально проверена на macOS 27.3 arm64 (Xcode 27.2, Swift 6.4.2). Intel и реальная macOS 13 не проверены.
+
 ## Дневник и планы / Project files
 
 - [PROJECT_LOG.md](PROJECT_LOG.md) — решения и перенос контекста / decisions and handoff
