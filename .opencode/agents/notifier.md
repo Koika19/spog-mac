@@ -1,7 +1,7 @@
 ---
 description: Outputs one fixed stop notice without tools or task work
 mode: primary
-steps: 1
+steps: 2
 permissions:
   - action: "*"
     resource: "*"

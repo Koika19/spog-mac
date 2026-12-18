@@ -1,7 +1,7 @@
 ---
 description: Independent read-only review of the attached patch
 mode: primary
-steps: 1
+steps: 4
 permissions:
   - action: "*"
     resource: "*"

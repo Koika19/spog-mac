@@ -242,6 +242,8 @@ PROVIDER_ENV_KEYS = {
     "SPOG_CLOUDFLARE_ENABLED",
     "SPOG_GIGACHAT_ENABLED",
     "SPOG_GIGACHAT_STOP_NOTICE",
+    "SPOG_GIGACHAT_NOTICE_MODEL",
+    "SPOG_MAX_TASK_FAILURES",
 }
 
 
@@ -1111,6 +1113,9 @@ class ProviderRegistry:
         info = self.infos.get("gigachat")
         if not info or not info.enabled or not info.models or self.ledger.exhausted("gigachat"):
             return None
+        override = os.environ.get("SPOG_GIGACHAT_NOTICE_MODEL", "").strip()
+        if override and override in info.models:
+            return ModelChoice("gigachat", override)
         for model in GIGACHAT_NOTICE_PREFERRED:
             if model in info.models:
                 return ModelChoice("gigachat", model)
@@ -1582,6 +1587,11 @@ def title_from_plan(text: str, fallback: str = "bounded task") -> str:
     cleaned_fallback = safe_one_line(fallback, 72)
     return cleaned_fallback if cleaned_fallback and cleaned_fallback.upper() != "NO_TASK" else "bounded task"
 
+def normalize_task_title(title: str) -> str:
+    """Case/punctuation-insensitive task identity for duplicate detection."""
+    return re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
+
+
 def commit_exists(worktree: Path, base_sha: str) -> bool:
     head = git(["rev-parse", "HEAD"], worktree, check=False)
     return head.returncode == 0 and head.stdout.strip() != base_sha
@@ -1779,6 +1789,17 @@ def run_task(
         return "no_task", None
     title = title_from_plan(coord_text, explicit_task or "bounded task")
     logger.line(f"task selected: {title}")
+    title_key = normalize_task_title(title)
+    if not explicit_task and title_key and title_key != "bounded task":
+        attempted_title_keys = {normalize_task_title(label) for label in attempted_labels}
+        if title_key in attempted_title_keys:
+            logger.line("coordinator selected an already-attempted task title; stopping to avoid duplicate work")
+            return "no_task", None
+
+    def remember_attempt() -> None:
+        attempted_hashes.add(plan_hash)
+        if title not in attempted_labels:
+            attempted_labels.append(title)
 
     try:
         research_choice = registry.researcher_choice(main)
@@ -1848,12 +1869,14 @@ def run_task(
             rollback_worktree(worktree, base_sha)
             last_reason = "developer made no file changes"
             logger.line(last_reason)
+            remember_attempt()
             return "failed", None
         patch_hash = sha256_bytes(patch)
         if previous_patch_hash and patch_hash == previous_patch_hash:
             rollback_worktree(worktree, base_sha)
             last_reason = "developer did not change the patch after repair request"
             logger.line(last_reason)
+            remember_attempt()
             return "failed", None
         previous_patch_hash = patch_hash
         models_used["developer"] = developer.model
@@ -1875,6 +1898,7 @@ def run_task(
             rollback_worktree(worktree, base_sha)
             last_reason = f"no independent reviewer: {error}"
             logger.line(last_reason)
+            remember_attempt()
             return "failed", None
         review_text = ""
         reviewer_choice = reviewer_candidates[0]
@@ -1908,6 +1932,7 @@ def run_task(
             rollback_worktree(worktree, base_sha)
             last_reason = "no independent reviewer provider could complete"
             logger.line(last_reason)
+            remember_attempt()
             return "failed", None
         models_used["reviewer"] = reviewer_choice.model
 
@@ -1923,6 +1948,7 @@ def run_task(
             rollback_worktree(worktree, base_sha)
             last_reason = "reviewer modified files; patch rolled back"
             logger.line(last_reason)
+            remember_attempt()
             return "failed", None
         verdicts = extract_verdicts(review_text)
         if verdicts != ["APPROVE"]:
@@ -1954,6 +1980,7 @@ def run_task(
             rollback_worktree(worktree, base_sha)
             last_reason = f"commit/push failed: {error}"
             logger.line(last_reason)
+            remember_attempt()
             return "failed", None
 
         entry = {
@@ -1970,6 +1997,7 @@ def run_task(
             pr_url = ensure_draft_pr(worktree, branch, base_branch, run_dir, ledger, logger)
         except RunnerError as error:
             logger.line(f"PR update/create failed after push: {error}")
+            remember_attempt()
             return "failed", None
         entry["pr"] = pr_url
         ledger.save()
@@ -1980,6 +2008,7 @@ def run_task(
 
     rollback_worktree(worktree, base_sha)
     logger.line(f"task failed after repair attempts: {last_reason}")
+    remember_attempt()
     return "failed", None
 
 
@@ -1999,6 +2028,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model", default=os.environ.get("SPOG_DAILY_MODEL", DEFAULT_MODEL), help="preferred main daily model")
     parser.add_argument("--max-tasks", type=int, default=50, help="maximum completed tasks per launch")
     parser.add_argument("--max-minutes", type=int, default=720, help="maximum wall-clock minutes per launch")
+    parser.add_argument(
+        "--max-failures",
+        type=int,
+        default=int_env("SPOG_MAX_TASK_FAILURES", 3, 1, 50),
+        help="stop after this many consecutive bounded-task failures (default 3)",
+    )
     parser.add_argument("--base", default="main", help="base branch for draft PR")
     parser.add_argument("--preflight", action="store_true", help="show provider availability without inference")
     return parser.parse_args(argv)
@@ -2095,6 +2130,7 @@ def main(argv: list[str] | None = None) -> int:
     ]
     completed = 0
     failures = 0
+    consecutive_failures = 0
     cycles = 0
     max_cycles = (
         len(DAILY_PROVIDERS) + 2
@@ -2134,6 +2170,7 @@ def main(argv: list[str] | None = None) -> int:
         if status == "success":
             completed += 1
             failures = 0
+            consecutive_failures = 0
             exit_code = 0
             if args.task:
                 break
@@ -2147,8 +2184,15 @@ def main(argv: list[str] | None = None) -> int:
             continue
         else:
             failures += 1
+            consecutive_failures += 1
             exit_code = 1
-            break
+            if args.task or consecutive_failures >= args.max_failures:
+                break
+            logger.line(
+                f"task failed; continuing with the next bounded task "
+                f"({consecutive_failures}/{args.max_failures})"
+            )
+            continue
 
     maybe_send_stop_notice(registry, client, ledger, logger, state_dir)
     write_summary(ledger, state_dir)

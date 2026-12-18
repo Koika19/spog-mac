@@ -95,6 +95,8 @@ class BaseCase(unittest.TestCase):
             "SPOG_GIGACHAT_ENABLED",
             "SPOG_COPILOT_ENABLED",
             "SPOG_GIGACHAT_STOP_NOTICE",
+            "SPOG_GIGACHAT_NOTICE_MODEL",
+            "SPOG_MAX_TASK_FAILURES",
             "SPOG_COHERE_ENABLED",
             "SPOG_COHERE_DAILY_REQUESTS",
             "SPOG_CLOUDFLARE_ENABLED",
@@ -677,6 +679,14 @@ class StopNoticeTests(BaseCase):
         self.assertTrue(ledger.exhausted("gigachat"))
         self.assertFalse(ledger.data["stop_notice"]["sent"])
 
+    def test_stop_notice_model_override_uses_listed_model(self) -> None:
+        os.environ["SPOG_GIGACHAT_NOTICE_MODEL"] = "gigachat/GigaChat-2"
+        client, registry, ledger = self.make_exhausted_registry(BASE_HANDLER)
+        self.assertEqual(
+            registry.stop_notice_choice(),
+            dr.ModelChoice("gigachat", "gigachat/GigaChat-2"),
+        )
+
     def test_stop_notice_can_be_disabled(self) -> None:
         os.environ["SPOG_GIGACHAT_STOP_NOTICE"] = "0"
         client, registry, ledger = self.make_exhausted_registry(BASE_HANDLER)
@@ -782,6 +792,52 @@ class GitAndTaskTests(BaseCase):
         remote_head = self.git(origin, "rev-parse", "refs/heads/codex/opencode-daily-2026-12-17")
         self.assertEqual(remote_head, self.git(work, "rev-parse", "HEAD"))
         self.assertEqual(len(ledger.data["tasks"]), 1)
+
+    def test_failed_task_is_marked_attempted_and_not_repeated(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("Task: Add bounded touch file\nPlan: add one Swift file."))
+            if role == "researcher":
+                return completed(stdout=text_stdout("Research: bounded and safe."))
+            if role == "developer":
+                return completed(stdout=text_stdout("No changes made."))
+            raise AssertionError(f"unexpected role {role}")
+
+        client = FakeClient(BASE_MODELS, ALL_AUTH, handler)
+        ledger = self.ledger()
+        registry = self.registry(client, ledger)
+        run_dir = self.dir / "run"
+        run_dir.mkdir()
+        attempted_hashes: set[str] = set()
+        attempted_labels: list[str] = []
+        kwargs = dict(
+            explicit_task=None,
+            preferred_model=dr.DEFAULT_MODEL,
+            attempted_hashes=attempted_hashes,
+            attempted_labels=attempted_labels,
+            base_sha=base,
+            branch="codex/opencode-daily-2026-12-17",
+            base_branch="main",
+            worktree=work,
+            run_dir=run_dir,
+            client=client,
+            registry=registry,
+            ledger=ledger,
+            logger=self.logger(),
+        )
+        status, entry = dr.run_task(**kwargs)
+        self.assertEqual(status, "failed")
+        self.assertIsNone(entry)
+        self.assertEqual(len(attempted_hashes), 1)
+        self.assertEqual(attempted_labels, ["Add bounded touch file"])
+
+        status, entry = dr.run_task(**kwargs)
+        self.assertEqual(status, "no_task")
+        self.assertIsNone(entry)
+        self.assertEqual([call[0] for call in client.calls], ["coordinator", "researcher", "developer", "coordinator"])
 
     def test_existing_non_draft_pr_is_not_modified(self) -> None:
         work, _, _ = self.init_repo()
