@@ -76,6 +76,7 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 - [MARKET_RESEARCH.md](MARKET_RESEARCH.md) — источники, аналоги и пробелы / sources, alternatives and evidence gaps
 - [SECURITY.md](SECURITY.md) — план снижения рисков / risk-reduction plan
 - [AGENTS.md](AGENTS.md) — правила работы / agent rules
+- [docs/LOCAL_OPENCODE_DAILY.md](docs/LOCAL_OPENCODE_DAILY.md) — локальный ежедневный запуск OpenCode / local daily OpenCode runner
 
 <details>
 <summary>Принципы / Principles</summary>
