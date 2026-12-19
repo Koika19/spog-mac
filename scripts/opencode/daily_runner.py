@@ -1970,17 +1970,46 @@ def build_pr_body(ledger: Ledger) -> str:
     return body
 
 
+def list_open_prs(
+    gh: str,
+    worktree: Path,
+    env: dict[str, str],
+    branch: str,
+    logger: Logger,
+    attempts: int = 3,
+) -> subprocess.CompletedProcess[str]:
+    """Retry transient gh/network failures so a pushed commit is not reported as a failed task."""
+    last: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            last = run_command(
+                [gh, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft"],
+                worktree,
+                env,
+                60,
+            )
+        except RunnerError:
+            if attempt == attempts:
+                raise
+        else:
+            if last.returncode == 0:
+                return last
+            if attempt == attempts:
+                return last
+        if attempt < attempts:
+            logger.line(f"PR: gh list attempt {attempt}/{attempts} failed; retrying")
+            time.sleep(min(2 ** attempt, 10))
+    if last is None:
+        raise RunnerError("gh could not inspect existing pull requests")
+    return last
+
+
 def ensure_draft_pr(worktree: Path, branch: str, base: str, run_dir: Path, ledger: Ledger, logger: Logger) -> str:
     gh = shutil.which("gh")
     if not gh:
         raise RunnerError("gh CLI not found; cannot create/update draft PR")
     env = base_env()
-    listed = run_command(
-        [gh, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft"],
-        worktree,
-        env,
-        60,
-    )
+    listed = list_open_prs(gh, worktree, env, branch, logger)
     if listed.returncode != 0:
         raise RunnerError("gh could not inspect existing pull requests")
     try:

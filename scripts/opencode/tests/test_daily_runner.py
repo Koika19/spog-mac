@@ -848,6 +848,39 @@ class GitAndTaskTests(BaseCase):
         self.assertIsNone(entry)
         self.assertEqual([call[0] for call in client.calls], ["coordinator", "researcher", "developer", "coordinator"])
 
+    def test_duplicate_title_with_different_plan_is_rejected(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: add  BOUNDED touch-file!!\nPlan: a different plan hash."))
+            raise AssertionError(f"unexpected role {role}")
+
+        client = FakeClient(BASE_MODELS, ALL_AUTH, handler)
+        ledger = self.ledger()
+        registry = self.registry(client, ledger)
+        run_dir = self.dir / "run"
+        run_dir.mkdir()
+        status, entry = dr.run_task(
+            explicit_task=None,
+            preferred_model=dr.DEFAULT_MODEL,
+            attempted_hashes=set(),
+            attempted_labels=["Add bounded touch file"],
+            base_sha=base,
+            branch="codex/opencode-daily-2026-12-17",
+            base_branch="main",
+            worktree=work,
+            run_dir=run_dir,
+            client=client,
+            registry=registry,
+            ledger=ledger,
+            logger=self.logger(),
+        )
+        self.assertEqual(status, "no_task")
+        self.assertIsNone(entry)
+        self.assertEqual([call[0] for call in client.calls], ["coordinator"])
+
     def test_existing_non_draft_pr_is_not_modified(self) -> None:
         work, _, _ = self.init_repo()
         ledger = self.ledger()
@@ -859,6 +892,37 @@ class GitAndTaskTests(BaseCase):
                     work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
                 )
         self.assertEqual(run_command.call_count, 1)
+
+    def test_ensure_draft_pr_retries_transient_gh_list_failure(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        failed = completed(stderr="temporary network error", code=1)
+        listed = completed(stdout=json.dumps([{"number": 6, "url": "https://github.com/Koika19/spog-mac/pull/6", "isDraft": True}]))
+        edited = completed(stdout="")
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[failed, listed, edited]) as run_command, \
+             patch.object(dr.time, "sleep", return_value=None):
+            url = dr.ensure_draft_pr(
+                work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+            )
+        self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/6")
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual(run_command.call_args_list[0].args[0][1:3], ["pr", "list"])
+        self.assertEqual(run_command.call_args_list[2].args[0][1:4], ["pr", "edit", "6"])
+
+    def test_ensure_draft_pr_gives_up_after_three_gh_list_failures(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        failed = completed(stderr="network unavailable", code=1)
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[failed, failed, failed]) as run_command, \
+             patch.object(dr.time, "sleep", return_value=None) as sleep:
+            with self.assertRaisesRegex(dr.RunnerError, "gh could not inspect existing pull requests"):
+                dr.ensure_draft_pr(
+                    work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+                )
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
 
     def test_role_prompts_forbid_unverified_sources_and_checks(self) -> None:
         self.assertIn("Do not assume internet access or live manual checks", dr.ROLE_PROMPT["coordinator"])

@@ -63,6 +63,7 @@
 - Исходный checkout и его незакоммиченные изменения не трогаются: оркестратор создаёт отдельный worktree на ветке `codex/opencode-daily-<дата>` от текущего `HEAD`.
 - Запрещены работа в `main`/`master`, force-push и merge. Коммитятся только проверенные пути; push — обычный `git push -u origin <ветка>`.
 - `gh pr create --draft` создаёт черновик; существующий PR обновляется только если он уже draft. Готовый (не draft) PR не изменяется. Нужен локальный `gh` с правами на репозиторий `Koika19/spog-mac`.
+- При временном сбое `gh pr list` раннер делает до 3 попыток с задержкой 2 и 4 с; если все попытки неудачны, ошибка фиксируется как сбой задачи без бесконечного повтора.
 - Если `gh` или push не сработали, изменения откатываются, а ошибка фиксируется без печати секретов.
 
 ### Секреты и логи
@@ -95,6 +96,11 @@
 - Найдена и исправлена ещё одна проблема конфигурации агентов: `steps: 1` у `reviewer` и `notifier` приводил к `Maximum step limit reached` без вердикта при вызове через OpenCode. Теперь у `reviewer` `steps: 4`, у `notifier` `steps: 2`; проверено реальным вызовом `cloudflare-workers-ai/@cf/openai/gpt-oss-120b` — получен ровно один `VERDICT: APPROVE`. / Found and fixed another agent configuration issue: `steps: 1` on `reviewer` and `notifier` caused `Maximum step limit reached` with no verdict through OpenCode. `reviewer` now has `steps: 4` and `notifier` `steps: 2`; verified with a real `cloudflare-workers-ai/@cf/openai/gpt-oss-120b` call returning exactly one `VERDICT: APPROVE`.
 - Старые GitHub Actions автоматизации удалены: `.github/workflows/swift-ci.yml` удалён из ветки, workflow `Swift CI` и `macOS planner build` отключены вручную в репозитории (`disabled_manually`). / Old GitHub Actions automations removed: `.github/workflows/swift-ci.yml` deleted from the branch, and both `Swift CI` and `macOS planner build` workflows disabled manually in the repository (`disabled_manually`).
 - Оптимизация по примерам публичных оркестраторов (2026-12-18): при сбое одной ограниченной задачи цикл продолжает работу над следующей, а не останавливает весь день; повторы заголовков задач отсекаются без учёта регистра/пунктуации; добавлен `--max-failures` и защита от бесконечных сбоев. Публичные источники: [CrossAgents](https://github.com/L1nkkkk/CrossAgents) (сильная модель планирует/ревьюит, дешёвые пишут код, изолированные worktree, детерминированная приёмка), [orch](https://github.com/fbrubacher/orch) (Router → Planner → Executor → Validation → Reviewer с циклом исправлений), [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) (минимальный предсказуемый цикл агента). / Optimization based on public orchestrators (2026-12-18): a failed bounded task no longer aborts the whole day; duplicate task titles are rejected case/punctuation-insensitively; added `--max-failures` and a bound on consecutive failures. Sources: CrossAgents (strong planner/reviewer, cheaper executors, isolated worktrees, deterministic acceptance), orch (Router → Planner → Executor → Validation → Reviewer with fix loop), mini-swe-agent (minimal predictable agent loop).
+
+### Фактический статус на 2026-12-19
+
+- `ensure_draft_pr` повторяет временные сбои `gh pr list` до 3 попыток с задержкой 2 и 4 с; после исчерпания попыток ошибка фиксируется как сбой задачи. Добавлены тесты на успешный повтор, исчерпание попыток и отсечение дубликата заголовка без учёта регистра/пунктуации. Проверено: 50 unit-тестов проходят; `python3 -m py_compile`, `bash -n`, `node --check`, `git diff --check` без ошибок.
+- Один ручной дневной запуск 2026-12-19 создал черновой PR #10 с одним файлом `docs/StageManagerStripInvestigation.md`; stop-notice отправлен через `gigachat/GigaChat-2-Lite`. Все дневные провайдеры на 2026-12-19 отмечены в ledger исчерпанными; повторно продакшн-цикл не запускался.
 
 ## English
 
@@ -159,6 +165,7 @@ Situational model selection (orchestrator code, not the model): `coordinator` ge
 - The caller checkout and its uncommitted changes are untouched: the runner creates a separate worktree on branch `codex/opencode-daily-<date>` from current `HEAD`.
 - No work on `main`/`master`, no force-push, no merge. Only inspected paths are committed; push is a normal `git push -u origin <branch>`.
 - `gh pr create --draft` opens a draft PR; an existing PR is updated only if it is already a draft. A ready (non-draft) PR is left untouched. Local `gh` must have access to `Koika19/spog-mac`.
+- On a transient `gh pr list` failure the runner retries up to 3 times with 2 s and 4 s delays; if all attempts fail, the error is recorded as a failed task without an unbounded retry.
 - If push or `gh` fails, changes are rolled back and the failure is recorded without printing secrets.
 
 ### Secrets and logs
@@ -190,3 +197,8 @@ Situational model selection (orchestrator code, not the model): `coordinator` ge
 - Found and fixed another agent configuration issue: `steps: 1` on `reviewer` and `notifier` caused `Maximum step limit reached` with no verdict through OpenCode. `reviewer` now has `steps: 4` and `notifier` `steps: 2`; verified with a real `cloudflare-workers-ai/@cf/openai/gpt-oss-120b` call returning exactly one `VERDICT: APPROVE`.
 - Old GitHub Actions automations removed: `.github/workflows/swift-ci.yml` deleted from the branch, and both `Swift CI` and `macOS planner build` workflows disabled manually in the repository (`disabled_manually`).
 - Optimization from public orchestrators (2026-12-18): a failed bounded task no longer aborts the whole day; duplicate task titles are rejected case/punctuation-insensitively; added `--max-failures` and a bound on consecutive failures. Sources: [CrossAgents](https://github.com/L1nkkkk/CrossAgents), [orch](https://github.com/fbrubacher/orch), [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent).
+
+### Observed status on 2026-12-19
+
+- `ensure_draft_pr` retries transient `gh pr list` failures up to 3 attempts with 2 s and 4 s delays; if all attempts fail, the error is recorded as a failed task. Added tests for a successful retry, exhausting all attempts, and case/punctuation-insensitive duplicate-title rejection. Verified: 50 unit tests pass; `python3 -m py_compile`, `bash -n`, `node --check`, and `git diff --check` are clean.
+- One manual daily run on 2026-12-19 created draft PR #10 containing only `docs/StageManagerStripInvestigation.md`; the stop notice was delivered via `gigachat/GigaChat-2-Lite`. All daily providers for 2026-12-19 are marked exhausted in the ledger; the production loop was not rerun.
