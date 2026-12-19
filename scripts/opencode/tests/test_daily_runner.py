@@ -92,6 +92,9 @@ class BaseCase(unittest.TestCase):
             "GIGACHAT_AUTH_KEY",
             "SPOG_GEMINI_FREE_CONFIRMED",
             "SPOG_GEMINI_DAILY_REQUESTS",
+            "SPOG_OPENCODE_ENABLED",
+            "SPOG_OPENROUTER_ENABLED",
+            "SPOG_GEMINI_ENABLED",
             "SPOG_GIGACHAT_ENABLED",
             "SPOG_COPILOT_ENABLED",
             "SPOG_GIGACHAT_STOP_NOTICE",
@@ -263,6 +266,25 @@ class OpenRouterTests(BaseCase):
             ["vendor/free-model:free"],
         )
 
+    def test_openrouter_preferred_order_is_preserved_and_avoids_gemma_first(self) -> None:
+        models = [
+            "google/gemma-4-31b-it:free",
+            "z-ai/glm-5.3:free",
+            "vendor/other:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "deepseek/deepseek-free:free",
+        ]
+        self.assertEqual(
+            dr.openrouter_order(models),
+            [
+                "deepseek/deepseek-free:free",
+                "nvidia/nemotron-3.5-lightning:free",
+                "z-ai/glm-5.3:free",
+                "google/gemma-4-31b-it:free",
+                "vendor/other:free",
+            ],
+        )
+
     def test_openrouter_403_and_zero_quota_fail_closed_without_leaking_key(self) -> None:
         os.environ["OPENROUTER_API_KEY"] = "test-placeholder-key"
         error = HTTPError(dr.OPENROUTER_KEY_URL, 403, "Forbidden", {}, None)
@@ -319,6 +341,27 @@ class RegistryTests(BaseCase):
         for choice in reviewers:
             self.assertNotEqual(choice.provider, dev.provider)
             self.assertNotEqual(choice.model, dev.model)
+
+    def test_all_provider_enable_flags_skip_preflight_and_work(self) -> None:
+        cases = (
+            ("SPOG_OPENCODE_ENABLED", "opencode"),
+            ("SPOG_COHERE_ENABLED", "cohere"),
+            ("SPOG_OPENROUTER_ENABLED", "openrouter"),
+            ("SPOG_GEMINI_ENABLED", "gemini"),
+            ("SPOG_CLOUDFLARE_ENABLED", "cloudflare"),
+            ("SPOG_GIGACHAT_ENABLED", "gigachat"),
+            ("SPOG_COPILOT_ENABLED", "github-copilot"),
+        )
+        for flag, provider in cases:
+            with self.subTest(flag=flag):
+                with patch.dict(os.environ, {flag: "false"}):
+                    client = FakeClient(COHERE_MODELS, COHERE_AUTH, BASE_HANDLER)
+                    registry = self.registry(client, self.ledger(f"{provider}.json"))
+                    info = registry.infos[provider]
+                    self.assertFalse(info.enabled)
+                    self.assertIn(flag, info.reason)
+                    self.assertNotIn(provider, [item.provider for item in registry.daily_choices("")])
+                    self.assertIsNone(registry._usable(provider))
 
     def test_exhausted_daily_leaves_no_daily_work_even_with_long_term_available(self) -> None:
         client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
@@ -525,7 +568,27 @@ class AgentCallTests(BaseCase):
                 self.logger(), daily_success=False,
             )
         self.assertTrue(registry.ledger.exhausted("opencode"))
+        self.assertEqual(registry.ledger.provider("opencode")["reason"], "rate limit (HTTP 429)")
         self.assertEqual(len(client.calls), 1)
+
+    def test_provider_failure_reasons_are_fixed_safe_labels(self) -> None:
+        cases = [
+            ("Free usage limit reached. Subscribe to OpenCode Go", "free daily limit reached"),
+            ("User location is not supported for the API use.", "location not supported by provider"),
+            ("you have used up your daily free allocation of 10,000 neurons", "daily free quota exhausted"),
+            ("HTTP 429: Provider returned error", "rate limit (HTTP 429)"),
+            ("HTTP 403 Forbidden <html>detail</html>", "HTTP 403 forbidden/auth"),
+            ("401 unauthorized bearer secret-value", "HTTP 401 unauthorized"),
+            ("402 payment required", "HTTP 402 payment/billing"),
+            ("monthly quota exceeded", "quota/limit exceeded"),
+            ("unclassified provider failure with raw detail", "model request failed"),
+        ]
+        for diagnostic, expected in cases:
+            with self.subTest(diagnostic=diagnostic):
+                label = dr.classify_provider_failure(diagnostic)
+                self.assertEqual(label, expected)
+                self.assertNotIn("secret-value", label)
+                self.assertNotIn("raw detail", label)
 
     def test_stderr_429_marks_provider_exhausted(self) -> None:
         choice = dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free")
@@ -848,6 +911,39 @@ class GitAndTaskTests(BaseCase):
         self.assertIsNone(entry)
         self.assertEqual([call[0] for call in client.calls], ["coordinator", "researcher", "developer", "coordinator"])
 
+    def test_duplicate_title_with_different_plan_is_rejected(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: add  BOUNDED touch-file!!\nPlan: a different plan hash."))
+            raise AssertionError(f"unexpected role {role}")
+
+        client = FakeClient(BASE_MODELS, ALL_AUTH, handler)
+        ledger = self.ledger()
+        registry = self.registry(client, ledger)
+        run_dir = self.dir / "run"
+        run_dir.mkdir()
+        status, entry = dr.run_task(
+            explicit_task=None,
+            preferred_model=dr.DEFAULT_MODEL,
+            attempted_hashes=set(),
+            attempted_labels=["Add bounded touch file"],
+            base_sha=base,
+            branch="codex/opencode-daily-2026-12-17",
+            base_branch="main",
+            worktree=work,
+            run_dir=run_dir,
+            client=client,
+            registry=registry,
+            ledger=ledger,
+            logger=self.logger(),
+        )
+        self.assertEqual(status, "no_task")
+        self.assertIsNone(entry)
+        self.assertEqual([call[0] for call in client.calls], ["coordinator"])
+
     def test_existing_non_draft_pr_is_not_modified(self) -> None:
         work, _, _ = self.init_repo()
         ledger = self.ledger()
@@ -859,6 +955,37 @@ class GitAndTaskTests(BaseCase):
                     work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
                 )
         self.assertEqual(run_command.call_count, 1)
+
+    def test_ensure_draft_pr_retries_transient_gh_list_failure(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        failed = completed(stderr="temporary network error", code=1)
+        listed = completed(stdout=json.dumps([{"number": 6, "url": "https://github.com/Koika19/spog-mac/pull/6", "isDraft": True}]))
+        edited = completed(stdout="")
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[failed, listed, edited]) as run_command, \
+             patch.object(dr.time, "sleep", return_value=None):
+            url = dr.ensure_draft_pr(
+                work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+            )
+        self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/6")
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual(run_command.call_args_list[0].args[0][1:3], ["pr", "list"])
+        self.assertEqual(run_command.call_args_list[2].args[0][1:4], ["pr", "edit", "6"])
+
+    def test_ensure_draft_pr_gives_up_after_three_gh_list_failures(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        failed = completed(stderr="network unavailable", code=1)
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[failed, failed, failed]) as run_command, \
+             patch.object(dr.time, "sleep", return_value=None) as sleep:
+            with self.assertRaisesRegex(dr.RunnerError, "gh could not inspect existing pull requests"):
+                dr.ensure_draft_pr(
+                    work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+                )
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
 
     def test_role_prompts_forbid_unverified_sources_and_checks(self) -> None:
         self.assertIn("Do not assume internet access or live manual checks", dr.ROLE_PROMPT["coordinator"])

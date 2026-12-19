@@ -36,10 +36,10 @@ DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 OPENROUTER_PREFERRED = (
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-lightning:free",
     "z-ai/glm-5.3:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
 )
 OPENCODE_PREFERRED = (
     "opencode/deepseek-v4.1-flash-free",
@@ -428,10 +428,13 @@ PROVIDER_ENV_KEYS = {
     "SPOG_COHERE_DAILY_REQUESTS",
     "SPOG_GEMINI_DAILY_REQUESTS",
     "SPOG_CLOUDFLARE_DAILY_REQUESTS",
+    "SPOG_OPENCODE_ENABLED",
+    "SPOG_OPENROUTER_ENABLED",
     "SPOG_COHERE_ENABLED",
     "SPOG_GEMINI_ENABLED",
     "SPOG_CLOUDFLARE_ENABLED",
     "SPOG_GIGACHAT_ENABLED",
+    "SPOG_COPILOT_ENABLED",
     "SPOG_GIGACHAT_STOP_NOTICE",
     "SPOG_GIGACHAT_NOTICE_MODEL",
     "SPOG_MAX_TASK_FAILURES",
@@ -1007,12 +1010,14 @@ def openrouter_eligible_models(catalog: dict) -> list[str]:
 
 
 def openrouter_order(models: list[str]) -> list[str]:
-    def rank(model_id: str) -> tuple[int, str]:
+    preferred_rank = {model_id: index for index, model_id in enumerate(OPENROUTER_PREFERRED)}
+
+    def rank(model_id: str) -> tuple[int, int, str] | tuple[int, str]:
         lowered = model_id.lower()
         if "deepseek" in lowered:
             return (0, lowered)
-        if model_id in OPENROUTER_PREFERRED:
-            return (1, lowered)
+        if model_id in preferred_rank:
+            return (1, preferred_rank[model_id], lowered)
         return (2, lowered)
 
     return sorted(models, key=rank)
@@ -1136,8 +1141,11 @@ class ProviderRegistry:
         infos: dict[str, ProviderInfo] = {}
 
         # OpenCode free models (including DeepSeek free) are daily-limited primary providers.
+        opencode_enabled = os.environ.get("SPOG_OPENCODE_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
         oc_models = opencode_order([m for m in models.get("opencode", []) if re.search(r"(?:-free|:free)$", m)])
-        if self.ledger.exhausted("opencode"):
+        if not opencode_enabled:
+            infos["opencode"] = ProviderInfo("opencode", "daily", False, "disabled by SPOG_OPENCODE_ENABLED", [])
+        elif self.ledger.exhausted("opencode"):
             infos["opencode"] = ProviderInfo("opencode", "daily", False, "daily limit exhausted/stopped earlier today", [])
         elif not auth.get("opencode"):
             infos["opencode"] = ProviderInfo("opencode", "daily", False, "OpenCode auth is not stored locally", [])
@@ -1168,7 +1176,10 @@ class ProviderRegistry:
             )
 
         # OpenRouter requires a live free-tier key check and zero-priced :free catalog.
-        if self.ledger.exhausted("openrouter"):
+        openrouter_enabled = os.environ.get("SPOG_OPENROUTER_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+        if not openrouter_enabled:
+            infos["openrouter"] = ProviderInfo("openrouter", "daily", False, "disabled by SPOG_OPENROUTER_ENABLED", [])
+        elif self.ledger.exhausted("openrouter"):
             infos["openrouter"] = ProviderInfo("openrouter", "daily", False, "daily limit exhausted/stopped earlier today", [])
         else:
             try:
@@ -1178,10 +1189,13 @@ class ProviderRegistry:
                 infos["openrouter"] = ProviderInfo("openrouter", "daily", False, str(error), [])
 
         # Gemini is enabled only after the owner confirms the API key/project is on the free tier.
+        gemini_enabled = os.environ.get("SPOG_GEMINI_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
         gemini_confirmed = os.environ.get("SPOG_GEMINI_FREE_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
         google_models = gemini_order(models.get("google", []))
         gemini_cap = daily_request_cap("gemini")
-        if self.ledger.exhausted("gemini"):
+        if not gemini_enabled:
+            infos["gemini"] = ProviderInfo("gemini", "daily", False, "disabled by SPOG_GEMINI_ENABLED", [])
+        elif self.ledger.exhausted("gemini"):
             infos["gemini"] = ProviderInfo("gemini", "daily", False, "daily cap or provider limit exhausted earlier today", [])
         elif not gemini_confirmed:
             infos["gemini"] = ProviderInfo("gemini", "daily", False, "free tier not owner-confirmed; set SPOG_GEMINI_FREE_CONFIRMED=true", [])
@@ -1557,6 +1571,28 @@ def extract_verdicts(text: str) -> list[str]:
     return verdicts
 
 
+def classify_provider_failure(diagnostic: str) -> str:
+    """Return a short fixed failure label; raw provider output is never logged."""
+    text = diagnostic.lower()
+    if "free usage limit" in text or "free-limit" in text or "free-models-per-day" in text:
+        return "free daily limit reached"
+    if "location is not supported" in text:
+        return "location not supported by provider"
+    if "daily free allocation" in text or "used up your daily free" in text:
+        return "daily free quota exhausted"
+    if "rate limit" in text or "rate-limit" in text or "too many requests" in text or re.search(r"\b429\b", text):
+        return "rate limit (HTTP 429)"
+    if "forbidden" in text or re.search(r"\b403\b", text):
+        return "HTTP 403 forbidden/auth"
+    if "unauthorized" in text or re.search(r"\b401\b", text):
+        return "HTTP 401 unauthorized"
+    if "payment required" in text or "billing" in text or re.search(r"\b402\b", text):
+        return "HTTP 402 payment/billing"
+    if "quota" in text or "limit exceeded" in text:
+        return "quota/limit exceeded"
+    return "model request failed"
+
+
 def call_agent(
     role: str,
     choice: ModelChoice,
@@ -1590,13 +1626,15 @@ def call_agent(
             raise ProviderCallFailed("OpenCode response exceeded the 120 KB limit")
         actual = verify_model_audit(audit_path, choice)
     except (ProviderCallFailed, RunnerError) as error:
-        reason = (
-            "auth/quota/rate-limit or model request failure"
+        failure_reason = (
+            classify_provider_failure(diagnostic)
             if stop_signal
             else safe_one_line(str(error), 120)
         )
-        ledger.mark_exhausted(choice.provider, reason)
-        raise ProviderCallFailed(f"{role} failed; {choice.provider} stopped for today (no retry/fallback)") from None
+        ledger.mark_exhausted(choice.provider, failure_reason)
+        raise ProviderCallFailed(
+            f"{role} failed ({failure_reason}); {choice.provider} stopped for today (no retry/fallback)"
+        ) from None
     registry.record_success(choice)
     labels = ", ".join(
         f"{item['providerID']}/{item['modelID']}"
@@ -1970,17 +2008,46 @@ def build_pr_body(ledger: Ledger) -> str:
     return body
 
 
+def list_open_prs(
+    gh: str,
+    worktree: Path,
+    env: dict[str, str],
+    branch: str,
+    logger: Logger,
+    attempts: int = 3,
+) -> subprocess.CompletedProcess[str]:
+    """Retry transient gh/network failures so a pushed commit is not reported as a failed task."""
+    last: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            last = run_command(
+                [gh, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft"],
+                worktree,
+                env,
+                60,
+            )
+        except RunnerError:
+            if attempt == attempts:
+                raise
+        else:
+            if last.returncode == 0:
+                return last
+            if attempt == attempts:
+                return last
+        if attempt < attempts:
+            logger.line(f"PR: gh list attempt {attempt}/{attempts} failed; retrying")
+            time.sleep(min(2 ** attempt, 10))
+    if last is None:
+        raise RunnerError("gh could not inspect existing pull requests")
+    return last
+
+
 def ensure_draft_pr(worktree: Path, branch: str, base: str, run_dir: Path, ledger: Ledger, logger: Logger) -> str:
     gh = shutil.which("gh")
     if not gh:
         raise RunnerError("gh CLI not found; cannot create/update draft PR")
     env = base_env()
-    listed = run_command(
-        [gh, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft"],
-        worktree,
-        env,
-        60,
-    )
+    listed = list_open_prs(gh, worktree, env, branch, logger)
     if listed.returncode != 0:
         raise RunnerError("gh could not inspect existing pull requests")
     try:
