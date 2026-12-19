@@ -64,7 +64,7 @@
 - Запрещены работа в `main`/`master`, force-push и merge. Коммитятся только проверенные пути; push — обычный `git push -u origin <ветка>`.
 - `gh pr create --draft` создаёт черновик; существующий PR обновляется только если он уже draft. Готовый (не draft) PR не изменяется. Нужен локальный `gh` с правами на репозиторий `Koika19/spog-mac`.
 - При временном сбое `gh pr list` раннер делает до 3 попыток с задержкой 2 и 4 с; если все попытки неудачны, ошибка фиксируется как сбой задачи без бесконечного повтора.
-- Если `gh` или push не сработали, изменения откатываются, а ошибка фиксируется без печати секретов.
+- Если `push` не сработал, изменения откатываются; если не удалось создать/обновить PR после успешного push, ошибка фиксируется как сбой задачи, а отправленный коммит остаётся в ветке.
 
 ### Секреты и логи
 
@@ -166,7 +166,7 @@ Situational model selection (orchestrator code, not the model): `coordinator` ge
 - No work on `main`/`master`, no force-push, no merge. Only inspected paths are committed; push is a normal `git push -u origin <branch>`.
 - `gh pr create --draft` opens a draft PR; an existing PR is updated only if it is already a draft. A ready (non-draft) PR is left untouched. Local `gh` must have access to `Koika19/spog-mac`.
 - On a transient `gh pr list` failure the runner retries up to 3 times with 2 s and 4 s delays; if all attempts fail, the error is recorded as a failed task without an unbounded retry.
-- If push or `gh` fails, changes are rolled back and the failure is recorded without printing secrets.
+- If `git push` fails, changes are rolled back; if creating/updating the draft PR fails after a successful push, the error is recorded as a failed task and the pushed commit remains on the branch.
 
 ### Secrets and logs
 
