@@ -525,7 +525,27 @@ class AgentCallTests(BaseCase):
                 self.logger(), daily_success=False,
             )
         self.assertTrue(registry.ledger.exhausted("opencode"))
+        self.assertEqual(registry.ledger.provider("opencode")["reason"], "rate limit (HTTP 429)")
         self.assertEqual(len(client.calls), 1)
+
+    def test_provider_failure_reasons_are_fixed_safe_labels(self) -> None:
+        cases = [
+            ("Free usage limit reached. Subscribe to OpenCode Go", "free daily limit reached"),
+            ("User location is not supported for the API use.", "location not supported by provider"),
+            ("you have used up your daily free allocation of 10,000 neurons", "daily free quota exhausted"),
+            ("HTTP 429: Provider returned error", "rate limit (HTTP 429)"),
+            ("HTTP 403 Forbidden <html>detail</html>", "HTTP 403 forbidden/auth"),
+            ("401 unauthorized bearer secret-value", "HTTP 401 unauthorized"),
+            ("402 payment required", "HTTP 402 payment/billing"),
+            ("monthly quota exceeded", "quota/limit exceeded"),
+            ("unclassified provider failure with raw detail", "model request failed"),
+        ]
+        for diagnostic, expected in cases:
+            with self.subTest(diagnostic=diagnostic):
+                label = dr.classify_provider_failure(diagnostic)
+                self.assertEqual(label, expected)
+                self.assertNotIn("secret-value", label)
+                self.assertNotIn("raw detail", label)
 
     def test_stderr_429_marks_provider_exhausted(self) -> None:
         choice = dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free")

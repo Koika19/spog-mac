@@ -1557,6 +1557,28 @@ def extract_verdicts(text: str) -> list[str]:
     return verdicts
 
 
+def classify_provider_failure(diagnostic: str) -> str:
+    """Return a short fixed failure label; raw provider output is never logged."""
+    text = diagnostic.lower()
+    if "free usage limit" in text or "free-limit" in text or "free-models-per-day" in text:
+        return "free daily limit reached"
+    if "location is not supported" in text:
+        return "location not supported by provider"
+    if "daily free allocation" in text or "used up your daily free" in text:
+        return "daily free quota exhausted"
+    if "rate limit" in text or "rate-limit" in text or "too many requests" in text or re.search(r"\b429\b", text):
+        return "rate limit (HTTP 429)"
+    if "forbidden" in text or re.search(r"\b403\b", text):
+        return "HTTP 403 forbidden/auth"
+    if "unauthorized" in text or re.search(r"\b401\b", text):
+        return "HTTP 401 unauthorized"
+    if "payment required" in text or "billing" in text or re.search(r"\b402\b", text):
+        return "HTTP 402 payment/billing"
+    if "quota" in text or "limit exceeded" in text:
+        return "quota/limit exceeded"
+    return "model request failed"
+
+
 def call_agent(
     role: str,
     choice: ModelChoice,
@@ -1590,13 +1612,15 @@ def call_agent(
             raise ProviderCallFailed("OpenCode response exceeded the 120 KB limit")
         actual = verify_model_audit(audit_path, choice)
     except (ProviderCallFailed, RunnerError) as error:
-        reason = (
-            "auth/quota/rate-limit or model request failure"
+        failure_reason = (
+            classify_provider_failure(diagnostic)
             if stop_signal
             else safe_one_line(str(error), 120)
         )
-        ledger.mark_exhausted(choice.provider, reason)
-        raise ProviderCallFailed(f"{role} failed; {choice.provider} stopped for today (no retry/fallback)") from None
+        ledger.mark_exhausted(choice.provider, failure_reason)
+        raise ProviderCallFailed(
+            f"{role} failed ({failure_reason}); {choice.provider} stopped for today (no retry/fallback)"
+        ) from None
     registry.record_success(choice)
     labels = ", ".join(
         f"{item['providerID']}/{item['modelID']}"
