@@ -860,6 +860,12 @@ class GitAndTaskTests(BaseCase):
                 )
         self.assertEqual(run_command.call_count, 1)
 
+    def test_role_prompts_forbid_unverified_sources_and_checks(self) -> None:
+        self.assertIn("Do not assume internet access or live manual checks", dr.ROLE_PROMPT["coordinator"])
+        self.assertIn("Do not invent sources or dates", dr.ROLE_PROMPT["researcher"])
+        self.assertIn("Never invent sources", dr.ROLE_PROMPT["developer"])
+        self.assertIn("Reject invented sources", dr.ROLE_PROMPT["reviewer"])
+
     def test_routing_preview(self) -> None:
         """Each role gets a situational model; the reviewer stays independent."""
         client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
