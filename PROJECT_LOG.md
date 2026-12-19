@@ -1,6 +1,14 @@
 # Дневник и передача контекста / Project diary and handoff
 
 **Обновлено / Updated:** 2026-12-15  
+
+**2026-12-19 — Research & minimal planner prototype**
+- Added research sources (see `docs/planner-research.md`).
+- Verified build environment: `swift --version` and `xcodebuild -showsdks` (captured in build logs).
+- `swift build` succeeded, app runs showing static semester view.
+- Draft PR created (draft) with new files `docs/planner-research.md`.
+- Updated `TASKS.md` status to Done.
+
 **Проект / Project:** Spog Mac — `Koika19/spog-mac`  
 **Для следующего чата / For the next chat:** начни с этого файла, затем прочитай [AGENTS.md](AGENTS.md), [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md) и [TASKS.md](TASKS.md). Не считай пожелания или незапущенные проверки готовой работой.
 
