@@ -92,6 +92,9 @@ class BaseCase(unittest.TestCase):
             "GIGACHAT_AUTH_KEY",
             "SPOG_GEMINI_FREE_CONFIRMED",
             "SPOG_GEMINI_DAILY_REQUESTS",
+            "SPOG_OPENCODE_ENABLED",
+            "SPOG_OPENROUTER_ENABLED",
+            "SPOG_GEMINI_ENABLED",
             "SPOG_GIGACHAT_ENABLED",
             "SPOG_COPILOT_ENABLED",
             "SPOG_GIGACHAT_STOP_NOTICE",
@@ -263,6 +266,25 @@ class OpenRouterTests(BaseCase):
             ["vendor/free-model:free"],
         )
 
+    def test_openrouter_preferred_order_is_preserved_and_avoids_gemma_first(self) -> None:
+        models = [
+            "google/gemma-4-31b-it:free",
+            "z-ai/glm-5.3:free",
+            "vendor/other:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "deepseek/deepseek-free:free",
+        ]
+        self.assertEqual(
+            dr.openrouter_order(models),
+            [
+                "deepseek/deepseek-free:free",
+                "nvidia/nemotron-3.5-lightning:free",
+                "z-ai/glm-5.3:free",
+                "google/gemma-4-31b-it:free",
+                "vendor/other:free",
+            ],
+        )
+
     def test_openrouter_403_and_zero_quota_fail_closed_without_leaking_key(self) -> None:
         os.environ["OPENROUTER_API_KEY"] = "test-placeholder-key"
         error = HTTPError(dr.OPENROUTER_KEY_URL, 403, "Forbidden", {}, None)
@@ -319,6 +341,27 @@ class RegistryTests(BaseCase):
         for choice in reviewers:
             self.assertNotEqual(choice.provider, dev.provider)
             self.assertNotEqual(choice.model, dev.model)
+
+    def test_all_provider_enable_flags_skip_preflight_and_work(self) -> None:
+        cases = (
+            ("SPOG_OPENCODE_ENABLED", "opencode"),
+            ("SPOG_COHERE_ENABLED", "cohere"),
+            ("SPOG_OPENROUTER_ENABLED", "openrouter"),
+            ("SPOG_GEMINI_ENABLED", "gemini"),
+            ("SPOG_CLOUDFLARE_ENABLED", "cloudflare"),
+            ("SPOG_GIGACHAT_ENABLED", "gigachat"),
+            ("SPOG_COPILOT_ENABLED", "github-copilot"),
+        )
+        for flag, provider in cases:
+            with self.subTest(flag=flag):
+                with patch.dict(os.environ, {flag: "false"}):
+                    client = FakeClient(COHERE_MODELS, COHERE_AUTH, BASE_HANDLER)
+                    registry = self.registry(client, self.ledger(f"{provider}.json"))
+                    info = registry.infos[provider]
+                    self.assertFalse(info.enabled)
+                    self.assertIn(flag, info.reason)
+                    self.assertNotIn(provider, [item.provider for item in registry.daily_choices("")])
+                    self.assertIsNone(registry._usable(provider))
 
     def test_exhausted_daily_leaves_no_daily_work_even_with_long_term_available(self) -> None:
         client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)

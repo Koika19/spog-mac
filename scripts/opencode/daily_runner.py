@@ -36,10 +36,10 @@ DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 OPENROUTER_PREFERRED = (
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-lightning:free",
     "z-ai/glm-5.3:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
 )
 OPENCODE_PREFERRED = (
     "opencode/deepseek-v4.1-flash-free",
@@ -428,10 +428,13 @@ PROVIDER_ENV_KEYS = {
     "SPOG_COHERE_DAILY_REQUESTS",
     "SPOG_GEMINI_DAILY_REQUESTS",
     "SPOG_CLOUDFLARE_DAILY_REQUESTS",
+    "SPOG_OPENCODE_ENABLED",
+    "SPOG_OPENROUTER_ENABLED",
     "SPOG_COHERE_ENABLED",
     "SPOG_GEMINI_ENABLED",
     "SPOG_CLOUDFLARE_ENABLED",
     "SPOG_GIGACHAT_ENABLED",
+    "SPOG_COPILOT_ENABLED",
     "SPOG_GIGACHAT_STOP_NOTICE",
     "SPOG_GIGACHAT_NOTICE_MODEL",
     "SPOG_MAX_TASK_FAILURES",
@@ -1007,12 +1010,14 @@ def openrouter_eligible_models(catalog: dict) -> list[str]:
 
 
 def openrouter_order(models: list[str]) -> list[str]:
-    def rank(model_id: str) -> tuple[int, str]:
+    preferred_rank = {model_id: index for index, model_id in enumerate(OPENROUTER_PREFERRED)}
+
+    def rank(model_id: str) -> tuple[int, int, str] | tuple[int, str]:
         lowered = model_id.lower()
         if "deepseek" in lowered:
             return (0, lowered)
-        if model_id in OPENROUTER_PREFERRED:
-            return (1, lowered)
+        if model_id in preferred_rank:
+            return (1, preferred_rank[model_id], lowered)
         return (2, lowered)
 
     return sorted(models, key=rank)
@@ -1136,8 +1141,11 @@ class ProviderRegistry:
         infos: dict[str, ProviderInfo] = {}
 
         # OpenCode free models (including DeepSeek free) are daily-limited primary providers.
+        opencode_enabled = os.environ.get("SPOG_OPENCODE_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
         oc_models = opencode_order([m for m in models.get("opencode", []) if re.search(r"(?:-free|:free)$", m)])
-        if self.ledger.exhausted("opencode"):
+        if not opencode_enabled:
+            infos["opencode"] = ProviderInfo("opencode", "daily", False, "disabled by SPOG_OPENCODE_ENABLED", [])
+        elif self.ledger.exhausted("opencode"):
             infos["opencode"] = ProviderInfo("opencode", "daily", False, "daily limit exhausted/stopped earlier today", [])
         elif not auth.get("opencode"):
             infos["opencode"] = ProviderInfo("opencode", "daily", False, "OpenCode auth is not stored locally", [])
@@ -1168,7 +1176,10 @@ class ProviderRegistry:
             )
 
         # OpenRouter requires a live free-tier key check and zero-priced :free catalog.
-        if self.ledger.exhausted("openrouter"):
+        openrouter_enabled = os.environ.get("SPOG_OPENROUTER_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+        if not openrouter_enabled:
+            infos["openrouter"] = ProviderInfo("openrouter", "daily", False, "disabled by SPOG_OPENROUTER_ENABLED", [])
+        elif self.ledger.exhausted("openrouter"):
             infos["openrouter"] = ProviderInfo("openrouter", "daily", False, "daily limit exhausted/stopped earlier today", [])
         else:
             try:
@@ -1178,10 +1189,13 @@ class ProviderRegistry:
                 infos["openrouter"] = ProviderInfo("openrouter", "daily", False, str(error), [])
 
         # Gemini is enabled only after the owner confirms the API key/project is on the free tier.
+        gemini_enabled = os.environ.get("SPOG_GEMINI_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
         gemini_confirmed = os.environ.get("SPOG_GEMINI_FREE_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
         google_models = gemini_order(models.get("google", []))
         gemini_cap = daily_request_cap("gemini")
-        if self.ledger.exhausted("gemini"):
+        if not gemini_enabled:
+            infos["gemini"] = ProviderInfo("gemini", "daily", False, "disabled by SPOG_GEMINI_ENABLED", [])
+        elif self.ledger.exhausted("gemini"):
             infos["gemini"] = ProviderInfo("gemini", "daily", False, "daily cap or provider limit exhausted earlier today", [])
         elif not gemini_confirmed:
             infos["gemini"] = ProviderInfo("gemini", "daily", False, "free tier not owner-confirmed; set SPOG_GEMINI_FREE_CONFIRMED=true", [])
