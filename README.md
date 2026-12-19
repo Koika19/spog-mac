@@ -67,6 +67,12 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 
 **Early stage: preparing and validating the first task.** No app code has been added. Minimum macOS, future platforms, demand, and pricing are not yet confirmed.
 
+## Лицензия / License
+
+Исходный код и документация Spog Mac распространяются по лицензии **MIT** — можно использовать, изменять, публиковать и распространять, в том числе в закрытых проектах, при сохранении уведомления об авторских правах и текста лицензии. Полный текст: [LICENSE](LICENSE). Сторонние компоненты и их лицензии перечислены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Original Spog Mac code and documentation are released under the **MIT License** — use, modify, publish, and distribute freely, including in closed-source projects, as long as the copyright notice and license text are kept. Full text: [LICENSE](LICENSE). Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Дневник и планы / Project files
 
 - [PROJECT_LOG.md](PROJECT_LOG.md) — решения и перенос контекста / decisions and handoff
