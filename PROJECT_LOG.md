@@ -2,6 +2,13 @@
 
 **Обновлено / Updated:** 2026-12-15  
 
+**2026-12-19 — Stage Manager strip side investigation**
+- Investigated feasibility of moving the Stage Manager recent‑apps strip.
+- Determined strip position follows Dock side; moving Dock left moves strip right.
+- Documented findings in `docs/StageManagerStripInvestigation.md`.
+- Updated `TASKS.md` status to Done.
+- No code changes required.
+
 **2026-12-19 — Research & minimal planner prototype**
 - Added research sources (see `docs/planner-research.md`).
 - Verified build environment: `swift --version` and `xcodebuild -showsdks` (captured in build logs).
