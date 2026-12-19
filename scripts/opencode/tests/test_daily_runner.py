@@ -97,6 +97,11 @@ class BaseCase(unittest.TestCase):
             "SPOG_GIGACHAT_STOP_NOTICE",
             "SPOG_GIGACHAT_NOTICE_MODEL",
             "SPOG_MAX_TASK_FAILURES",
+            "SPOG_COORDINATOR_MODEL",
+            "SPOG_RESEARCHER_MODEL",
+            "SPOG_DEVELOPER_MODEL",
+            "SPOG_REVIEWER_MODEL",
+            "SPOG_NOTIFIER_MODEL",
             "SPOG_COHERE_ENABLED",
             "SPOG_COHERE_DAILY_REQUESTS",
             "SPOG_CLOUDFLARE_ENABLED",
@@ -138,18 +143,22 @@ class ProviderEnvTests(unittest.TestCase):
                 "GEMINI_API_KEY='test-gemini-secret'\n"
                 "CLOUDFLARE_ACCOUNT_ID='test-account'\n"
                 "SPOG_GEMINI_FREE_CONFIRMED='true'\n"
+                "SPOG_COORDINATOR_MODEL='opencode/deepseek-v4.1-flash-free'\n"
+                "SPOG_RESEARCHER_MODEL='opencode/mimo-v2.6-flash-free'\n"
                 "GIGACHAT_API_URL='https://legacy.invalid/api/v1/'\n",
                 encoding="utf-8",
             )
             path.chmod(0o600)
             with patch.dict(os.environ, {"SPOG_PROVIDER_ENV_FILE": str(path)}, clear=False):
-                for name in ("COHERE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "SPOG_GEMINI_FREE_CONFIRMED", "GIGACHAT_API_URL"):
+                for name in ("COHERE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "SPOG_GEMINI_FREE_CONFIRMED", "SPOG_COORDINATOR_MODEL", "SPOG_RESEARCHER_MODEL", "GIGACHAT_API_URL"):
                     os.environ.pop(name, None)
                 self.assertEqual(dr.load_provider_env(), path)
                 self.assertEqual(os.environ["COHERE_API_KEY"], "test cohere secret")
                 self.assertEqual(os.environ["GOOGLE_GENERATIVE_AI_API_KEY"], "test-gemini-secret")
                 self.assertEqual(os.environ["CLOUDFLARE_ACCOUNT_ID"], "test-account")
                 self.assertEqual(os.environ["SPOG_GEMINI_FREE_CONFIRMED"], "true")
+                self.assertEqual(os.environ["SPOG_COORDINATOR_MODEL"], "opencode/deepseek-v4.1-flash-free")
+                self.assertEqual(os.environ["SPOG_RESEARCHER_MODEL"], "opencode/mimo-v2.6-flash-free")
                 self.assertEqual(os.environ["GIGACHAT_API_URL"], "https://legacy.invalid/api/v1/")
 
     def test_gigachat_endpoint_override_and_plugin_ca_reachability(self) -> None:
@@ -850,6 +859,83 @@ class GitAndTaskTests(BaseCase):
                     work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
                 )
         self.assertEqual(run_command.call_count, 1)
+
+    def test_routing_preview(self) -> None:
+        """Each role gets a situational model; the reviewer stays independent."""
+        client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
+        registry = self.registry(client, self.ledger())
+        preview = dict(registry.routing_preview())
+        self.assertEqual(set(preview), {"coordinator", "researcher", "developer", "reviewer", "notifier"})
+
+        self.assertEqual(preview["coordinator"], dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free"))
+        self.assertEqual(preview["developer"], preview["coordinator"])
+        # Lighter research model is selected for summarized research on the same provider.
+        self.assertEqual(preview["researcher"], dr.ModelChoice("opencode", "opencode/mimo-v2.6-flash-free"))
+        self.assertNotEqual(preview["researcher"].model, preview["coordinator"].model)
+        # Long-term providers appear only for independent review and the fixed stop notice.
+        self.assertEqual(preview["reviewer"], dr.ModelChoice("github-copilot", "github-copilot/auto"))
+        self.assertNotEqual(preview["reviewer"].provider, preview["developer"].provider)
+        self.assertEqual(preview["notifier"], dr.ModelChoice("gigachat", "gigachat/GigaChat-2-Lite"))
+
+    def test_routing_preview_skips_exhausted_provider(self) -> None:
+        """An exhausted daily provider is skipped and the next daily provider is routed."""
+        env = {
+            "SPOG_CLOUDFLARE_FREE_CONFIRMED": "true",
+            "CLOUDFLARE_ACCOUNT_ID": "account-placeholder",
+            "CLOUDFLARE_API_KEY": "key-placeholder",
+        }
+        with patch.dict(os.environ, env):
+            client = FakeClient(COHERE_MODELS, COHERE_AUTH, BASE_HANDLER)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            ledger.mark_exhausted("opencode", "quota")
+            preview = dict(registry.routing_preview())
+        self.assertEqual(preview["coordinator"], dr.ModelChoice("cohere", "cohere/command-a-reasoning-08-2025"))
+        self.assertEqual(preview["developer"], dr.ModelChoice("cohere", "cohere/north-mini-code-1.0"))
+        self.assertEqual(preview["researcher"].provider, "cloudflare")
+        self.assertNotEqual(preview["reviewer"].provider, preview["developer"].provider)
+        self.assertNotEqual(preview["reviewer"].model, preview["developer"].model)
+
+    def test_role_env_overrides_are_allowlisted_per_role(self) -> None:
+        """Explicit role model overrides must be listed and allowed for that role."""
+        client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
+        registry = self.registry(client, self.ledger())
+
+        with patch.dict(os.environ, {"SPOG_RESEARCHER_MODEL": "gigachat/GigaChat-2"}):
+            self.assertIsNone(registry.role_override("researcher"))
+        with patch.dict(os.environ, {"SPOG_COORDINATOR_MODEL": "opencode/mimo-v2.6-flash-free"}):
+            self.assertEqual(
+                registry.coordinator_choice(),
+                dr.ModelChoice("opencode", "opencode/mimo-v2.6-flash-free"),
+            )
+        with patch.dict(os.environ, {"SPOG_NOTIFIER_MODEL": "gigachat/GigaChat-2"}):
+            self.assertEqual(registry.stop_notice_choice(), dr.ModelChoice("gigachat", "gigachat/GigaChat-2"))
+        with patch.dict(os.environ, {"SPOG_REVIEWER_MODEL": "github-copilot/auto"}):
+            developer = registry.developer_choice(registry.coordinator_choice())
+            self.assertEqual(registry.reviewer_choices(developer, daily_success=True)[0],
+                             dr.ModelChoice("github-copilot", "github-copilot/auto"))
+
+    def test_routing_preview_no_daily_providers(self) -> None:
+        """Test that no preview is returned when no daily providers are available."""
+        client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
+        ledger = self.ledger()
+        registry = self.registry(client, ledger)
+        ledger.mark_exhausted("opencode", "test")
+        self.assertFalse(registry.has_daily(""))
+        self.assertEqual(registry.routing_preview(), [])
+
+    def test_routing_preview_preferred_model(self) -> None:
+        """Test routing preview with a preferred model set."""
+        client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
+        ledger = self.ledger()
+        registry = self.registry(client, ledger)
+        self.assertTrue(registry.has_daily(""))
+
+        preferred = "opencode/deepseek-v4.1-flash-free"
+        preview = registry.routing_preview(preferred_model=preferred)
+        self.assertTrue(len(preview) > 0)
+        coord_model = preview[0][1].model
+        self.assertEqual(coord_model, preferred)
 
 
 if __name__ == "__main__":
