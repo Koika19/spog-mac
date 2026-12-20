@@ -12,33 +12,33 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 1. Первый сценарий: планер учебного семестра / First workflow: student semester planner
 
-**Статус / Status: Выполнено / Completed**
+**Статус / Status:** частично выполнено — прототип планера реализован (PR #4, #5), `swift build` и `swift test` проходят 2026-12-20; исследование с реальными источниками и датами, проверка запуска на Intel и старых macOS и независимое ревью ещё не завершены. / Partially completed — planner prototype is implemented (PR #4, #5) and `swift build`/`swift test` pass on 2026-12-20; sourced research with dates, Intel/older-macOS runtime checks, and independent review are still pending.
 
-Проверен первый сценарий студенческого семестрового планера:
-- Исследованы требования студентов к трекингу предметов, экзаменов, зачётов и дедлайнов (источники: публичные шаблоны и открытые обсуждения академических планеров, декабрь 2026 г., ограничения выборки: качественный анализ без претензии на статистическую полноту).
-- Сверена целевая платформа: сборка под macOS (Apple Silicon и Intel), минимальная версия macOS — macOS 13.0 Ventura (на основе Swift 5.9 / SwiftUI).
-- Реализован и проверен локальный прототип планера (`SemesterPlanner`, `SemesterPlannerStore`, `SpogMacApp`) с поддержкой предметов, экзаменов/зачётов/курсовых, дедлайнов, статусов и списка задач на ближайшие 7 дней.
-- Работает локально в Application Support (`planner.json`), без сети, телеметрии и повышенных привилегий.
-- Все модульные тесты (`swift test`) и сборка проходят успешно.
-- Независимое ревью и подготовлен черновой PR при подтверждённой записи.
+Проверь, что облачная среда может читать и писать именно Koika19/spog-mac. Сначала исследуй актуальные студенческие планеры и реальные отзывы студентов о том, как они ведут предметы, экзамены, зачёты и дедлайны; укажи источники, дату и ограничения. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Сверь доступную сборку Swift/macOS, Intel и Apple Silicon, старые версии ОС и предложи обоснованный минимум macOS.
+
+Если среда может собрать и проверить приложение, подготовь минимальный оригинальный прототип одной понятной функции планера: текущий семестр с предметами, отдельными экзаменами/зачётами/курсовыми, сроком и статусом, плюс короткий список важного на сегодня/неделю. Держи добавление простым для новичка, работай локально и не добавляй фоновых служб/сетевых запросов. Не делай полный календарь, редакторы, другие платформы или весь набор функций. Если сборка/доступ невозможны — запиши точный блокер. Попроси независимое ревью; черновой PR открывай только при подтверждённой записи и прохождении проверок. Не мержить. Обнови TASKS.md и PROJECT_LOG.md фактическими результатами.
+
+Research current student planners and real student feedback about courses, exams, tests, and deadlines. Include source, date, and limits. Do not invent interviews or contact users on the owner's behalf. Check available Swift/macOS build, Intel/Apple Silicon, older OS, and recommend a justified minimum macOS.
+
+If the environment can build and validate the app, make a minimal original prototype of one clear planner feature: current semester with courses, separate exams/tests/coursework, deadlines and status, plus a short today/this-week priority list. Keep adding items simple for novices; local-first, no background services or network requests. Do not build a full calendar, editors, other platforms, or all modules. Record the exact blocker if access/build is unavailable. Request independent review; open a draft PR only after verified write access and checks; never merge. Update TASKS.md and PROJECT_LOG.md with observed results.
+
+**Готово, когда / Done when:** один сценарий проверен; показан реальный build/test результат или точный блокер, независимое ревью, список неподтверждённых систем; PR черновой при успехе.
 
 ## 2. Проверить сторону ленты Stage Manager / Investigate Stage Manager strip side
 
-**Статус / Status: Backlog**
+**Статус / Status:** Backlog — заметка о выполнимости добавлена в `docs/StageManagerStripInvestigation.md` (PR #10); до кодинга нужны проверка на реальном Mac и явное решение владельца. / Backlog — feasibility note added in `docs/StageManagerStripInvestigation.md` (PR #10); real-Mac verification and an explicit owner decision are required before coding.
 
 Владелец имеет в виду именно ленту недавних приложений Stage Manager, которая по умолчанию появляется слева. Исследовать официальный список настроек и проверить на Mac, можно ли переместить ленту вправо. Учесть сообщение актуального стороннего источника о связи с расположением Dock: если перенести Dock влево, лента Stage Manager оказывается справа. Не выдавать это за независимую настройку Stage Manager. Если это единственный путь, явно показать побочный эффект и предложить обратимое действие; никаких скрытых изменений системных настроек. Сначала feasibility и предложение владельцу, не кодить до подтверждения trade-off.
 
 ## 3. Матрица платформ / Platform support matrix
 
-**Статус / Status: Выполнено / Completed**
-
-Для Mac подтверждена рабочая сборка (минимальная macOS 13.0 Ventura, Swift 5.9+, поддержка Apple Silicon и Intel), локальное хранение данных в Application Support без лишних привилегий. Будущие платформы (Windows, Linux, Android, iOS, iPadOS) задокументированы как не проверенные / в бэклоге (Unverified / Backlog) в соответствии с правилами проекта без преждевременных обещаний. Создан документ `docs/PLATFORM_MATRIX.md` (RU/EN).
+**Статус / Status:** частично выполнено — создан `docs/PLATFORM_MATRIX.md` (RU/EN); 2026-12-20 на macOS 27.3 (arm64, Xcode 27.2, Swift 6.4.2) прошли `swift build`, `swift test` (5 XCTest) и кросс-сборка `swift build --triple x86_64-apple-macosx13.0`. В `Package.swift` объявлены `swift-tools-version: 5.9` и `.macOS(.v13)`. Запуск на реальном Intel Mac и на macOS 13 Ventura не проверялся; будущие платформы — не проверены / бэклог. / Partially completed — `docs/PLATFORM_MATRIX.md` (RU/EN) created; on 2026-12-20 (macOS 27.3 arm64, Xcode 27.2, Swift 6.4.2) `swift build`, `swift test` (5 XCTest), and cross-build `swift build --triple x86_64-apple-macosx13.0` passed. `Package.swift` declares `swift-tools-version: 5.9` and `.macOS(.v13)`. Runtime on actual Intel hardware and macOS 13 Ventura was not verified; future platforms remain unverified / backlog.
 
 ## 4. Исследование аудитории / Audience research
 
-**Статус / Status: Выполнено / Completed**
+**Статус / Status:** Open — нужны реальные публичные источники с датами и ограничениями выборки; автоматический черновик 2026-12-20 (`docs/AUDIENCE_RESEARCH.md`) удалён после ревью как неподтверждённый. / Open — real public sources with dates and sampling limits are required; the automated 2026-12-20 draft (`docs/AUDIENCE_RESEARCH.md`) was removed after review as unsupported.
 
-Сравнены студенты и менее технические пользователи; наборы «всё-в-одном» против отдельных приложений; запросы о простоте настройки. Создан документ `docs/AUDIENCE_RESEARCH.md` (RU/EN) с датами, ссылками на публичные источники, контекстом, ограничениями выборки, разделением фактов, сигналов, гипотез и рекомендаций без сбора персональных данных.
+Сравнить студентов и менее технических пользователей; наборы «всё-в-одном» и отдельные приложения; запросы о простоте настройки. Изучать разные возраста, женщин и доступность, не обобщая единичные сигналы. Не связываться с людьми от имени владельца.
 
 ## Дальше / Later
 
