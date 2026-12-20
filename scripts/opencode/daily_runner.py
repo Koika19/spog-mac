@@ -36,10 +36,10 @@ DEFAULT_MODEL = "opencode/deepseek-v4.1-flash-free"
 OPENROUTER_KEY_URL = "https://openrouter.ai/api/v1/key"
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 OPENROUTER_PREFERRED = (
-    "google/gemma-4-31b-it:free",
-    "google/gemma-4-26b-a4b-it:free",
     "nvidia/nemotron-3.5-lightning:free",
     "z-ai/glm-5.3:free",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-26b-a4b-it:free",
 )
 OPENCODE_PREFERRED = (
     "opencode/deepseek-v4.1-flash-free",
@@ -428,10 +428,13 @@ PROVIDER_ENV_KEYS = {
     "SPOG_COHERE_DAILY_REQUESTS",
     "SPOG_GEMINI_DAILY_REQUESTS",
     "SPOG_CLOUDFLARE_DAILY_REQUESTS",
+    "SPOG_OPENCODE_ENABLED",
+    "SPOG_OPENROUTER_ENABLED",
     "SPOG_COHERE_ENABLED",
     "SPOG_GEMINI_ENABLED",
     "SPOG_CLOUDFLARE_ENABLED",
     "SPOG_GIGACHAT_ENABLED",
+    "SPOG_COPILOT_ENABLED",
     "SPOG_GIGACHAT_STOP_NOTICE",
     "SPOG_GIGACHAT_NOTICE_MODEL",
     "SPOG_MAX_TASK_FAILURES",
@@ -1007,12 +1010,14 @@ def openrouter_eligible_models(catalog: dict) -> list[str]:
 
 
 def openrouter_order(models: list[str]) -> list[str]:
-    def rank(model_id: str) -> tuple[int, str]:
+    preferred_rank = {model_id: index for index, model_id in enumerate(OPENROUTER_PREFERRED)}
+
+    def rank(model_id: str) -> tuple[int, int, str] | tuple[int, str]:
         lowered = model_id.lower()
         if "deepseek" in lowered:
             return (0, lowered)
-        if model_id in OPENROUTER_PREFERRED:
-            return (1, lowered)
+        if model_id in preferred_rank:
+            return (1, preferred_rank[model_id], lowered)
         return (2, lowered)
 
     return sorted(models, key=rank)
@@ -1136,8 +1141,11 @@ class ProviderRegistry:
         infos: dict[str, ProviderInfo] = {}
 
         # OpenCode free models (including DeepSeek free) are daily-limited primary providers.
+        opencode_enabled = os.environ.get("SPOG_OPENCODE_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
         oc_models = opencode_order([m for m in models.get("opencode", []) if re.search(r"(?:-free|:free)$", m)])
-        if self.ledger.exhausted("opencode"):
+        if not opencode_enabled:
+            infos["opencode"] = ProviderInfo("opencode", "daily", False, "disabled by SPOG_OPENCODE_ENABLED", [])
+        elif self.ledger.exhausted("opencode"):
             infos["opencode"] = ProviderInfo("opencode", "daily", False, "daily limit exhausted/stopped earlier today", [])
         elif not auth.get("opencode"):
             infos["opencode"] = ProviderInfo("opencode", "daily", False, "OpenCode auth is not stored locally", [])
@@ -1168,7 +1176,10 @@ class ProviderRegistry:
             )
 
         # OpenRouter requires a live free-tier key check and zero-priced :free catalog.
-        if self.ledger.exhausted("openrouter"):
+        openrouter_enabled = os.environ.get("SPOG_OPENROUTER_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+        if not openrouter_enabled:
+            infos["openrouter"] = ProviderInfo("openrouter", "daily", False, "disabled by SPOG_OPENROUTER_ENABLED", [])
+        elif self.ledger.exhausted("openrouter"):
             infos["openrouter"] = ProviderInfo("openrouter", "daily", False, "daily limit exhausted/stopped earlier today", [])
         else:
             try:
@@ -1178,10 +1189,13 @@ class ProviderRegistry:
                 infos["openrouter"] = ProviderInfo("openrouter", "daily", False, str(error), [])
 
         # Gemini is enabled only after the owner confirms the API key/project is on the free tier.
+        gemini_enabled = os.environ.get("SPOG_GEMINI_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
         gemini_confirmed = os.environ.get("SPOG_GEMINI_FREE_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
         google_models = gemini_order(models.get("google", []))
         gemini_cap = daily_request_cap("gemini")
-        if self.ledger.exhausted("gemini"):
+        if not gemini_enabled:
+            infos["gemini"] = ProviderInfo("gemini", "daily", False, "disabled by SPOG_GEMINI_ENABLED", [])
+        elif self.ledger.exhausted("gemini"):
             infos["gemini"] = ProviderInfo("gemini", "daily", False, "daily cap or provider limit exhausted earlier today", [])
         elif not gemini_confirmed:
             infos["gemini"] = ProviderInfo("gemini", "daily", False, "free tier not owner-confirmed; set SPOG_GEMINI_FREE_CONFIRMED=true", [])
@@ -1308,30 +1322,47 @@ class ProviderRegistry:
     def has_daily(self, preferred_model: str = "") -> bool:
         return bool(self.daily_choices(preferred_model))
 
-    def coordinator_choice(self, preferred_model: str = "") -> ModelChoice:
+    def coordinator_choices(self, preferred_model: str = "") -> list[ModelChoice]:
+        """Ordered daily coordinator models; the rest are automatic fallbacks when a limit hits."""
+        choices = self.daily_choices(preferred_model)
         override = self.role_override("coordinator")
         if override:
-            return override
-        choices = self.daily_choices(preferred_model)
+            choices = [override] + [choice for choice in choices if choice != override]
+        return choices
+
+    def coordinator_choice(self, preferred_model: str = "") -> ModelChoice:
+        choices = self.coordinator_choices(preferred_model)
         if not choices:
             raise ProviderBlocked("no confirmed daily provider remains for coordinator")
         return choices[0]
 
-    def developer_choice(self, main: ModelChoice, preferred_model: str = "") -> ModelChoice:
+    def developer_choices(self, main: ModelChoice, preferred_model: str = "") -> list[ModelChoice]:
+        """Ordered developer models across usable daily providers for automatic failover."""
+        choices: list[ModelChoice] = []
         override = self.role_override("developer")
         if override:
-            return override
+            choices.append(override)
+        used_providers = {choice.provider for choice in choices}
         info = self._usable(main.provider)
-        if info:
+        if info and main.provider not in used_providers:
             if preferred_model and main.model == preferred_model:
-                return ModelChoice(main.provider, main.model)
-            model = choose_role_model("developer", main.provider, info.models, fallback=main.model)
-            return ModelChoice(main.provider, model)
+                choices.append(ModelChoice(main.provider, main.model))
+            else:
+                model = choose_role_model("developer", main.provider, info.models, fallback=main.model)
+                choices.append(ModelChoice(main.provider, model))
+            used_providers.add(main.provider)
         for name in ROLE_PROVIDER_ORDER["developer"]:
+            if name in used_providers:
+                continue
             info = self._usable(name)
             if info:
-                return ModelChoice(name, choose_role_model("developer", name, info.models))
-        return main
+                choices.append(ModelChoice(name, choose_role_model("developer", name, info.models)))
+                used_providers.add(name)
+        return choices
+
+    def developer_choice(self, main: ModelChoice, preferred_model: str = "") -> ModelChoice:
+        choices = self.developer_choices(main, preferred_model)
+        return choices[0] if choices else main
 
     def researcher_candidates(self, main: ModelChoice) -> list[ModelChoice]:
         override = self.role_override("researcher")
@@ -1350,23 +1381,26 @@ class ProviderRegistry:
                 candidates.append(choice)
         return candidates
 
-    def researcher_choice(self, main: ModelChoice) -> ModelChoice:
+    def researcher_choices(self, main: ModelChoice) -> list[ModelChoice]:
+        """Ordered researcher candidates for automatic failover in this task."""
         candidates = self.researcher_candidates(main)
-        if candidates:
-            override = self.role_override("researcher")
-            if override and candidates[0] == override:
-                return override
-            index = self.ledger.next_cursor("research_cursor", len(candidates))
-            return candidates[index]
-        info = self._usable(main.provider)
-        if info:
-            model = choose_role_model(
-                "researcher", main.provider, info.models, fallback=main.model, exclude=main.model
-            )
-            if model != main.model:
-                return ModelChoice(main.provider, model)
-            return main
-        raise ProviderBlocked("no daily provider remains for researcher")
+        override = self.role_override("researcher")
+        if not candidates:
+            info = self._usable(main.provider)
+            if info:
+                model = choose_role_model(
+                    "researcher", main.provider, info.models, fallback=main.model, exclude=main.model
+                )
+                candidates = [ModelChoice(main.provider, model)] if model != main.model else [main]
+        if not candidates:
+            raise ProviderBlocked("no daily provider remains for researcher")
+        if override and candidates[0] == override:
+            return candidates
+        index = self.ledger.next_cursor("research_cursor", len(candidates))
+        return [candidates[(index + offset) % len(candidates)] for offset in range(len(candidates))]
+
+    def researcher_choice(self, main: ModelChoice) -> ModelChoice:
+        return self.researcher_choices(main)[0]
 
     def reviewer_pool(self, developer: ModelChoice, daily_success: bool) -> list[ModelChoice]:
         if not daily_success:
@@ -1557,6 +1591,28 @@ def extract_verdicts(text: str) -> list[str]:
     return verdicts
 
 
+def classify_provider_failure(diagnostic: str) -> str:
+    """Return a short fixed failure label; raw provider output is never logged."""
+    text = diagnostic.lower()
+    if "free usage limit" in text or "free-limit" in text or "free-models-per-day" in text:
+        return "free daily limit reached"
+    if "location is not supported" in text:
+        return "location not supported by provider"
+    if "daily free allocation" in text or "used up your daily free" in text:
+        return "daily free quota exhausted"
+    if "rate limit" in text or "rate-limit" in text or "too many requests" in text or re.search(r"\b429\b", text):
+        return "rate limit (HTTP 429)"
+    if "forbidden" in text or re.search(r"\b403\b", text):
+        return "HTTP 403 forbidden/auth"
+    if "unauthorized" in text or re.search(r"\b401\b", text):
+        return "HTTP 401 unauthorized"
+    if "payment required" in text or "billing" in text or re.search(r"\b402\b", text):
+        return "HTTP 402 payment/billing"
+    if "quota" in text or "limit exceeded" in text:
+        return "quota/limit exceeded"
+    return "model request failed"
+
+
 def call_agent(
     role: str,
     choice: ModelChoice,
@@ -1590,13 +1646,15 @@ def call_agent(
             raise ProviderCallFailed("OpenCode response exceeded the 120 KB limit")
         actual = verify_model_audit(audit_path, choice)
     except (ProviderCallFailed, RunnerError) as error:
-        reason = (
-            "auth/quota/rate-limit or model request failure"
+        failure_reason = (
+            classify_provider_failure(diagnostic)
             if stop_signal
             else safe_one_line(str(error), 120)
         )
-        ledger.mark_exhausted(choice.provider, reason)
-        raise ProviderCallFailed(f"{role} failed; {choice.provider} stopped for today (no retry/fallback)") from None
+        ledger.mark_exhausted(choice.provider, failure_reason)
+        raise ProviderCallFailed(
+            f"{role} failed ({failure_reason}); {choice.provider} stopped for today (no retry/fallback)"
+        ) from None
     registry.record_success(choice)
     labels = ", ".join(
         f"{item['providerID']}/{item['modelID']}"
@@ -1970,17 +2028,46 @@ def build_pr_body(ledger: Ledger) -> str:
     return body
 
 
+def list_open_prs(
+    gh: str,
+    worktree: Path,
+    env: dict[str, str],
+    branch: str,
+    logger: Logger,
+    attempts: int = 3,
+) -> subprocess.CompletedProcess[str]:
+    """Retry transient gh/network failures so a pushed commit is not reported as a failed task."""
+    last: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            last = run_command(
+                [gh, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft"],
+                worktree,
+                env,
+                60,
+            )
+        except RunnerError:
+            if attempt == attempts:
+                raise
+        else:
+            if last.returncode == 0:
+                return last
+            if attempt == attempts:
+                return last
+        if attempt < attempts:
+            logger.line(f"PR: gh list attempt {attempt}/{attempts} failed; retrying")
+            time.sleep(min(2 ** attempt, 10))
+    if last is None:
+        raise RunnerError("gh could not inspect existing pull requests")
+    return last
+
+
 def ensure_draft_pr(worktree: Path, branch: str, base: str, run_dir: Path, ledger: Ledger, logger: Logger) -> str:
     gh = shutil.which("gh")
     if not gh:
         raise RunnerError("gh CLI not found; cannot create/update draft PR")
     env = base_env()
-    listed = run_command(
-        [gh, "pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft"],
-        worktree,
-        env,
-        60,
-    )
+    listed = list_open_prs(gh, worktree, env, branch, logger)
     if listed.returncode != 0:
         raise RunnerError("gh could not inspect existing pull requests")
     try:
@@ -2074,9 +2161,12 @@ def run_task(
 ) -> tuple[str, dict | None]:
     """Returns (status, task_entry): status in success/no_task/provider_failed/failed."""
     try:
-        main = registry.coordinator_choice(preferred_model)
+        coord_candidates = registry.coordinator_choices(preferred_model)
     except ProviderBlocked:
         return "provider_failed", None
+    if not coord_candidates:
+        return "provider_failed", None
+    main = coord_candidates[0]
     daily_success = False
     models_used: dict[str, str] = {}
 
@@ -2104,13 +2194,23 @@ def run_task(
         ],
         ROLE_CONTEXT_LIMITS["coordinator"],
     )
-    try:
-        coord_text = call_agent("coordinator", main, coord_context, run_dir, client, registry, ledger, logger, daily_success)
-    except ProviderBlocked as error:
-        logger.line(f"blocked: {error}")
+    coord_text = ""
+    for index, candidate in enumerate(coord_candidates):
+        if index:
+            logger.line(f"coordinator: automatic switch to {candidate.model} after provider limit/error")
+        try:
+            coord_text = call_agent(
+                "coordinator", candidate, coord_context, run_dir, client, registry, ledger, logger, daily_success
+            )
+            main = candidate
+            break
+        except ProviderBlocked as error:
+            logger.line(f"coordinator candidate blocked: {error}")
+        except ProviderCallFailed as error:
+            logger.line(f"coordinator provider stopped: {error}")
+    else:
         return "provider_failed", None
-    except ProviderCallFailed as error:
-        logger.line(f"coordinator provider stopped: {error}")
+    if not coord_text:
         return "provider_failed", None
     daily_success = True
     models_used["coordinator"] = main.model
@@ -2137,7 +2237,7 @@ def run_task(
             attempted_labels.append(title)
 
     try:
-        research_choice = registry.researcher_choice(main)
+        research_candidates = registry.researcher_choices(main)
     except ProviderBlocked as error:
         logger.line(f"blocked: {error}")
         return "provider_failed", None
@@ -2153,14 +2253,25 @@ def run_task(
         ],
         ROLE_CONTEXT_LIMITS["researcher"],
     )
-    try:
-        research_text = call_agent("researcher", research_choice, research_context, run_dir, client, registry, ledger, logger, daily_success=True)
-    except ProviderBlocked as error:
-        logger.line(f"researcher provider blocked: {error}")
-        # Coordinator already succeeded on a daily provider; retry the same task in the next cycle with another provider.
+    research_text = ""
+    research_choice = research_candidates[0]
+    for index, candidate in enumerate(research_candidates):
+        if index:
+            logger.line(f"researcher: automatic switch to {candidate.model} after provider limit/error")
+        try:
+            research_text = call_agent(
+                "researcher", candidate, research_context, run_dir, client, registry, ledger, logger, daily_success=True
+            )
+            research_choice = candidate
+            break
+        except ProviderBlocked as error:
+            logger.line(f"researcher candidate blocked: {error}")
+        except ProviderCallFailed as error:
+            logger.line(f"researcher provider stopped: {error}")
+    else:
+        # Coordinator already succeeded on a daily provider; retry the same task in the next cycle.
         return "provider_failed", None
-    except ProviderCallFailed as error:
-        logger.line(f"researcher provider stopped: {error}")
+    if not research_text:
         return "provider_failed", None
     daily_success = True
     models_used["researcher"] = research_choice.model
@@ -2193,15 +2304,32 @@ def run_task(
             developer_parts,
             ROLE_CONTEXT_LIMITS["developer"],
         )
-        try:
-            call_agent("developer", developer, dev_context, run_dir, client, registry, ledger, logger, daily_success)
-        except ProviderBlocked as error:
+        dev_candidates = registry.developer_choices(main, preferred_model)
+        if not dev_candidates:
             rollback_worktree(worktree, base_sha)
-            logger.line(f"developer blocked: {error}")
+            logger.line("developer blocked: no daily provider remains")
             return "provider_failed", None
-        except ProviderCallFailed as error:
-            rollback_worktree(worktree, base_sha)
-            logger.line(f"developer provider stopped: {error}")
+        developer_ok = False
+        for index, candidate in enumerate(dev_candidates):
+            if index:
+                logger.line(f"developer: automatic switch to {candidate.model} after provider limit/error")
+            try:
+                call_agent(
+                    "developer", candidate, dev_context, run_dir, client, registry, ledger, logger, daily_success
+                )
+                developer = candidate
+                developer_ok = True
+                break
+            except ProviderBlocked as error:
+                rollback_worktree(worktree, base_sha)
+                logger.line(f"developer candidate blocked: {error}")
+            except ProviderCallFailed as error:
+                rollback_worktree(worktree, base_sha)
+                logger.line(f"developer provider stopped: {error}")
+            if attempt > 0:
+                # Repair notes refer to the patch that was just rolled back; retry the task next cycle.
+                break
+        if not developer_ok:
             return "provider_failed", None
         try:
             patch, paths = inspect_patch(worktree, base_sha)
@@ -2248,7 +2376,9 @@ def run_task(
         review_text = ""
         reviewer_choice = reviewer_candidates[0]
         review_ok = False
-        for candidate in reviewer_candidates[:4]:
+        for index, candidate in enumerate(reviewer_candidates):
+            if index:
+                logger.line(f"reviewer: automatic switch to {candidate.model} after provider limit/error")
             review_context = build_context_safe(
                 run_dir,
                 f"context-reviewer-{attempt}.md",

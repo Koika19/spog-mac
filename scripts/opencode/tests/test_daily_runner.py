@@ -79,6 +79,10 @@ COHERE_MODELS = {
     ],
 }
 COHERE_AUTH = {**ALL_AUTH, "cohere": True}
+GEMINI_MODELS = {
+    **BASE_MODELS,
+    "google": ["google/gemini-3.6-flash", "google/gemini-3.5-flash-lite"],
+}
 BASE_HANDLER = lambda *args: (write_audit(args[3], args[1]) or completed(stdout=text_stdout("ok")))
 
 
@@ -92,6 +96,9 @@ class BaseCase(unittest.TestCase):
             "GIGACHAT_AUTH_KEY",
             "SPOG_GEMINI_FREE_CONFIRMED",
             "SPOG_GEMINI_DAILY_REQUESTS",
+            "SPOG_OPENCODE_ENABLED",
+            "SPOG_OPENROUTER_ENABLED",
+            "SPOG_GEMINI_ENABLED",
             "SPOG_GIGACHAT_ENABLED",
             "SPOG_COPILOT_ENABLED",
             "SPOG_GIGACHAT_STOP_NOTICE",
@@ -263,6 +270,25 @@ class OpenRouterTests(BaseCase):
             ["vendor/free-model:free"],
         )
 
+    def test_openrouter_preferred_order_is_preserved_and_avoids_gemma_first(self) -> None:
+        models = [
+            "google/gemma-4-31b-it:free",
+            "z-ai/glm-5.3:free",
+            "vendor/other:free",
+            "nvidia/nemotron-3.5-lightning:free",
+            "deepseek/deepseek-free:free",
+        ]
+        self.assertEqual(
+            dr.openrouter_order(models),
+            [
+                "deepseek/deepseek-free:free",
+                "nvidia/nemotron-3.5-lightning:free",
+                "z-ai/glm-5.3:free",
+                "google/gemma-4-31b-it:free",
+                "vendor/other:free",
+            ],
+        )
+
     def test_openrouter_403_and_zero_quota_fail_closed_without_leaking_key(self) -> None:
         os.environ["OPENROUTER_API_KEY"] = "test-placeholder-key"
         error = HTTPError(dr.OPENROUTER_KEY_URL, 403, "Forbidden", {}, None)
@@ -319,6 +345,27 @@ class RegistryTests(BaseCase):
         for choice in reviewers:
             self.assertNotEqual(choice.provider, dev.provider)
             self.assertNotEqual(choice.model, dev.model)
+
+    def test_all_provider_enable_flags_skip_preflight_and_work(self) -> None:
+        cases = (
+            ("SPOG_OPENCODE_ENABLED", "opencode"),
+            ("SPOG_COHERE_ENABLED", "cohere"),
+            ("SPOG_OPENROUTER_ENABLED", "openrouter"),
+            ("SPOG_GEMINI_ENABLED", "gemini"),
+            ("SPOG_CLOUDFLARE_ENABLED", "cloudflare"),
+            ("SPOG_GIGACHAT_ENABLED", "gigachat"),
+            ("SPOG_COPILOT_ENABLED", "github-copilot"),
+        )
+        for flag, provider in cases:
+            with self.subTest(flag=flag):
+                with patch.dict(os.environ, {flag: "false"}):
+                    client = FakeClient(COHERE_MODELS, COHERE_AUTH, BASE_HANDLER)
+                    registry = self.registry(client, self.ledger(f"{provider}.json"))
+                    info = registry.infos[provider]
+                    self.assertFalse(info.enabled)
+                    self.assertIn(flag, info.reason)
+                    self.assertNotIn(provider, [item.provider for item in registry.daily_choices("")])
+                    self.assertIsNone(registry._usable(provider))
 
     def test_exhausted_daily_leaves_no_daily_work_even_with_long_term_available(self) -> None:
         client = FakeClient(BASE_MODELS, ALL_AUTH, BASE_HANDLER)
@@ -525,7 +572,27 @@ class AgentCallTests(BaseCase):
                 self.logger(), daily_success=False,
             )
         self.assertTrue(registry.ledger.exhausted("opencode"))
+        self.assertEqual(registry.ledger.provider("opencode")["reason"], "rate limit (HTTP 429)")
         self.assertEqual(len(client.calls), 1)
+
+    def test_provider_failure_reasons_are_fixed_safe_labels(self) -> None:
+        cases = [
+            ("Free usage limit reached. Subscribe to OpenCode Go", "free daily limit reached"),
+            ("User location is not supported for the API use.", "location not supported by provider"),
+            ("you have used up your daily free allocation of 10,000 neurons", "daily free quota exhausted"),
+            ("HTTP 429: Provider returned error", "rate limit (HTTP 429)"),
+            ("HTTP 403 Forbidden <html>detail</html>", "HTTP 403 forbidden/auth"),
+            ("401 unauthorized bearer secret-value", "HTTP 401 unauthorized"),
+            ("402 payment required", "HTTP 402 payment/billing"),
+            ("monthly quota exceeded", "quota/limit exceeded"),
+            ("unclassified provider failure with raw detail", "model request failed"),
+        ]
+        for diagnostic, expected in cases:
+            with self.subTest(diagnostic=diagnostic):
+                label = dr.classify_provider_failure(diagnostic)
+                self.assertEqual(label, expected)
+                self.assertNotIn("secret-value", label)
+                self.assertNotIn("raw detail", label)
 
     def test_stderr_429_marks_provider_exhausted(self) -> None:
         choice = dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free")
@@ -848,6 +915,39 @@ class GitAndTaskTests(BaseCase):
         self.assertIsNone(entry)
         self.assertEqual([call[0] for call in client.calls], ["coordinator", "researcher", "developer", "coordinator"])
 
+    def test_duplicate_title_with_different_plan_is_rejected(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: add  BOUNDED touch-file!!\nPlan: a different plan hash."))
+            raise AssertionError(f"unexpected role {role}")
+
+        client = FakeClient(BASE_MODELS, ALL_AUTH, handler)
+        ledger = self.ledger()
+        registry = self.registry(client, ledger)
+        run_dir = self.dir / "run"
+        run_dir.mkdir()
+        status, entry = dr.run_task(
+            explicit_task=None,
+            preferred_model=dr.DEFAULT_MODEL,
+            attempted_hashes=set(),
+            attempted_labels=["Add bounded touch file"],
+            base_sha=base,
+            branch="codex/opencode-daily-2026-12-17",
+            base_branch="main",
+            worktree=work,
+            run_dir=run_dir,
+            client=client,
+            registry=registry,
+            ledger=ledger,
+            logger=self.logger(),
+        )
+        self.assertEqual(status, "no_task")
+        self.assertIsNone(entry)
+        self.assertEqual([call[0] for call in client.calls], ["coordinator"])
+
     def test_existing_non_draft_pr_is_not_modified(self) -> None:
         work, _, _ = self.init_repo()
         ledger = self.ledger()
@@ -859,6 +959,37 @@ class GitAndTaskTests(BaseCase):
                     work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
                 )
         self.assertEqual(run_command.call_count, 1)
+
+    def test_ensure_draft_pr_retries_transient_gh_list_failure(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        failed = completed(stderr="temporary network error", code=1)
+        listed = completed(stdout=json.dumps([{"number": 6, "url": "https://github.com/Koika19/spog-mac/pull/6", "isDraft": True}]))
+        edited = completed(stdout="")
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[failed, listed, edited]) as run_command, \
+             patch.object(dr.time, "sleep", return_value=None):
+            url = dr.ensure_draft_pr(
+                work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+            )
+        self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/6")
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual(run_command.call_args_list[0].args[0][1:3], ["pr", "list"])
+        self.assertEqual(run_command.call_args_list[2].args[0][1:4], ["pr", "edit", "6"])
+
+    def test_ensure_draft_pr_gives_up_after_three_gh_list_failures(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        failed = completed(stderr="network unavailable", code=1)
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[failed, failed, failed]) as run_command, \
+             patch.object(dr.time, "sleep", return_value=None) as sleep:
+            with self.assertRaisesRegex(dr.RunnerError, "gh could not inspect existing pull requests"):
+                dr.ensure_draft_pr(
+                    work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+                )
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 4])
 
     def test_role_prompts_forbid_unverified_sources_and_checks(self) -> None:
         self.assertIn("Do not assume internet access or live manual checks", dr.ROLE_PROMPT["coordinator"])
@@ -942,6 +1073,233 @@ class GitAndTaskTests(BaseCase):
         self.assertTrue(len(preview) > 0)
         coord_model = preview[0][1].model
         self.assertEqual(coord_model, preferred)
+
+    def test_preferred_model_switches_after_its_provider_hits_limit(self) -> None:
+        """An exhausted preferred provider is skipped and the next daily provider is chosen."""
+        with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}):
+            client = FakeClient(GEMINI_MODELS, ALL_AUTH, BASE_HANDLER)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            preferred = "opencode/deepseek-v4.1-flash-free"
+            self.assertEqual(
+                registry.coordinator_choices(preferred)[0],
+                dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free"),
+            )
+            ledger.mark_exhausted("opencode", "free daily limit reached")
+            choices = registry.coordinator_choices(preferred)
+            self.assertEqual(choices[0].provider, "gemini")
+            ledger.mark_exhausted("gemini", "free daily limit reached")
+            self.assertEqual(registry.coordinator_choices(preferred), [])
+
+
+class AutoSwitchTaskTests(BaseCase):
+    def git(self, cwd: Path, *args: str) -> str:
+        result = subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, text=True, check=True)
+        return result.stdout.strip()
+
+    def init_repo(self) -> tuple[Path, Path, str]:
+        origin = self.dir / "origin.git"
+        self.git(self.dir, "init", "--bare", str(origin))
+        work = self.dir / "work"
+        self.git(self.dir, "init", "-b", "main", str(work))
+        self.git(work, "config", "user.name", "Test Runner")
+        self.git(work, "config", "user.email", "test@example.invalid")
+        (work / "Sources" / "SpogMacCore").mkdir(parents=True)
+        (work / "Sources" / "SpogMacCore" / "App.swift").write_text("public enum App {}\n", encoding="utf-8")
+        (work / "README.md").write_text("# Test\n", encoding="utf-8")
+        (work / "TASKS.md").write_text("# Tasks\n", encoding="utf-8")
+        (work / "AGENTS.md").write_text("# Rules\n", encoding="utf-8")
+        (work / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
+        self.git(work, "add", ".")
+        self.git(work, "commit", "-m", "base")
+        self.git(work, "remote", "add", "origin", str(origin))
+        self.git(work, "push", "-u", "origin", "main")
+        self.git(work, "checkout", "-b", "codex/opencode-daily-2026-12-20")
+        return work, origin, self.git(work, "rev-parse", "HEAD")
+
+    def _task_kwargs(self, work, base, client, registry, ledger):
+        run_dir = self.dir / f"run-{id(client)}"
+        run_dir.mkdir(exist_ok=True)
+        return dict(
+            explicit_task=None,
+            preferred_model=dr.DEFAULT_MODEL,
+            attempted_hashes=set(),
+            attempted_labels=[],
+            base_sha=base,
+            branch="codex/opencode-daily-2026-12-20",
+            base_branch="main",
+            worktree=work,
+            run_dir=run_dir,
+            client=client,
+            registry=registry,
+            ledger=ledger,
+            logger=self.logger(),
+        )
+
+    def test_run_task_switches_coordinator_model_when_free_limit_hits(self) -> None:
+        work, _, base = self.init_repo()
+        limit_event = json.dumps(
+            {"type": "error", "error": {"message": "FreeUsageLimitError: free usage limit reached"}}
+        ) + "\n"
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            if role == "coordinator" and choice.provider == "opencode":
+                return completed(stdout=limit_event, code=1)
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: Add bounded touch file\nPlan: add one Swift file."))
+            if role == "researcher":
+                return completed(stdout=text_stdout("Research: bounded and safe."))
+            if role == "developer":
+                (work / "Sources" / "SpogMacCore" / "Touch.swift").write_text("public enum Touch {}\n", encoding="utf-8")
+                return completed(stdout=text_stdout("Changed Sources/SpogMacCore/Touch.swift"))
+            if role == "reviewer":
+                return completed(stdout=text_stdout("VERDICT: APPROVE\nNo blocking issues found."))
+            raise AssertionError(f"{role} {choice}")
+
+        with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}), \
+             patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
+             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+            client = FakeClient(GEMINI_MODELS, ALL_AUTH, handler)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            status, entry = dr.run_task(**self._task_kwargs(work, base, client, registry, ledger))
+        self.assertEqual(status, "success")
+        assert entry is not None
+        self.assertEqual(entry["models"]["coordinator"], "google/gemini-3.6-flash")
+        self.assertTrue(ledger.exhausted("opencode"))
+        self.assertEqual(ledger.provider("opencode")["reason"], "free daily limit reached")
+        self.assertEqual(
+            client.calls[0][:2],
+            ("coordinator", dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free")),
+        )
+        self.assertEqual(
+            client.calls[1][:2],
+            ("coordinator", dr.ModelChoice("gemini", "google/gemini-3.6-flash")),
+        )
+        log = (self.dir / "runner.log").read_text(encoding="utf-8")
+        self.assertIn("coordinator: automatic switch to google/gemini-3.6-flash", log)
+
+    def test_run_task_switches_researcher_model_when_limit_hits(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            if role == "researcher" and choice.provider == "opencode":
+                return completed(
+                    stdout=json.dumps({"type": "error", "error": {"message": "429 rate limit exceeded"}}) + "\n",
+                    code=1,
+                )
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: Add bounded touch file\nPlan: add one Swift file."))
+            if role == "researcher":
+                return completed(stdout=text_stdout("Research: bounded and safe."))
+            if role == "developer":
+                (work / "Sources" / "SpogMacCore" / "Touch.swift").write_text("public enum Touch {}\n", encoding="utf-8")
+                return completed(stdout=text_stdout("Changed Sources/SpogMacCore/Touch.swift"))
+            if role == "reviewer":
+                return completed(stdout=text_stdout("VERDICT: APPROVE\nNo blocking issues found."))
+            raise AssertionError(f"{role} {choice}")
+
+        with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}), \
+             patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
+             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+            client = FakeClient(GEMINI_MODELS, ALL_AUTH, handler)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            status, entry = dr.run_task(**self._task_kwargs(work, base, client, registry, ledger))
+        self.assertEqual(status, "success")
+        assert entry is not None
+        self.assertEqual(entry["models"]["researcher"], "google/gemini-3.5-flash-lite")
+        self.assertEqual(entry["models"]["developer"], "google/gemini-3.5-flash-lite")
+        self.assertTrue(ledger.exhausted("opencode"))
+        self.assertEqual(ledger.provider("opencode")["reason"], "rate limit (HTTP 429)")
+        self.assertEqual(
+            client.calls[1][:2],
+            ("researcher", dr.ModelChoice("opencode", "opencode/mimo-v2.6-flash-free")),
+        )
+        self.assertEqual(
+            client.calls[2][:2],
+            ("researcher", dr.ModelChoice("gemini", "google/gemini-3.5-flash-lite")),
+        )
+
+    def test_run_task_switches_developer_model_and_rolls_back_partial_files(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: Add bounded touch file\nPlan: add one Swift file."))
+            if role == "researcher":
+                return completed(stdout=text_stdout("Research: bounded and safe."))
+            if role == "developer" and choice.provider == "opencode":
+                (work / "Sources" / "SpogMacCore" / "Partial.swift").write_text("partial\n", encoding="utf-8")
+                return completed(stdout=text_stdout("partial"), stderr="HTTP 429 rate limit exceeded", code=1)
+            if role == "developer":
+                (work / "Sources" / "SpogMacCore" / "Touch.swift").write_text("public enum Touch {}\n", encoding="utf-8")
+                return completed(stdout=text_stdout("Changed Sources/SpogMacCore/Touch.swift"))
+            if role == "reviewer":
+                return completed(stdout=text_stdout("VERDICT: APPROVE\nNo blocking issues found."))
+            raise AssertionError(f"{role} {choice}")
+
+        with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}), \
+             patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
+             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+            client = FakeClient(GEMINI_MODELS, ALL_AUTH, handler)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            status, entry = dr.run_task(**self._task_kwargs(work, base, client, registry, ledger))
+        self.assertEqual(status, "success")
+        assert entry is not None
+        self.assertEqual(entry["models"]["developer"], "google/gemini-3.5-flash-lite")
+        self.assertTrue(ledger.exhausted("opencode"))
+        self.assertEqual(ledger.provider("opencode")["reason"], "rate limit (HTTP 429)")
+        self.assertFalse((work / "Sources" / "SpogMacCore" / "Partial.swift").exists())
+        changed = self.git(work, "show", "--name-only", "--pretty=format:", "HEAD").splitlines()
+        self.assertEqual([line for line in changed if line], ["Sources/SpogMacCore/Touch.swift"])
+        self.assertEqual(
+            [call[:2] for call in client.calls if call[0] == "developer"],
+            [
+                ("developer", dr.ModelChoice("opencode", "opencode/deepseek-v4.1-flash-free")),
+                ("developer", dr.ModelChoice("gemini", "google/gemini-3.5-flash-lite")),
+            ],
+        )
+
+    def test_run_task_switches_reviewer_candidate_when_limit_hits(self) -> None:
+        work, _, base = self.init_repo()
+
+        def handler(role, choice, context_path, audit_path, env_extra, timeout):
+            if role == "reviewer" and choice.provider == "github-copilot":
+                return completed(stdout=text_stdout("late"), stderr="HTTP 429 rate limit exceeded", code=1)
+            write_audit(audit_path, choice)
+            if role == "coordinator":
+                return completed(stdout=text_stdout("TASK: Add bounded touch file\nPlan: add one Swift file."))
+            if role == "researcher":
+                return completed(stdout=text_stdout("Research: bounded and safe."))
+            if role == "developer":
+                (work / "Sources" / "SpogMacCore" / "Touch.swift").write_text("public enum Touch {}\n", encoding="utf-8")
+                return completed(stdout=text_stdout("Changed Sources/SpogMacCore/Touch.swift"))
+            if role == "reviewer":
+                return completed(stdout=text_stdout("VERDICT: APPROVE\nNo blocking issues found."))
+            raise AssertionError(f"{role} {choice}")
+
+        with patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
+             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+            client = FakeClient(BASE_MODELS, ALL_AUTH, handler)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            status, entry = dr.run_task(**self._task_kwargs(work, base, client, registry, ledger))
+        self.assertEqual(status, "success")
+        assert entry is not None
+        self.assertEqual(entry["models"]["reviewer"], "gigachat/GigaChat-2")
+        self.assertTrue(ledger.exhausted("github-copilot"))
+        self.assertEqual(
+            [call[:2] for call in client.calls if call[0] == "reviewer"],
+            [
+                ("reviewer", dr.ModelChoice("github-copilot", "github-copilot/auto")),
+                ("reviewer", dr.ModelChoice("gigachat", "gigachat/GigaChat-2")),
+            ],
+        )
 
 
 if __name__ == "__main__":
