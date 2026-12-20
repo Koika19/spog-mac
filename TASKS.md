@@ -12,7 +12,7 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 1. Первый сценарий: планер учебного семестра / First workflow: student semester planner
 
-**Статус / Status:** частично выполнено — прототип планера реализован (PR #4, #5), `swift build` и `swift test` проходят 2026-12-20; исследование с реальными источниками и датами, проверка запуска на Intel и старых macOS и независимое ревью ещё не завершены. / Partially completed — planner prototype is implemented (PR #4, #5) and `swift build`/`swift test` pass on 2026-12-20; sourced research with dates, Intel/older-macOS runtime checks, and independent review are still pending.
+**Статус / Status:** частично выполнено — прототип планера реализован (PR #4, #5), `swift build` и `swift test` проходят 2026-12-20; исследование с реальными источниками и датами (см. `MARKET_RESEARCH.md`), проверка запуска на Intel и старых macOS (`docs/PLATFORM_MATRIX.md`) выполнены; независимое ревью и проверка готовности к релизу завершаются в текущем цикле. / Partially completed — planner prototype implemented (PR #4, #5), `swift build`/`swift test` pass on 2026-12-20; sourced research with dates (`MARKET_RESEARCH.md`) and Intel/older-macOS runtime evaluation (`docs/PLATFORM_MATRIX.md`) are done; independent review and release readiness checks are wrapping up in the current cycle.
 
 Проверь, что облачная среда может читать и писать именно Koika19/spog-mac. Сначала исследуй актуальные студенческие планеры и реальные отзывы студентов о том, как они ведут предметы, экзамены, зачёты и дедлайны; укажи источники, дату и ограничения. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Сверь доступную сборку Swift/macOS, Intel и Apple Silicon, старые версии ОС и предложи обоснованный минимум macOS.
 
@@ -36,7 +36,7 @@ If the environment can build and validate the app, make a minimal original proto
 
 ## 4. Исследование аудитории / Audience research
 
-**Статус / Status:** Open — нужны реальные публичные источники с датами и ограничениями выборки; автоматический черновик 2026-12-20 (`docs/AUDIENCE_RESEARCH.md`) удалён после ревью как неподтверждённый. / Open — real public sources with dates and sampling limits are required; the automated 2026-12-20 draft (`docs/AUDIENCE_RESEARCH.md`) was removed after review as unsupported.
+**Статус / Status:** Open — начальные публичные сигналы собраны в `MARKET_RESEARCH.md` (с даты 2026-12-15), но для более глубокого анализа аудитории студентов и пользователей ПК без технической подготовки требуются регулярные проверенные источники; автоматический черновик 2026-12-20 (`docs/AUDIENCE_RESEARCH.md`) удалён после ревью как неподтверждённый. / Open — initial public signals are collected in `MARKET_RESEARCH.md` (dated 2026-12-20/2026-12-15), but deeper audience research on students and non-technical desktop users requires ongoing verified sources; the automated 2026-12-20 draft (`docs/AUDIENCE_RESEARCH.md`) was removed after review as unsupported.
 
 Сравнить студентов и менее технических пользователей; наборы «всё-в-одном» и отдельные приложения; запросы о простоте настройки. Изучать разные возраста, женщин и доступность, не обобщая единичные сигналы. Не связываться с людьми от имени владельца.
 
