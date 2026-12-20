@@ -45,6 +45,7 @@ If the environment can build and validate the app, make a minimal original proto
 - Локализация RU/EN, затем остальные языки волнами с проверкой носителей.
 - Таймер и перерывы, звуки, заметки и цитаты.
 - **Сделать плавные простые оптимизированные анимации** — добавить легкие анимации переходов и состояний в интерфейсе Mac-приложения (первый прототип на Swift: SwiftUI `withAnimation` или AppKit `NSAnimationContext`, без тяжелых фреймворков; уважать Reduce Motion).
+- **Удобный буфер обмена** — продумать простой локальный доступ к недавним скопированным фрагментам и их сборку по порядку как отдельную opt-in функцию с паузой, исключением паролей/секретов, очисткой и без автоматического чтения при выключенном режиме (подробности и ограничения — шаг 8 в FEATURE_ROADMAP.md). / Convenient clipboard — plan a simple local recently copied items list with ordered multi-copy collection as an opt-in module with pause, secret/password exclusions, clearing, and no automatic reading when disabled (details and privacy constraints — step 8 in FEATURE_ROADMAP.md).
 - Фото/видео/PDF/Office — сначала ограниченные операции и проверка безопасности/лицензий; полноценные редакторы отдельно.
 - Остальные платформы — после проверки Mac-сценария и переносимости.
 - Полный порядок функций и критерии: FEATURE_ROADMAP.md.
