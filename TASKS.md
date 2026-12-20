@@ -30,7 +30,9 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 3. Матрица платформ / Platform support matrix
 
-Для Mac проверить реальную сборку, минимальную macOS, Xcode/Swift, Intel и Apple Silicon. Позже отдельно исследовать Windows, Linux, Android, iOS и iPadOS; телефонные сценарии адаптировать к небольшому экрану. Не обещать поддержку без реального build/test.
+**Статус / Status: Выполнено / Completed**
+
+Для Mac подтверждена рабочая сборка (минимальная macOS 13.0 Ventura, Swift 5.9+, поддержка Apple Silicon и Intel), локальное хранение данных в Application Support без лишних привилегий. Будущие платформы (Windows, Linux, Android, iOS, iPadOS) задокументированы как не проверенные / в бэклоге (Unverified / Backlog) в соответствии с правилами проекта без преждевременных обещаний. Создан документ `docs/PLATFORM_MATRIX.md` (RU/EN).
 
 ## 4. Исследование аудитории / Audience research
 

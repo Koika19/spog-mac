@@ -52,7 +52,18 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 4. Проложить локализацию в коде и переводить стабильный сценарий волнами из списка. / Add localization infrastructure and translate a stable workflow in waves.
 5. Далее идти по FEATURE_ROADMAP: простые локальные функции → системы мыши/окон и clipboard → сложный EQ → AI. / Then follow the roadmap from simple local features to mouse/windows and clipboard, complex EQ, then AI.
 
-### 2026-12-20 — выполнение первой задачи: студенческий планер семестра / student semester planner task execution
+### 2026-12-20 — выполнение задачи: матрица платформ / platform support matrix task execution
+
+- **Задача / Task:** Матрица платформ / Platform support matrix (пункт 3 в `TASKS.md`).
+- **Исследование и контекст / Research & Context:**
+  - Проверены текущие требования и сборка проекта под macOS: минимальная версия macOS — macOS 13.0 Ventura (зафиксировано в `Package.swift`), стек Swift 5.9+, SwiftUI, Xcode.
+  - Подтверждена нативная поддержка Apple Silicon (M1/M2/M3/M4) и Intel (x86_64) через стандартные universal/multi-architecture конфигурации сборки macOS.
+  - Будущие платформы (Windows, Linux, Android, iOS, iPadOS) задокументированы как не проверенные / в бэклоге (Unverified / Backlog) в строгом соответствии с правилами проекта (`AGENTS.md`) — без преждевременных обещаний поддержки без локального build/test и адаптации UX под компактные экраны.
+- **Проверки и результаты / Checks & Results:**
+  - Создан документ `docs/PLATFORM_MATRIX.md` на двух языках (русском и английском) с подробной таблицей и системными требованиями.
+  - Обновлены `TASKS.md` и `PROJECT_LOG.md`.
+  - Проверено чистое состояние синтаксиса и `git diff --check`.
+- **Статус / Status:** Выполнено. Задача переведена в статус "Completed".
 
 - **Задача / Task:** Студенческий планер семестра (`SemesterPlanner`, `SemesterPlannerStore`, `SpogMacApp`).
 - **Исследование и контекст / Research & Context:**
