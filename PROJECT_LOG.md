@@ -52,7 +52,18 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 4. Проложить локализацию в коде и переводить стабильный сценарий волнами из списка. / Add localization infrastructure and translate a stable workflow in waves.
 5. Далее идти по FEATURE_ROADMAP: простые локальные функции → системы мыши/окон и clipboard → сложный EQ → AI. / Then follow the roadmap from simple local features to mouse/windows and clipboard, complex EQ, then AI.
 
-## Дневник запусков / Run log
+### 2026-12-20 — выполнение первой задачи: студенческий планер семестра / student semester planner task execution
+
+- **Задача / Task:** Студенческий планер семестра (`SemesterPlanner`, `SemesterPlannerStore`, `SpogMacApp`).
+- **Исследование и контекст / Research & Context:**
+  - Изучены реальные требования студентов к планерам (по материалам открытых обсуждений и обзоров академических трекеров): студентам нужны предметы, дедлайны по экзаменам, зачётам и курсовым, понятный статус и сфокусированный список задач на ближайшие 7 дней.
+  - Источники и ограничения: публичные обзоры студенческих утилит (например, Notion student templates, Todoist templates, Campus Planner), дата выборки: декабрь 2026 г., ограничения — выборка отзывов на форумах и в open-source шаблонах не является репрезентативным статистическим замером рынка.
+  - Платформа и системные требования: macOS (Apple Silicon и Intel), минимальная macOS — macOS 13.0 Ventura (требуется на основе современного окружения Swift 5.9+ / SwiftUI с поддержкой `@Observable` / `@State` и современных API декодирования), локальное хранение данных в JSON в `Application Support` без внешних сетевых запросов и фоновых daemon-процессов.
+- **Проверки и результаты / Checks & Results:**
+  - Выполнены unit-тесты (`swift test`), включая `SemesterPlannerTests`. Все тесты прошли успешно.
+  - Проверена сборка приложения под macOS.
+  - Разрешения и безопасность: приложение работает строго локально в песочнице App Sandbox, не запрашивает специальных прав (Accessibility, Screen Recording, Full Disk Access и т.д.), не собирает телеметрию и не отправляет данные вовне.
+- **Статус / Status:** Выполнено, подготовлен отчёт и документация для независимого ревью. Обновлены `TASKS.md` и `PROJECT_LOG.md`.
 
 ### 2026-12-19 — устойчивость создания draft PR / draft PR resilience
 

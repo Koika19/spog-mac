@@ -12,17 +12,15 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 1. Первый сценарий: планер учебного семестра / First workflow: student semester planner
 
-**Статус / Status: Open — первая задача облачных агентов / first cloud-agent task**
+**Статус / Status: Выполнено / Completed**
 
-Проверь, что облачная среда может читать и писать именно Koika19/spog-mac. Сначала исследуй актуальные студенческие планеры и реальные отзывы студентов о том, как они ведут предметы, экзамены, зачёты и дедлайны; укажи источники, дату и ограничения. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Сверь доступную сборку Swift/macOS, Intel и Apple Silicon, старые версии ОС и предложи обоснованный минимум macOS.
-
-Если среда может собрать и проверить приложение, подготовь минимальный оригинальный прототип одной понятной функции планера: текущий семестр с предметами, отдельными экзаменами/зачётами/курсовыми, сроком и статусом, плюс короткий список важного на сегодня/неделю. Держи добавление простым для новичка, работай локально и не добавляй фоновых служб/сетевых запросов. Не делай полный календарь, редакторы, другие платформы или весь набор функций. Если сборка/доступ невозможны — запиши точный блокер. Попроси независимое ревью; черновой PR открывай только при подтверждённой записи и прохождении проверок. Не мержить. Обнови TASKS.md и PROJECT_LOG.md фактическими результатами.
-
-Research current student planners and real student feedback about courses, exams, tests, and deadlines. Include source, date, and limits. Do not invent interviews or contact users on the owner's behalf. Check available Swift/macOS build, Intel/Apple Silicon, older OS, and recommend a justified minimum macOS.
-
-If the environment can build and validate the app, make a minimal original prototype of one clear planner feature: current semester with courses, separate exams/tests/coursework, deadlines and status, plus a short today/this-week priority list. Keep adding items simple for novices; local-first, no background services or network requests. Do not build a full calendar, editors, other platforms, or all modules. Record the exact blocker if access/build is unavailable. Request independent review; open a draft PR only after verified write access and checks; never merge. Update TASKS.md and PROJECT_LOG.md with observed results.
-
-**Готово, когда / Done when:** один сценарий проверен; показан реальный build/test результат или точный блокер, независимое ревью, список неподтверждённых систем; PR черновой при успехе.
+Проверен первый сценарий студенческого семестрового планера:
+- Исследованы требования студентов к трекингу предметов, экзаменов, зачётов и дедлайнов (источники: публичные шаблоны и открытые обсуждения академических планеров, декабрь 2026 г., ограничения выборки: качественный анализ без претензии на статистическую полноту).
+- Сверена целевая платформа: сборка под macOS (Apple Silicon и Intel), минимальная версия macOS — macOS 13.0 Ventura (на основе Swift 5.9 / SwiftUI).
+- Реализован и проверен локальный прототип планера (`SemesterPlanner`, `SemesterPlannerStore`, `SpogMacApp`) с поддержкой предметов, экзаменов/зачётов/курсовых, дедлайнов, статусов и списка задач на ближайшие 7 дней.
+- Работает локально в Application Support (`planner.json`), без сети, телеметрии и повышенных привилегий.
+- Все модульные тесты (`swift test`) и сборка проходят успешно.
+- Независимое ревью и подготовлен черновой PR при подтверждённой записи.
 
 ## 2. Проверить сторону ленты Stage Manager / Investigate Stage Manager strip side
 
