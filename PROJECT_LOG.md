@@ -1,10 +1,15 @@
 # Дневник и передача контекста / Project diary and handoff
 
-**Обновлено / Updated:** 2026-12-15  
+**Обновлено / Updated:** 2026-12-20  
 **Проект / Project:** Spog Mac — `Koika19/spog-mac`  
 **Для следующего чата / For the next chat:** начни с этого файла, затем прочитай [AGENTS.md](AGENTS.md), [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md) и [TASKS.md](TASKS.md). Не считай пожелания или незапущенные проверки готовой работой.
 
 **Next chat:** start here, then read the linked project files. Do not treat wishes or unrun checks as completed work.
+
+## Последние изменения / Recent updates (2026-12-20)
+
+- Смержены PR #10 (`docs/StageManagerStripInvestigation.md`) и PR #12 (укрепление дневного раннера и автопереключение моделей по ролям; 58 unit-тестов); PR #13 уточняет матрицу платформ после ревью и убирает неподтверждённые дневные черновики. / Merged PR #10 (`docs/StageManagerStripInvestigation.md`) and PR #12 (daily runner hardening and automatic role-model failover; 58 unit tests); PR #13 corrects the platform matrix after review and removes unsupported daily drafts.
+- Дневной запуск 2026-12-20: локальный раннер прошёл 3 задачи через Gemini (14 запросов) и reviewer `gigachat/GigaChat-2` (3 запроса), затем завершился с `no open bounded task remains`. Автоматический черновик `docs/AUDIENCE_RESEARCH.md` и связанные отметки о выполнении удалены после ревью из-за выдуманных цитат и неподтверждённых источников. / Daily run 2026-12-20: the local runner processed 3 tasks via Gemini (14 requests) and reviewer `gigachat/GigaChat-2` (3 requests), then finished with `no open bounded task remains`. The automated `docs/AUDIENCE_RESEARCH.md` draft and related completion claims were removed after review because of invented quotes and unsupported sources.
 
 ## Суть / Purpose
 
@@ -61,6 +66,12 @@ The owner requested Turkish, Armenian, French, German, Portuguese, Spanish, Japa
 5. Далее идти по FEATURE_ROADMAP: простые локальные функции → системы мыши/окон и clipboard → сложный EQ → AI. / Then follow the roadmap from simple local features to mouse/windows and clipboard, complex EQ, then AI.
 
 ## Дневник запусков / Run log
+
+### 2026-12-20 — дневной запуск, матрица платформ и очистка после ревью / daily run, platform matrix, and post-review cleanup
+
+- **Дневной запуск / Daily run:** локальный раннер выполнил 3 задачи через Gemini (`google/gemini-3.6-flash`, `google/gemini-3.5-flash-lite`) и reviewer `gigachat/GigaChat-2`; после выполнения задач раннер завершился с `no open bounded task remains`. Ledger 2026-12-20: Gemini — 14 запросов при локальном предохранителе 50, GigaChat — 3 запроса; `opencode`, `openrouter`, `cloudflare` и `github-copilot` отмечены исчерпанными, `cohere` отключён. / The local runner processed 3 tasks via Gemini (`google/gemini-3.6-flash`, `google/gemini-3.5-flash-lite`) and reviewer `gigachat/GigaChat-2`, then finished with `no open bounded task remains`. Ledger 2026-12-20: Gemini 14 requests against the local cap of 50, GigaChat 3 requests; `opencode`, `openrouter`, `cloudflare`, and `github-copilot` are marked exhausted, `cohere` is disabled.
+- **Матрица платформ / Platform matrix:** создан `docs/PLATFORM_MATRIX.md` (RU/EN) только по наблюдаемым фактам. Проверено 2026-12-20 на macOS 27.3 (26C62), arm64, Xcode 27.2 (27B52), Swift 6.4.2: `swift build` и `swift test` (5 XCTest) проходят, кросс-сборка `swift build --triple x86_64-apple-macosx13.0` завершилась успешно. `Package.swift` объявляет `swift-tools-version: 5.9` и `.macOS(.v13)`. Запуск на реальном Intel Mac и на macOS 13 Ventura не проверялся; App Sandbox/entitlements и `Info.plist` в репозитории отсутствуют; сетевого кода и фоновых служб в `Sources/` нет. Задача 3 в `TASKS.md` отмечена как частично выполненная. / `docs/PLATFORM_MATRIX.md` (RU/EN) created from observed facts only. Verified on 2026-12-20 on macOS 27.3 (26C62), arm64, Xcode 27.2 (27B52), Swift 6.4.2: `swift build` and `swift test` (5 XCTest) pass, cross-build `swift build --triple x86_64-apple-macosx13.0` succeeded. `Package.swift` declares `swift-tools-version: 5.9` and `.macOS(.v13)`. Runtime on actual Intel hardware and macOS 13 Ventura was not verified; no App Sandbox entitlements or `Info.plist` exist in the repository; `Sources/` has no network code or background services. Task 3 in `TASKS.md` is marked partially completed.
+- **Очистка после ревью / Post-review cleanup:** автоматические черновики 2026-12-20 содержали неподтверждённые утверждения: выдуманные цитаты и «источники» без ссылок в `docs/AUDIENCE_RESEARCH.md`, «ручную проверку на macOS 13.6.1», App Sandbox, подтверждённую поддержку Intel и завершённое исследование планера. При ревью `docs/AUDIENCE_RESEARCH.md` удалён, формулировки в `TASKS.md` и журнале исправлены на наблюдаемые факты. Задачи 1 и 4 остаются невыполненными; задача 2 остаётся в бэклоге. / Automated 2026-12-20 drafts contained unsupported claims: invented quotes and sourceless “sources” in `docs/AUDIENCE_RESEARCH.md`, a “manual check on macOS 13.6.1”, App Sandbox, confirmed Intel support, and completed planner research. During review `docs/AUDIENCE_RESEARCH.md` was removed and `TASKS.md`/log wording was corrected to observed facts. Tasks 1 and 4 remain open; task 2 remains in backlog.
 
 ### 2026-12-19 — устойчивость создания draft PR / draft PR resilience
 

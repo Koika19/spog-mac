@@ -12,7 +12,7 @@ The owner wants an approachable app for students and less technical users: Mac f
 
 ## 1. Первый сценарий: планер учебного семестра / First workflow: student semester planner
 
-**Статус / Status: Open — первая задача облачных агентов / first cloud-agent task**
+**Статус / Status:** частично выполнено — прототип планера реализован (PR #4, #5), `swift build` и `swift test` проходят 2026-12-20; исследование с реальными источниками и датами, проверка запуска на Intel и старых macOS и независимое ревью ещё не завершены. / Partially completed — planner prototype is implemented (PR #4, #5) and `swift build`/`swift test` pass on 2026-12-20; sourced research with dates, Intel/older-macOS runtime checks, and independent review are still pending.
 
 Проверь, что облачная среда может читать и писать именно Koika19/spog-mac. Сначала исследуй актуальные студенческие планеры и реальные отзывы студентов о том, как они ведут предметы, экзамены, зачёты и дедлайны; укажи источники, дату и ограничения. Не выдумывай интервью и не связывайся с пользователями от имени владельца. Сверь доступную сборку Swift/macOS, Intel и Apple Silicon, старые версии ОС и предложи обоснованный минимум macOS.
 
@@ -26,15 +26,17 @@ If the environment can build and validate the app, make a minimal original proto
 
 ## 2. Проверить сторону ленты Stage Manager / Investigate Stage Manager strip side
 
-**Статус / Status: Backlog**
+**Статус / Status:** Backlog — заметка о выполнимости добавлена в `docs/StageManagerStripInvestigation.md` (PR #10); до кодинга нужны проверка на реальном Mac и явное решение владельца. / Backlog — feasibility note added in `docs/StageManagerStripInvestigation.md` (PR #10); real-Mac verification and an explicit owner decision are required before coding.
 
 Владелец имеет в виду именно ленту недавних приложений Stage Manager, которая по умолчанию появляется слева. Исследовать официальный список настроек и проверить на Mac, можно ли переместить ленту вправо. Учесть сообщение актуального стороннего источника о связи с расположением Dock: если перенести Dock влево, лента Stage Manager оказывается справа. Не выдавать это за независимую настройку Stage Manager. Если это единственный путь, явно показать побочный эффект и предложить обратимое действие; никаких скрытых изменений системных настроек. Сначала feasibility и предложение владельцу, не кодить до подтверждения trade-off.
 
 ## 3. Матрица платформ / Platform support matrix
 
-Для Mac проверить реальную сборку, минимальную macOS, Xcode/Swift, Intel и Apple Silicon. Позже отдельно исследовать Windows, Linux, Android, iOS и iPadOS; телефонные сценарии адаптировать к небольшому экрану. Не обещать поддержку без реального build/test.
+**Статус / Status:** частично выполнено — создан `docs/PLATFORM_MATRIX.md` (RU/EN); 2026-12-20 на macOS 27.3 (arm64, Xcode 27.2, Swift 6.4.2) прошли `swift build`, `swift test` (5 XCTest) и кросс-сборка `swift build --triple x86_64-apple-macosx13.0`. В `Package.swift` объявлены `swift-tools-version: 5.9` и `.macOS(.v13)`. Запуск на реальном Intel Mac и на macOS 13 Ventura не проверялся; будущие платформы — не проверены / бэклог. / Partially completed — `docs/PLATFORM_MATRIX.md` (RU/EN) created; on 2026-12-20 (macOS 27.3 arm64, Xcode 27.2, Swift 6.4.2) `swift build`, `swift test` (5 XCTest), and cross-build `swift build --triple x86_64-apple-macosx13.0` passed. `Package.swift` declares `swift-tools-version: 5.9` and `.macOS(.v13)`. Runtime on actual Intel hardware and macOS 13 Ventura was not verified; future platforms remain unverified / backlog.
 
 ## 4. Исследование аудитории / Audience research
+
+**Статус / Status:** Open — нужны реальные публичные источники с датами и ограничениями выборки; автоматический черновик 2026-12-20 (`docs/AUDIENCE_RESEARCH.md`) удалён после ревью как неподтверждённый. / Open — real public sources with dates and sampling limits are required; the automated 2026-12-20 draft (`docs/AUDIENCE_RESEARCH.md`) was removed after review as unsupported.
 
 Сравнить студентов и менее технических пользователей; наборы «всё-в-одном» и отдельные приложения; запросы о простоте настройки. Изучать разные возраста, женщин и доступность, не обобщая единичные сигналы. Не связываться с людьми от имени владельца.
 
