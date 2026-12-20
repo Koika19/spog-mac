@@ -11,7 +11,7 @@
 - Использованы публичные Apple iTunes Search/Lookup API и RSS-лента отзывов App Store: [Search API](https://itunes.apple.com/search?term=student%20planner&entity=software&country=us), [Lookup API](https://itunes.apple.com/lookup?id=910639339,303490844,1465687472,1278178608,1499198946,1480220328,572688855,1232780281,904237743,626144601,909319292,1212616790&country=us), [пример RSS-отзывов](https://itunes.apple.com/us/rss/customerreviews/page=1/id=1465687472/sortby=mostrecent/json).
 - Проверены 12 приложений; для 11 удалось получить отзывы (Things 3 RSS не ответил 2026-12-20). Просмотрено до 3 страниц последних отзывов на приложение, всего 1 550 записей; даты отзывов в выборке — 2021-03-14…2026-12-18, большинство относится к 2026 году. / Queried 12 apps; reviews were retrieved for 11 (Things 3 RSS failed on 2026-12-20). Up to 3 pages of recent reviews per app, 1,550 records total; review dates range 2021-03-14…2026-12-18, mostly 2026.
 - Отзывы — публичные, самовыбранные пользователями App Store; имена авторов в отчёт не переносились и не использовались для выводов о поле, возрасте или доходе. Демография учитывается только там, где автор явно назвал себя (например, «college student», «mom», «ADHD»); это единичные сигналы, а не доля аудитории. / Reviews are public and self-selected; author names were not copied into this report or used to infer gender, age, or income. Demographics appear only when a reviewer explicitly self-identified (for example, “college student”, “mom”, “ADHD”); these are individual signals, not population shares.
-- Агрегированные рейтинги ниже — состояние US App Store на дату среза; они не отражают только студентов или пользователей Mac. / Aggregate ratings below are the US App Store snapshot; they do not represent students or Mac users specifically.
+- Агрегированные рейтинги ниже — состояние US App Store на дату среза 2026-12-20 (число оценок меняется); они не отражают только студентов или пользователей Mac. / Aggregate ratings below are the US App Store snapshot on 2026-12-20 (rating counts change over time); they do not represent students or Mac users specifically.
 
 | Приложение / App | US App Store ID | Рейтинг (число оценок) / Rating (count) |
 | --- | --- | --- |
@@ -20,13 +20,13 @@
 | School Assistant – Planner | 1465687472 | 4.77 (4 847) |
 | Power Planner: Homework & More | 1278178608 | 4.82 (1 746) |
 | Structured: Daily Planner Todo | 1499198946 | 4.79 (170 240) |
-| Tiimo: To-Do List Planner | 1480220328 | 4.60 (22 915) |
+| Tiimo: To-Do List Planner | 1480220328 | 4.60 (22 902) |
 | Todoist: To Do List & Calendar | 572688855 | 4.80 (131 825) |
-| Notion: Notes, Tasks, AI | 1232780281 | 4.77 (90 975) |
+| Notion: Notes, Tasks, AI | 1232780281 | 4.77 (90 967) |
 | Things 3 | 904237743 | 4.82 (28 212), платное / paid $9.99 |
-| TickTick: To-Do List & Calendar | 626144601 | 4.86 (47 633) |
+| TickTick:To-Do List & Calendar | 626144601 | 4.86 (47 624) |
 | Google Calendar: Get Organized | 909319292 | 4.53 (133 274) |
-| Microsoft To Do | 1212616790 | 4.72 (271 976) |
+| Microsoft To Do | 1212616790 | 4.72 (271 954) |
 
 ## Что видно в отзывах / What the reviews show
 
@@ -39,7 +39,7 @@
 | School Assistant, 2026-12-17 | 5 | «Using this app is so simple and quick for me»; автор пишет, что пользуется приложением со школы и теперь учится в колледже. / Reviewer describes switching from paper planners and using it since high school, now in college. | Один отзыв; не оценка всех студентов. / One review; not an estimate for all students. |
 | Power Planner, 2026-12-13 | 5 | Автор нашёл приложение на первом курсе и с тех пор пользуется им для заданий и сроков. / Reviewer found it as a freshman and still uses it for assignments and due dates. | Самоотбор пользователей приложения. / Self-selected users of one app. |
 | myHomework, 2026-02-17 | 5 | «I’m a college student with ADHD… makes it easy to plan your assignments and see them». | Явное самовыражение автора, не распространённость. / Explicit self-description, not prevalence. |
-| My Study Life, 2026-11-27 | 1 | Жалоба: сначала нужно завести предметы, и это неочевидно («have to put in subjects first. And this isn’t clear»). / Complaint that subjects must be created first and the flow is unclear. | Отрицательный отзыв после обновления; возможен эффект новизны. / Negative post-update review; possible novelty effect. |
+| My Study Life, 2026-11-27 | 1 | Жалоба: сначала нужно завести предметы, и это неочевидно («you have to put in subjects first. And this isn’t clear»). / Complaint that subjects must be created first and the flow is unclear. | Отрицательный отзыв после обновления; возможен эффект новизны. / Negative post-update review; possible novelty effect. |
 
 **Вывод-гипотеза / Hypothesis:** понятный список сроков и важного на сегодня/неделю остаётся разумным первым сценарием, но порядок ввода «сначала предметы» может быть барьером. Нужно проверить сценарий добавления на новичках. / A clear deadline and today/this-week view remains a plausible first workflow, but requiring subjects first may create friction. Test the add flow with novices.
 
@@ -63,7 +63,7 @@
 
 | Приложение и дата / App and date | Оценка / Rating | Наблюдение (кратко) / Observation (short) |
 | --- | --- | --- |
-| Structured, 2026-12-11 | 5 | «As someone with ADHD — structured is the only to do list I have used consistently for years». |
+| Structured, 2026-12-11 | 5 | «As someone with ADHD - structured is the only to do list I have used consistently for years». |
 | Structured, 2026-12-10 | 4 | «As a visual learner with ADHD, this app is a life saver»; просит поиск по задачам. / Asks for task search. |
 | School Assistant, 2026-11-25 | 5 | Первый семестр в колледже; автор с СДВГ отмечает, что не забывает сдавать задания. / First college semester; reviewer with ADHD says they no longer forget submissions. |
 | Tiimo, 2026-12-11 | 5 | «I have AuDHD… Tiimo was easy for me to learn». |
