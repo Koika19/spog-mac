@@ -4,7 +4,7 @@
 
 ### Что это
 
-Один локальный запуск на Mac для ежедневной работы над ограниченными задачами Spog Mac. Владелец вручную запускает оркестратор, а тот сам ведёт цикл задач, расходует дневные бесплатные лимиты подтверждённых провайдеров, проверяет изменения, коммитит, пушит ветку и открывает/обновляет **черновой PR**. PR никогда не мержится автоматически.
+Один локальный запуск на Mac для ежедневной работы над ограниченными задачами Spog Mac. Владелец вручную запускает оркестратор, а тот сам ведёт цикл задач, расходует дневные бесплатные лимиты подтверждённых провайдеров, проверяет изменения, коммитит, пушит ветку, открывает/обновляет PR и автоматически мержит его после локальных проверок и независимого ревью `VERDICT: APPROVE`.
 
 ```bash
 ./scripts/opencode/run-daily.sh --preflight
@@ -15,7 +15,7 @@
 
 На Mac для запуска «одной кнопкой» можно дважды щёлкнуть `scripts/opencode/run-daily.command` в Finder: он запускает Terminal с `caffeinate` и тем же ежедневным циклом (до 50 задач или 720 минут как предохранитель, пока не кончатся дневные бесплатные лимиты или открытые задачи). Повторный запуск в тот же день безопасен: ledger уже помечает исчерпанных провайдеров и не повторяет их.
 
-Флаги: `--preflight` (только проверка провайдеров, без запросов к моделям), `--model provider/model` (предпочтительная основная дневная модель, по умолчанию `opencode/deepseek-v4.1-flash-free`), `--task` (явная одна задача), `--max-tasks` (по умолчанию 50), `--max-minutes` (по умолчанию 720), `--max-failures` (остановка после стольких подряд неудачных задач, по умолчанию 3 или `SPOG_MAX_TASK_FAILURES`), `--base` (базовая ветка для draft PR, по умолчанию `main`).
+Флаги: `--preflight` (только проверка провайдеров, без запросов к моделям), `--model provider/model` (предпочтительная основная дневная модель, по умолчанию `opencode/deepseek-v4.1-flash-free`), `--task` (явная одна задача), `--max-tasks` (по умолчанию 50), `--max-minutes` (по умолчанию 720), `--max-failures` (остановка после стольких подряд неудачных задач, по умолчанию 3 или `SPOG_MAX_TASK_FAILURES`), `--base` (базовая ветка для PR, по умолчанию `main`).
 
 ### Файл ключей провайдеров
 
@@ -63,10 +63,10 @@
 
 - Состояние и рабочий worktree создаются вне репозитория: `~/.local/state/spog-opencode-daily/` (переопределяется `SPOG_DAILY_STATE_DIR`), права `0700`/`0600`.
 - Исходный checkout и его незакоммиченные изменения не трогаются: оркестратор создаёт отдельный worktree на ветке `codex/opencode-daily-<дата>` от текущего `HEAD`.
-- Запрещены работа в `main`/`master`, force-push и merge. Коммитятся только проверенные пути; push — обычный `git push -u origin <ветка>`.
-- `gh pr create --draft` создаёт черновик; существующий PR обновляется только если он уже draft. Готовый (не draft) PR не изменяется. Нужен локальный `gh` с правами на репозиторий `Koika19/spog-mac`.
+- Запрещены работа в `main`/`master` и force-push. Коммитятся только проверенные пути; push — обычный `git push -u origin <ветка>`; merge выполняет только раннер через PR после успешных проверок и независимого ревью.
+- `gh pr create` создаёт PR (не draft); существующий открытый PR той же ветки обновляется, при необходимости переводится из draft в ready, после чего `gh pr merge --merge` автоматически мержит его. Ветка не удаляется, чтобы следующий коммит того же запуска мог fast-forward push и открыть следующий PR. Нужен локальный `gh` с правами на репозиторий `Koika19/spog-mac`.
 - При временном сбое `gh pr list` раннер делает до 3 попыток с задержкой 2 и 4 с; если все попытки неудачны, ошибка фиксируется как сбой задачи без бесконечного повтора.
-- Если `push` не сработал, изменения откатываются; если не удалось создать/обновить PR после успешного push, ошибка фиксируется как сбой задачи, а отправленный коммит остаётся в ветке.
+- Если `push` не сработал, изменения откатываются; если не удалось создать/обновить/смержить PR после успешного push, ошибка фиксируется как сбой задачи, а отправленный коммит остаётся в ветке.
 
 ### Секреты и логи
 
@@ -106,11 +106,15 @@
 - Один ручной дневной запуск 2026-12-19 создал черновой PR #10 с одним файлом `docs/StageManagerStripInvestigation.md`; stop-notice отправлен через `gigachat/GigaChat-2-Lite`. Все дневные провайдеры на 2026-12-19 отмечены в ledger исчерпанными; повторно продакшн-цикл не запускался.
 - Меры по сбоям 2026-12-19: добавлены переключатели `SPOG_OPENCODE_ENABLED`, `SPOG_OPENROUTER_ENABLED`, `SPOG_COHERE_ENABLED`, `SPOG_GEMINI_ENABLED`, `SPOG_CLOUDFLARE_ENABLED`, `SPOG_GIGACHAT_ENABLED`, `SPOG_COPILOT_ENABLED` (в том числе читаемые из приватного env-файла); в приватном env-файле отключены `cohere` и `gemini` (`SPOG_COHERE_ENABLED=false`, `SPOG_GEMINI_ENABLED=false`); в приоритете OpenRouter модели `nvidia/nemotron-3.5-lightning:free` и `z-ai/glm-5.3:free` подняты выше Gemma, чей общий пул вернул upstream 429. Проверено: 53 unit-теста проходят; синтаксис и `git diff --check` чистые. Лимит `opencode` и месячная квота Copilot зависят от провайдера и не сбрасываются кодом; `cloudflare` восстанавливается после дневного сброса квоты.
 
+### Фактический статус на 2026-12-20
+
+- По указанию владельца PR теперь не черновой: `publish_and_merge_pr` создаёт обычный PR (или обновляет открытый PR той же ветки, при необходимости переводит draft в ready) и автоматически мержит его через `gh pr merge --merge` только после успешных локальных проверок и независимого `VERDICT: APPROVE`. Ветка после merge не удаляется, чтобы следующие задачи того же запуска могли пушить в неё и открывать новые PR. Задача отмечается в ledger как `merged: true` только после успешного merge; при сбое PR/merge она фиксируется как неудачная, а отправленный коммит остаётся на ветке. Проверено: 61 unit-тест, `python3 -m py_compile`, `bash -n`, `node --check`, `git diff --check`.
+
 ## English
 
 ### What it is
 
-One local Mac launch for daily work on bounded Spog Mac tasks. The owner starts the orchestrator manually; it loops through tasks, spends daily free limits of confirmed providers, runs checks, commits, pushes a branch, and opens/updates a **draft PR**. It never merges.
+One local Mac launch for daily work on bounded Spog Mac tasks. The owner starts the orchestrator manually; it loops through tasks, spends daily free limits of confirmed providers, runs checks, commits, pushes a branch, opens/updates a PR, and auto-merges it after local checks and independent `VERDICT: APPROVE` review.
 
 ```bash
 ./scripts/opencode/run-daily.sh --preflight
@@ -121,7 +125,7 @@ One local Mac launch for daily work on bounded Spog Mac tasks. The owner starts 
 
 On Mac, double-click `scripts/opencode/run-daily.command` in Finder for the one-press daily run: it opens Terminal with `caffeinate` and the same loop (safety bounds: 50 tasks or 720 minutes) until daily free limits end or open tasks finish. Re-running on the same day is safe: the ledger already marks exhausted providers and will not retry them.
 
-Flags: `--preflight` (provider check only, no model requests), `--model provider/model` (preferred main daily model, default `opencode/deepseek-v4.1-flash-free`), `--task` (single explicit task), `--max-tasks` (default 50), `--max-minutes` (default 720), `--max-failures` (stop after this many consecutive failed tasks, default 3 or `SPOG_MAX_TASK_FAILURES`), `--base` (draft PR base branch, default `main`).
+Flags: `--preflight` (provider check only, no model requests), `--model provider/model` (preferred main daily model, default `opencode/deepseek-v4.1-flash-free`), `--task` (single explicit task), `--max-tasks` (default 50), `--max-minutes` (default 720), `--max-failures` (stop after this many consecutive failed tasks, default 3 or `SPOG_MAX_TASK_FAILURES`), `--base` (PR base branch, default `main`).
 
 ### Provider key file
 
@@ -169,10 +173,10 @@ Situational model selection (orchestrator code, not the model): `coordinator` ge
 
 - State and the working worktree live outside the repository: `~/.local/state/spog-opencode-daily/` (override `SPOG_DAILY_STATE_DIR`), modes `0700`/`0600`.
 - The caller checkout and its uncommitted changes are untouched: the runner creates a separate worktree on branch `codex/opencode-daily-<date>` from current `HEAD`.
-- No work on `main`/`master`, no force-push, no merge. Only inspected paths are committed; push is a normal `git push -u origin <branch>`.
-- `gh pr create --draft` opens a draft PR; an existing PR is updated only if it is already a draft. A ready (non-draft) PR is left untouched. Local `gh` must have access to `Koika19/spog-mac`.
+- No work on `main`/`master` and no force-push. Only inspected paths are committed; push is a normal `git push -u origin <branch>`; only the runner merges via the PR after successful checks and independent review.
+- `gh pr create` opens a regular (non-draft) PR; an existing open PR for the same branch is updated, marked ready if it was a draft, and then auto-merged with `gh pr merge --merge`. The branch is not deleted so the next commit in the same run can fast-forward push and open the next PR. Local `gh` must have access to `Koika19/spog-mac`.
 - On a transient `gh pr list` failure the runner retries up to 3 times with 2 s and 4 s delays; if all attempts fail, the error is recorded as a failed task without an unbounded retry.
-- If `git push` fails, changes are rolled back; if creating/updating the draft PR fails after a successful push, the error is recorded as a failed task and the pushed commit remains on the branch.
+- If `git push` fails, changes are rolled back; if creating/updating/merging the PR fails after a successful push, the error is recorded as a failed task and the pushed commit remains on the branch.
 
 ### Secrets and logs
 
@@ -210,3 +214,7 @@ Situational model selection (orchestrator code, not the model): `coordinator` ge
 - `classify_provider_failure` writes a short fixed failure reason into the ledger and log without raw provider output. Causes of the 2026-12-19 failures from OpenCode logs: `opencode` — `FreeUsageLimitError` (daily free limit); `cohere` — HTTP 403 Forbidden with an HTML body (edge/WAF or access block, not a JSON API error); `openrouter` — HTTP 429 upstream for `google/gemma-4-31b-it:free` (temporary shared Google AI Studio pool limit); `gemini` — HTTP 400 `User location is not supported for the API use`; `cloudflare` — daily free allocation of 10,000 neurons exhausted after 7 requests. Every provider was stopped for the day as required.
 - One manual daily run on 2026-12-19 created draft PR #10 containing only `docs/StageManagerStripInvestigation.md`; the stop notice was delivered via `gigachat/GigaChat-2-Lite`. All daily providers for 2026-12-19 are marked exhausted in the ledger; the production loop was not rerun.
 - Mitigations for the 2026-12-19 failures: added provider switches `SPOG_OPENCODE_ENABLED`, `SPOG_OPENROUTER_ENABLED`, `SPOG_COHERE_ENABLED`, `SPOG_GEMINI_ENABLED`, `SPOG_CLOUDFLARE_ENABLED`, `SPOG_GIGACHAT_ENABLED`, `SPOG_COPILOT_ENABLED` (also read from the private env file); disabled `cohere` and `gemini` in the private env file (`SPOG_COHERE_ENABLED=false`, `SPOG_GEMINI_ENABLED=false`); moved OpenRouter's `nvidia/nemotron-3.5-lightning:free` and `z-ai/glm-5.3:free` ahead of Gemma, whose shared pool returned upstream 429. Verified: 53 unit tests pass; syntax and `git diff --check` are clean. The `opencode` limit and Copilot monthly quota are provider-side and cannot be reset by code; `cloudflare` recovers after the daily quota reset.
+
+### Observed status on 2026-12-20
+
+- Per owner instruction, PRs are no longer drafts: `publish_and_merge_pr` creates a regular PR (or updates an open PR for the same branch, marking a draft ready if needed) and auto-merges it with `gh pr merge --merge` only after successful local checks and independent `VERDICT: APPROVE`. The branch is not deleted after merge so later tasks in the same run can push to it and open new PRs. A task is marked `merged: true` in the ledger only after a successful merge; if PR creation or merge fails, it is recorded as failed and the pushed commit stays on the branch. Verified: 61 unit tests, `python3 -m py_compile`, `bash -n`, `node --check`, `git diff --check`.

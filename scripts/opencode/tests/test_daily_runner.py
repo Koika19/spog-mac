@@ -817,7 +817,7 @@ class GitAndTaskTests(BaseCase):
             dr.inspect_patch(work, base)
         self.assertNotIn(fake_token, str(ctx.exception))
 
-    def test_run_task_commits_pushes_and_records_draft_pr(self) -> None:
+    def test_run_task_commits_pushes_and_auto_merges_pr(self) -> None:
         work, origin, base = self.init_repo()
 
         def handler(role, choice, context_path, audit_path, env_extra, timeout):
@@ -840,7 +840,7 @@ class GitAndTaskTests(BaseCase):
         run_dir = self.dir / "run"
         run_dir.mkdir()
         with patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
-             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+             patch.object(dr, "publish_and_merge_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
             status, entry = dr.run_task(
                 explicit_task=None,
                 preferred_model=dr.DEFAULT_MODEL,
@@ -860,6 +860,7 @@ class GitAndTaskTests(BaseCase):
         assert entry is not None
         self.assertEqual(entry["title"], "Add bounded touch file")
         self.assertEqual(entry["pr"], "https://github.com/Koika19/spog-mac/pull/99")
+        self.assertTrue(entry["merged"])
         self.assertEqual(entry["models"]["coordinator"], "opencode/deepseek-v4.1-flash-free")
         self.assertEqual(entry["models"]["reviewer"], "github-copilot/auto")
         self.assertEqual([call[0] for call in client.calls], ["coordinator", "researcher", "developer", "reviewer"])
@@ -948,36 +949,100 @@ class GitAndTaskTests(BaseCase):
         self.assertIsNone(entry)
         self.assertEqual([call[0] for call in client.calls], ["coordinator"])
 
-    def test_existing_non_draft_pr_is_not_modified(self) -> None:
+    def test_publish_and_merge_pr_creates_and_merges_ready_pr(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        listed = completed(stdout="[]")
+        created = completed(stdout="https://github.com/Koika19/spog-mac/pull/12\n")
+        merged = completed(stdout="")
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[listed, created, merged]) as run_command:
+            url = dr.publish_and_merge_pr(
+                work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+            )
+        self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/12")
+        self.assertEqual(run_command.call_count, 3)
+        create_args = run_command.call_args_list[1].args[0]
+        self.assertEqual(create_args[1:4], ["pr", "create", "--base"])
+        self.assertNotIn("--draft", create_args)
+        merge_args = run_command.call_args_list[2].args[0]
+        self.assertEqual(
+            merge_args[1:4], ["pr", "merge", "https://github.com/Koika19/spog-mac/pull/12"]
+        )
+        self.assertIn("--merge", merge_args)
+        self.assertIn("created and merged", (self.dir / "runner.log").read_text(encoding="utf-8"))
+
+    def test_publish_and_merge_pr_updates_existing_ready_pr_and_merges(self) -> None:
         work, _, _ = self.init_repo()
         ledger = self.ledger()
         listed = completed(stdout=json.dumps([{"number": 6, "url": "https://github.com/Koika19/spog-mac/pull/6", "isDraft": False}]))
+        edited = completed(stdout="")
+        merged = completed(stdout="")
         with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
-             patch.object(dr, "run_command", return_value=listed) as run_command:
-            with self.assertRaises(dr.RunnerError):
-                dr.ensure_draft_pr(
+             patch.object(dr, "run_command", side_effect=[listed, edited, merged]) as run_command:
+            url = dr.publish_and_merge_pr(
+                work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+            )
+        self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/6")
+        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual(run_command.call_args_list[1].args[0][1:4], ["pr", "edit", "6"])
+        self.assertIn("--body-file", run_command.call_args_list[1].args[0])
+        self.assertEqual(
+            run_command.call_args_list[2].args[0][1:4],
+            ["pr", "merge", "https://github.com/Koika19/spog-mac/pull/6"],
+        )
+
+    def test_publish_and_merge_pr_marks_draft_ready_then_merges(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        listed = completed(stdout=json.dumps([{"number": 6, "url": "https://github.com/Koika19/spog-mac/pull/6", "isDraft": True}]))
+        edited = completed(stdout="")
+        ready = completed(stdout="")
+        merged = completed(stdout="")
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[listed, edited, ready, merged]) as run_command:
+            url = dr.publish_and_merge_pr(
+                work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
+            )
+        self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/6")
+        self.assertEqual(run_command.call_count, 4)
+        self.assertEqual(run_command.call_args_list[2].args[0][1:4], ["pr", "ready", "6"])
+        self.assertEqual(run_command.call_args_list[3].args[0][1:3], ["pr", "merge"])
+
+    def test_publish_and_merge_pr_reports_merge_failure(self) -> None:
+        work, _, _ = self.init_repo()
+        ledger = self.ledger()
+        listed = completed(stdout="[]")
+        created = completed(stdout="https://github.com/Koika19/spog-mac/pull/12\n")
+        failed = completed(stderr="merge conflict", code=1)
+        with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
+             patch.object(dr, "run_command", side_effect=[listed, created, failed]):
+            with self.assertRaisesRegex(dr.RunnerError, "gh could not merge PR"):
+                dr.publish_and_merge_pr(
                     work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
                 )
-        self.assertEqual(run_command.call_count, 1)
 
-    def test_ensure_draft_pr_retries_transient_gh_list_failure(self) -> None:
+    def test_publish_and_merge_pr_retries_transient_gh_list_failure(self) -> None:
         work, _, _ = self.init_repo()
         ledger = self.ledger()
         failed = completed(stderr="temporary network error", code=1)
         listed = completed(stdout=json.dumps([{"number": 6, "url": "https://github.com/Koika19/spog-mac/pull/6", "isDraft": True}]))
         edited = completed(stdout="")
+        ready = completed(stdout="")
+        merged = completed(stdout="")
         with patch.object(dr.shutil, "which", return_value="/usr/bin/gh"), \
-             patch.object(dr, "run_command", side_effect=[failed, listed, edited]) as run_command, \
+             patch.object(dr, "run_command", side_effect=[failed, listed, edited, ready, merged]) as run_command, \
              patch.object(dr.time, "sleep", return_value=None):
-            url = dr.ensure_draft_pr(
+            url = dr.publish_and_merge_pr(
                 work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
             )
         self.assertEqual(url, "https://github.com/Koika19/spog-mac/pull/6")
-        self.assertEqual(run_command.call_count, 3)
+        self.assertEqual(run_command.call_count, 5)
         self.assertEqual(run_command.call_args_list[0].args[0][1:3], ["pr", "list"])
         self.assertEqual(run_command.call_args_list[2].args[0][1:4], ["pr", "edit", "6"])
+        self.assertEqual(run_command.call_args_list[4].args[0][1:3], ["pr", "merge"])
 
-    def test_ensure_draft_pr_gives_up_after_three_gh_list_failures(self) -> None:
+    def test_publish_and_merge_pr_gives_up_after_three_gh_list_failures(self) -> None:
         work, _, _ = self.init_repo()
         ledger = self.ledger()
         failed = completed(stderr="network unavailable", code=1)
@@ -985,7 +1050,7 @@ class GitAndTaskTests(BaseCase):
              patch.object(dr, "run_command", side_effect=[failed, failed, failed]) as run_command, \
              patch.object(dr.time, "sleep", return_value=None) as sleep:
             with self.assertRaisesRegex(dr.RunnerError, "gh could not inspect existing pull requests"):
-                dr.ensure_draft_pr(
+                dr.publish_and_merge_pr(
                     work, "codex/opencode-daily-2026-12-17", "main", self.dir, ledger, self.logger()
                 )
         self.assertEqual(run_command.call_count, 3)
@@ -1159,7 +1224,7 @@ class AutoSwitchTaskTests(BaseCase):
 
         with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}), \
              patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
-             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+             patch.object(dr, "publish_and_merge_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
             client = FakeClient(GEMINI_MODELS, ALL_AUTH, handler)
             ledger = self.ledger()
             registry = self.registry(client, ledger)
@@ -1203,7 +1268,7 @@ class AutoSwitchTaskTests(BaseCase):
 
         with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}), \
              patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
-             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+             patch.object(dr, "publish_and_merge_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
             client = FakeClient(GEMINI_MODELS, ALL_AUTH, handler)
             ledger = self.ledger()
             registry = self.registry(client, ledger)
@@ -1244,7 +1309,7 @@ class AutoSwitchTaskTests(BaseCase):
 
         with patch.dict(os.environ, {"SPOG_GEMINI_FREE_CONFIRMED": "true"}), \
              patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
-             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+             patch.object(dr, "publish_and_merge_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
             client = FakeClient(GEMINI_MODELS, ALL_AUTH, handler)
             ledger = self.ledger()
             registry = self.registry(client, ledger)
@@ -1284,7 +1349,7 @@ class AutoSwitchTaskTests(BaseCase):
             raise AssertionError(f"{role} {choice}")
 
         with patch.object(dr, "run_local_checks", return_value=(True, "swift build and swift test passed", "")), \
-             patch.object(dr, "ensure_draft_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
+             patch.object(dr, "publish_and_merge_pr", return_value="https://github.com/Koika19/spog-mac/pull/99"):
             client = FakeClient(BASE_MODELS, ALL_AUTH, handler)
             ledger = self.ledger()
             registry = self.registry(client, ledger)
