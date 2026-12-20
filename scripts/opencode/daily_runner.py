@@ -4,7 +4,8 @@
 One launch works through bounded Spog Mac tasks in an isolated git worktree,
 uses only confirmed free/zero-price providers, keeps GigaChat/Copilot paired
 with a successful daily provider in the same cycle, runs local Swift checks,
-commits, pushes, and opens/updates a draft PR. Secrets are never printed.
+commits, pushes, opens/updates a PR, and auto-merges it after checks and
+independent review. Secrets are never printed.
 """
 
 from __future__ import annotations
@@ -1991,14 +1992,16 @@ def commit_exists(worktree: Path, base_sha: str) -> bool:
 def build_pr_body(ledger: Ledger) -> str:
     tasks = ledger.data.get("tasks", [])
     lines = [
-        "## Автоматический черновик / Automated draft",
+        "## Автоматический PR / Automated PR",
         "",
         "Подготовлено локальным ежедневным OpenCode-оркестратором в изолированном worktree. "
-        "Только подтверждённые бесплатные/нулевые провайдеры; без платных fallback и без merge. "
-        "Нужно ручное ревью владельца.",
+        "Только подтверждённые бесплатные/нулевые провайдеры; без платных fallback. "
+        "PR автоматически мержится раннером только после локальных проверок и независимого ревью "
+        "`VERDICT: APPROVE`.",
         "",
         "Prepared by the local daily OpenCode runner in an isolated worktree. Confirmed free/zero-price "
-        "providers only; no paid fallback and no merge. Owner review is required.",
+        "providers only; no paid fallback. The PR is auto-merged by the runner only after local checks "
+        "and independent `VERDICT: APPROVE` review.",
         "",
         "## Задачи / Tasks",
         "",
@@ -2019,8 +2022,9 @@ def build_pr_body(ledger: Ledger) -> str:
         "- GigaChat and GitHub Copilot: long-term allowances, called only in a cycle where a daily provider already succeeded; stopped when daily providers are exhausted.",
         "- Stop notice: after daily free limits end, one fixed stop message may be sent via the cheapest listed GigaChat model (owner-authorized paid-plan notice only; no task content, no work continuation, no auto-purchase, no retry).",
         "- Runner state stays outside the repository; this PR contains only bounded task changes.",
+        "- Auto-merge: enabled by owner instruction after successful local checks and independent review.",
         "",
-        "This is a draft; do not merge without owner review.",
+        "The runner auto-merges this PR only after checks and independent review passed; no paid fallback.",
     ])
     body = "\n".join(lines) + "\n"
     if any(pattern.search(body.encode("utf-8")) for pattern in SECRET_PATTERNS):
@@ -2062,10 +2066,13 @@ def list_open_prs(
     return last
 
 
-def ensure_draft_pr(worktree: Path, branch: str, base: str, run_dir: Path, ledger: Ledger, logger: Logger) -> str:
+def publish_and_merge_pr(
+    worktree: Path, branch: str, base: str, run_dir: Path, ledger: Ledger, logger: Logger
+) -> str:
+    """Create/update the PR, mark it ready if needed, and auto-merge after checks/review."""
     gh = shutil.which("gh")
     if not gh:
-        raise RunnerError("gh CLI not found; cannot create/update draft PR")
+        raise RunnerError("gh CLI not found; cannot create/merge PR")
     env = base_env()
     listed = list_open_prs(gh, worktree, env, branch, logger)
     if listed.returncode != 0:
@@ -2082,26 +2089,34 @@ def ensure_draft_pr(worktree: Path, branch: str, base: str, run_dir: Path, ledge
         url = str(existing[0].get("url", ""))
         if not isinstance(number, int):
             raise RunnerError("existing PR number is invalid")
-        if existing[0].get("isDraft") is not True:
-            raise RunnerError("existing open PR is not a draft; refusing to modify a ready PR")
         edited = run_command([gh, "pr", "edit", str(number), "--body-file", str(body_path)], worktree, env, 60)
         if edited.returncode != 0:
-            raise RunnerError("gh could not update draft PR body")
-        logger.line(f"PR: updated existing draft/open PR #{number}: {url}")
-        return url or f"PR #{number}"
-    title = f"OpenCode daily draft — {local_date()}"
-    created = run_command(
-        [gh, "pr", "create", "--draft", "--base", base, "--head", branch, "--title", title, "--body-file", str(body_path)],
-        worktree,
-        env,
-        90,
-    )
-    if created.returncode != 0:
-        raise RunnerError("gh could not create draft PR")
-    url = created.stdout.strip().splitlines()[-1].strip() if created.stdout.strip() else ""
-    if not url.startswith("http"):
-        raise RunnerError("gh did not return a PR URL")
-    logger.line(f"PR: created draft PR {url}")
+            raise RunnerError("gh could not update existing PR body")
+        if existing[0].get("isDraft") is True:
+            ready = run_command([gh, "pr", "ready", str(number)], worktree, env, 60)
+            if ready.returncode != 0:
+                raise RunnerError("gh could not mark draft PR ready")
+        ref = url or str(number)
+        action = "updated existing"
+    else:
+        title = f"OpenCode daily — {local_date()}"
+        created = run_command(
+            [gh, "pr", "create", "--base", base, "--head", branch, "--title", title, "--body-file", str(body_path)],
+            worktree,
+            env,
+            90,
+        )
+        if created.returncode != 0:
+            raise RunnerError("gh could not create PR")
+        url = created.stdout.strip().splitlines()[-1].strip() if created.stdout.strip() else ""
+        if not url.startswith("http"):
+            raise RunnerError("gh did not return a PR URL")
+        ref = url
+        action = "created"
+    merged = run_command([gh, "pr", "merge", ref, "--merge"], worktree, env, 120)
+    if merged.returncode != 0:
+        raise RunnerError("gh could not merge PR")
+    logger.line(f"PR: {action} and merged {url}")
     return url
 
 
@@ -2136,7 +2151,10 @@ def write_summary(ledger: Ledger, state_dir: Path) -> None:
     if not tasks:
         lines.append("- no completed tasks")
     for task in tasks:
-        lines.append(f"- {task.get('title', 'task')}: commit {task.get('commit', '')[:12]}, PR {task.get('pr', '')}")
+        lines.append(
+            f"- {task.get('title', 'task')}: commit {task.get('commit', '')[:12]}, PR {task.get('pr', '')}"
+            + (", auto-merged" if task.get("merged") else "")
+        )
         for role, model in task.get("models", {}).items():
             lines.append(f"  - {role}: {model}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -2437,7 +2455,7 @@ def run_task(
             )
             continue
 
-        # Commit only inspected paths, push without force, then create/update draft PR.
+        # Commit only inspected paths, push without force, then create/update and auto-merge the PR.
         try:
             git(["add", "--", *paths], worktree)
             git_name = git(["config", "user.name"], worktree, check=False).stdout.strip() or "Spog Daily Runner"
@@ -2470,16 +2488,17 @@ def run_task(
         }
         record_task(ledger, entry)
         try:
-            pr_url = ensure_draft_pr(worktree, branch, base_branch, run_dir, ledger, logger)
+            pr_url = publish_and_merge_pr(worktree, branch, base_branch, run_dir, ledger, logger)
         except RunnerError as error:
-            logger.line(f"PR update/create failed after push: {error}")
+            logger.line(f"PR publish/merge failed after push: {error}")
             remember_attempt()
             return "failed", None
         entry["pr"] = pr_url
+        entry["merged"] = True
         ledger.save()
         attempted_hashes.add(plan_hash)
         attempted_labels.append(title)
-        logger.line(f"task completed: {title}; commit {commit_sha[:12]}; PR {pr_url}")
+        logger.line(f"task completed: {title}; commit {commit_sha[:12]}; PR merged {pr_url}")
         return "success", entry
 
     rollback_worktree(worktree, base_sha)
@@ -2510,7 +2529,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=int_env("SPOG_MAX_TASK_FAILURES", 3, 1, 50),
         help="stop after this many consecutive bounded-task failures (default 3)",
     )
-    parser.add_argument("--base", default="main", help="base branch for draft PR")
+    parser.add_argument("--base", default="main", help="base branch for the auto-merged PR")
     parser.add_argument("--preflight", action="store_true", help="show provider availability without inference")
     return parser.parse_args(argv)
 

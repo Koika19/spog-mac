@@ -72,7 +72,7 @@ Build the **Spog** app family and **Spog Mac** for users worldwide. Aim for exce
 - Минимизируй разрешения, объясняй каждое разрешение и предусматривай отключение и удаление данных.
 - Не сохраняй содержимое буфера обмена без явного согласия, исключений для секретов и настройки очистки.
 - Все пользовательские тексты и важные пояснения в документации пиши по-русски и по-английски.
-- Перед публикацией подготовь короткий diff, проверки, ограничения и черновой PR. Не сливай PR без указания владельца.
+- Перед публикацией подготовь короткий diff, проверки и ограничения. По указанию владельца локальный дневной раннер автоматически мержит PR только после успешных локальных проверок и независимого ревью `VERDICT: APPROVE`; без них merge запрещён.
 - Обновляй TASKS.md и PROJECT_LOG.md только фактическими статусами, проверками и ссылками. Не называй запущенным то, что только запланировано.
 
 - Until the MVP audience and problem are validated, bounded hypothesis-testing prototypes are allowed. Do not implement the entire wishlist at once; follow FEATURE_ROADMAP.md and record the next step in PROJECT_LOG.md.
@@ -81,5 +81,5 @@ Build the **Spog** app family and **Spog Mac** for users worldwide. Aim for exce
 - Minimize permissions, explain every permission, and provide controls to disable or delete data.
 - Never retain clipboard contents without explicit consent, secret exclusions, and retention controls.
 - Write user-facing text and important documentation in Russian and English.
-- Before publication, prepare a small diff, checks, limitations, and a draft PR. Do not merge without the owner's instruction.
+- Before publication, prepare a small diff, checks, and limitations. By owner instruction, the local daily runner auto-merges a PR only after successful local checks and independent `VERDICT: APPROVE` review; without them merging is forbidden.
 - Update TASKS.md and PROJECT_LOG.md only with observed status, checks, and links. Never describe a plan as a run or implementation.
