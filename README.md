@@ -41,9 +41,9 @@ This is a direction we are validating, not a finished product. The goal is to ma
 
 ## Сначала Mac, затем — если получится / Mac first, then possible expansion
 
-Первая проверяемая версия нацелена на Mac. Минимальная версия macOS и список совместимых моделей ещё не определены: агенты должны проверить сборку, Intel и Apple Silicon и предложить обоснованный минимум. Разные модули могут иметь разные требования.
+Первая проверяемая версия нацелена на Mac. В `Package.swift` объявлен минимум **macOS 13.0** (Swift tools 5.9), а 2026-12-20 сборка и тесты проверены на этом Mac (macOS 27.3, arm64, Xcode 27.2, Swift 6.4.2); кросс-компиляция под `x86_64-apple-macosx13.0` прошла, но запуск на реальном Intel Mac и на macOS 13 не проверялся. Подробности и ограничения — в [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md). Разные модули могут иметь разные требования.
 
-The first version under consideration targets Mac. The minimum macOS version and compatible Mac models are not decided yet: agents must check the build, Intel and Apple Silicon, and recommend a justified baseline. Individual modules may have different requirements.
+The first version under consideration targets Mac. `Package.swift` declares a minimum of **macOS 13.0** (Swift tools 5.9). On 2026-12-20 build and tests were verified on this Mac (macOS 27.3, arm64, Xcode 27.2, Swift 6.4.2); cross-compilation for `x86_64-apple-macosx13.0` succeeded, but runtime on actual Intel hardware and macOS 13 has not been verified. See [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md) for details and limits. Individual modules may have different requirements.
 
 Позже хотим изучить версии для **Windows и Linux**, а также **Android, iOS и iPadOS**. На телефонах и планшетах интерфейс может быть адаптирован под короткие действия и маленький экран, а не копировать Mac-версию. Поддержка этих платформ пока не начата и не гарантируется.
 
@@ -63,9 +63,9 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 
 ## Статус / Status
 
-**Ранний этап: подготовка и проверка первой задачи.** Код приложения ещё не добавлен. Ни минимальная macOS, ни будущие платформы, ни спрос, ни цена не подтверждены.
+**Ранний этап: локальный прототип планера и проверка первой задачи.** В репозитории есть исходники Swift-прототипа (`Sources/SpogMacCore`, `Sources/SpogMacApp`): добавление предметов и заданий (экзамен, зачёт, курсовая), сроки, статусы и список важного на 7 дней с локальным хранением в `planner.json` в Application Support. 2026-12-20 `swift build` и `swift test` (5 XCTest) проходят на этом Mac (macOS 27.3, arm64); подписанного `.app`, App Sandbox/entitlements, проверки на реальном Intel Mac и на macOS 13, а также остальных функций и платформ пока нет. Спрос и цена не подтверждены; смотрите [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md) и [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
 
-**Early stage: preparing and validating the first task.** No app code has been added. Minimum macOS, future platforms, demand, and pricing are not yet confirmed.
+**Early stage: local planner prototype and first-task validation.** The repository contains Swift prototype sources (`Sources/SpogMacCore`, `Sources/SpogMacApp`): adding courses and tasks (exam, test, coursework), deadlines, statuses, and a 7-day priority list with local storage in `planner.json` under Application Support. On 2026-12-20 `swift build` and `swift test` (5 XCTest) pass on this Mac (macOS 27.3, arm64); there is no signed `.app`, App Sandbox/entitlements, runtime verification on actual Intel hardware or macOS 13, or other features/platforms yet. Demand and pricing remain unverified; see [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md), and [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
 
 ## Лицензия / License
 
