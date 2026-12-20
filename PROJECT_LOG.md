@@ -1,10 +1,14 @@
 # Дневник и передача контекста / Project diary and handoff
 
-**Обновлено / Updated:** 2026-12-15  
+**Обновлено / Updated:** 2026-12-20  
 **Проект / Project:** Spog Mac — `Koika19/spog-mac`  
 **Для следующего чата / For the next chat:** начни с этого файла, затем прочитай [AGENTS.md](AGENTS.md), [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md) и [TASKS.md](TASKS.md). Не считай пожелания или незапущенные проверки готовой работой.
 
 **Next chat:** start here, then read the linked project files. Do not treat wishes or unrun checks as completed work.
+
+## Последние изменения / Recent updates (2026-12-20)
+
+- Выполнено исследование аудитории по предпочтениям студентов и нетехнических пользователей (`docs/AUDIENCE_RESEARCH.md`, RU/EN). Сравнены наборы «всё-в-одном» и отдельные приложения, простота настройки, когнитивная нагрузка, локально-ориентированный подход и разумные настройки по умолчанию в строгом соответствии с правилами агентов и безопасности. Обновлены `TASKS.md` и `PROJECT_LOG.md`.
 
 ## Суть / Purpose
 
