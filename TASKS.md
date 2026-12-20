@@ -40,6 +40,12 @@ If the environment can build and validate the app, make a minimal original proto
 
 Сравнить студентов и менее технических пользователей; наборы «всё-в-одном» и отдельные приложения; запросы о простоте настройки. Изучать разные возраста, женщин и доступность, не обобщая единичные сигналы. Не связываться с людьми от имени владельца.
 
+## 5. Простые анимации интерфейса / Simple UI animations
+
+**Статус / Status:** Open — ограниченная задача для следующего дневного запуска. / Open — bounded task for the next daily run.
+
+Добавить в `Sources/SpogMacApp/SpogMacApp.swift` короткие плавные анимации появления и перестроения списка задач при переключении «Показать все / Show all» и при добавлении задачи. Использовать только стандартный SwiftUI (`withAnimation`, лёгкая длительность ~0.2 с), без сторонних фреймворков и постоянного декоративного движения. Уважать системное `accessibilityReduceMotion`: при включённом Reduce Motion изменения должны происходить без анимации. Не добавлять сеть, фоновые службы и новые файлы, если они не нужны; проверить `swift build` и `swift test`. / Add short smooth animations for task list appearance/reordering when toggling “Show all” and adding a task in `Sources/SpogMacApp/SpogMacApp.swift`. Use only standard SwiftUI (`withAnimation`, light ~0.2 s duration), no third-party frameworks or perpetual decorative motion. Honor system `accessibilityReduceMotion`: with Reduce Motion enabled changes must happen without animation. No network, background services, or unnecessary new files; verify `swift build` and `swift test`.
+
 ## Дальше / Later
 
 - Локализация RU/EN, затем остальные языки волнами с проверкой носителей.
