@@ -15,6 +15,8 @@ struct SpogMacApp: App {
     @State private var isError = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let canSaveToStorage: Bool
+    private let language: AppLanguage
+    private let strings: PlannerStrings
 
     private let storageURL: URL
 
@@ -23,10 +25,14 @@ struct SpogMacApp: App {
     }
 
     init() {
+        let language = AppLanguage.current
+        let strings = PlannerStrings(language: language)
+        self.language = language
+        self.strings = strings
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let url = appSupport.appendingPathComponent("SpogMac/planner.json")
         self.storageURL = url
-        let loaded = SemesterPlannerStore.loadResult(from: url)
+        let loaded = SemesterPlannerStore.loadResult(from: url, locale: Locale.current)
         _planner = State(initialValue: loaded.planner)
         _statusMessage = State(initialValue: loaded.warning)
         _isError = State(initialValue: loaded.warning != nil)
@@ -38,7 +44,7 @@ struct SpogMacApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Spog Mac — Планер семестра / Semester Planner") {
+        WindowGroup(strings.windowTitle) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(planner.semesterName)
                     .font(.title2.bold())
@@ -50,33 +56,33 @@ struct SpogMacApp: App {
                 }
 
                 HStack {
-                    TextField("Предмет / Course", text: $course)
-                    TextField("Задание / Task", text: $title)
-                    Picker("Тип / Type", selection: $kind) {
+                    TextField(strings.courseField, text: $course)
+                    TextField(strings.taskField, text: $title)
+                    Picker(strings.typePicker, selection: $kind) {
                         ForEach(AssessmentKind.allCases, id: \.self) { item in
-                            Text(item.displayTitle).tag(item)
+                            Text(item.displayTitle(for: language)).tag(item)
                         }
                     }
                     .frame(width: 130)
                     DatePicker("", selection: $dueDate, displayedComponents: .date)
                         .labelsHidden()
-                    Button("Добавить / Add") {
+                    Button(strings.addButton) {
                         addTask()
                     }
                     .disabled(!canSaveToStorage)
                 }
 
                 HStack {
-                    Text(showAllTasks ? "Все задания / All tasks" : "Ближайшие 7 дней / Next 7 days")
+                    Text(showAllTasks ? strings.allTasksHeading : strings.nextSevenDaysHeading)
                         .font(.headline)
                     Spacer()
-                    Toggle("Показать все / Show all", isOn: $showAllTasks)
+                    Toggle(strings.showAllToggle, isOn: $showAllTasks)
                 }
 
                 List(visibleTasks) { task in
                     HStack {
                         VStack(alignment: .leading) {
-                            Text("\(task.course) — \(task.title) (\(task.kind.displayTitle))")
+                            Text("\(task.course) — \(task.title) (\(task.kind.displayTitle(for: language)))")
                             Text(task.dueDate, style: .date)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -90,7 +96,7 @@ struct SpogMacApp: App {
                             }
                         )) {
                             ForEach(TaskStatus.allCases, id: \.self) { status in
-                                Text(status.displayTitle).tag(status)
+                                Text(status.displayTitle(for: language)).tag(status)
                             }
                         }
                         .frame(width: 150)
@@ -110,36 +116,36 @@ struct SpogMacApp: App {
             try planner.addTaskValidated(task)
             withAnimation(listAnimation) {
                 isError = false
-                statusMessage = "Добавлено / Added: \(task.course) — \(task.title)"
+                statusMessage = strings.addedMessage(course: task.course, title: task.title)
                 title = ""
                 savePlanner()
             }
         } catch AddTaskError.emptyCourse {
             isError = true
-            statusMessage = "Укажите название предмета / Enter a course name."
+            statusMessage = strings.emptyCourseError
         } catch AddTaskError.emptyTitle {
             isError = true
-            statusMessage = "Укажите название задания / Enter a task title."
+            statusMessage = strings.emptyTitleError
         } catch AddTaskError.duplicate {
             isError = true
-            statusMessage = "Такое задание уже есть / Duplicate task."
+            statusMessage = strings.duplicateError
         } catch {
             isError = true
-            statusMessage = "Ошибка / Error: \(error.localizedDescription)"
+            statusMessage = strings.genericError(error.localizedDescription)
         }
     }
 
     private func savePlanner() {
         guard canSaveToStorage else {
             isError = true
-            statusMessage = "Запись заблокирована: сначала восстановите исходный файл / Saving blocked: recover the original file first."
+            statusMessage = strings.saveBlockedError
             return
         }
         do {
             try SemesterPlannerStore.save(planner, to: storageURL)
         } catch {
             isError = true
-            statusMessage = "Не удалось сохранить / Save failed: \(error.localizedDescription)"
+            statusMessage = strings.saveFailedError(error.localizedDescription)
         }
     }
 }

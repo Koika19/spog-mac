@@ -5,12 +5,17 @@ public enum AssessmentKind: String, Codable, CaseIterable {
     case test
     case coursework
 
-    public var displayTitle: String {
+    public func displayTitle(for language: AppLanguage) -> String {
+        let strings = PlannerStrings(language: language)
         switch self {
-        case .exam: return "Экзамен / Exam"
-        case .test: return "Зачёт / Test"
-        case .coursework: return "Курсовая / Coursework"
+        case .exam: return strings.kindExam
+        case .test: return strings.kindTest
+        case .coursework: return strings.kindCoursework
         }
+    }
+
+    public var displayTitle: String {
+        displayTitle(for: .current)
     }
 
     public init(from decoder: Decoder) throws {
@@ -31,12 +36,17 @@ public enum TaskStatus: String, Codable, CaseIterable {
     case inProgress
     case done
 
-    public var displayTitle: String {
+    public func displayTitle(for language: AppLanguage) -> String {
+        let strings = PlannerStrings(language: language)
         switch self {
-        case .pending: return "К выполнению / Pending"
-        case .inProgress: return "В работе / In Progress"
-        case .done: return "Готово / Done"
+        case .pending: return strings.statusPending
+        case .inProgress: return strings.statusInProgress
+        case .done: return strings.statusDone
         }
+    }
+
+    public var displayTitle: String {
+        displayTitle(for: .current)
     }
 
     public init(from decoder: Decoder) throws {
@@ -168,17 +178,19 @@ public enum SemesterPlannerStore {
         try data.write(to: url, options: .atomic)
     }
 
-    public static func loadResult(from url: URL, defaultSemester: String = "Текущий семестр / Current Semester") -> PlannerLoadResult {
+    public static func loadResult(from url: URL, defaultSemester: String? = nil, locale: Locale = .current) -> PlannerLoadResult {
+        let strings = PlannerStrings.forLocale(locale)
+        let semesterName = defaultSemester ?? strings.defaultSemester
         guard FileManager.default.fileExists(atPath: url.path) else {
-            return PlannerLoadResult(planner: SemesterPlanner(semesterName: defaultSemester), warning: nil, backupURL: nil, canOverwriteStorage: true)
+            return PlannerLoadResult(planner: SemesterPlanner(semesterName: semesterName), warning: nil, backupURL: nil, canOverwriteStorage: true)
         }
         let data: Data
         do {
             data = try Data(contentsOf: url)
         } catch {
             return PlannerLoadResult(
-                planner: SemesterPlanner(semesterName: defaultSemester),
-                warning: "Не удалось прочитать файл расписания (запись заблокирована) / Failed to read planner file (saving blocked): \(error.localizedDescription)",
+                planner: SemesterPlanner(semesterName: semesterName),
+                warning: strings.readWarning(error.localizedDescription),
                 backupURL: nil,
                 canOverwriteStorage: false
             )
@@ -194,15 +206,15 @@ public enum SemesterPlannerStore {
             do {
                 try data.write(to: backupURL, options: .atomic)
                 return PlannerLoadResult(
-                    planner: SemesterPlanner(semesterName: defaultSemester),
-                    warning: "Файл расписания повреждён; копия сохранена в \(backupURL.lastPathComponent) / Planner file corrupted; backup saved to \(backupURL.lastPathComponent).",
+                    planner: SemesterPlanner(semesterName: semesterName),
+                    warning: strings.corruptedBackupWarning(backupURL.lastPathComponent),
                     backupURL: backupURL,
                     canOverwriteStorage: true
                 )
             } catch let backupError {
                 return PlannerLoadResult(
-                    planner: SemesterPlanner(semesterName: defaultSemester),
-                    warning: "Файл расписания повреждён, копию создать не удалось (запись заблокирована) / Planner file corrupted and backup failed (saving blocked): \(backupError.localizedDescription)",
+                    planner: SemesterPlanner(semesterName: semesterName),
+                    warning: strings.corruptedNoBackupWarning(backupError.localizedDescription),
                     backupURL: nil,
                     canOverwriteStorage: false
                 )
@@ -210,7 +222,7 @@ public enum SemesterPlannerStore {
         }
     }
 
-    public static func load(from url: URL, defaultSemester: String = "Текущий семестр / Current Semester") -> SemesterPlanner {
-        loadResult(from: url, defaultSemester: defaultSemester).planner
+    public static func load(from url: URL, defaultSemester: String? = nil, locale: Locale = .current) -> SemesterPlanner {
+        loadResult(from: url, defaultSemester: defaultSemester, locale: locale).planner
     }
 }
