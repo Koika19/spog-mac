@@ -28,6 +28,20 @@ public enum AppLanguage: String, CaseIterable, Equatable {
 public enum Localization {
     public static let english: [String: String] = [
         "window.title": "Spog Mac — Semester Planner",
+        "app.tagline": "Study calmly, ship on time",
+        "section.add": "New task",
+        "section.overview": "Overview",
+        "stats.progress": "Semester progress",
+        "stats.total": "Total",
+        "stats.active": "Active",
+        "stats.done": "Done",
+        "label.due": "Due",
+        "placeholder.course": "e.g. Calculus",
+        "placeholder.task": "e.g. Final exam",
+        "empty.title": "Nothing here yet",
+        "empty.subtitle": "Add a task above and it will show up here.",
+        "empty.allTitle": "No tasks yet",
+        "empty.allSubtitle": "Create your first task to start planning the semester.",
         "field.course": "Course",
         "field.task": "Task",
         "picker.type": "Type",
@@ -56,6 +70,20 @@ public enum Localization {
 
     public static let russian: [String: String] = [
         "window.title": "Spog Mac — Планер семестра",
+        "app.tagline": "Учись спокойно, сдавай вовремя",
+        "section.add": "Новое задание",
+        "section.overview": "Обзор",
+        "stats.progress": "Прогресс семестра",
+        "stats.total": "Всего",
+        "stats.active": "В работе",
+        "stats.done": "Готово",
+        "label.due": "Срок",
+        "placeholder.course": "Например, матанализ",
+        "placeholder.task": "Например, экзамен",
+        "empty.title": "Пока пусто",
+        "empty.subtitle": "Добавьте задание выше — оно появится здесь.",
+        "empty.allTitle": "Заданий пока нет",
+        "empty.allSubtitle": "Создайте первое задание, чтобы начать планировать семестр.",
         "field.course": "Предмет",
         "field.task": "Задание",
         "picker.type": "Тип",
@@ -122,6 +150,20 @@ public struct PlannerStrings: Equatable {
     }
 
     public var windowTitle: String { text("window.title") }
+    public var appTagline: String { text("app.tagline") }
+    public var addSectionTitle: String { text("section.add") }
+    public var overviewSectionTitle: String { text("section.overview") }
+    public var progressTitle: String { text("stats.progress") }
+    public var totalStat: String { text("stats.total") }
+    public var activeStat: String { text("stats.active") }
+    public var doneStat: String { text("stats.done") }
+    public var dueLabel: String { text("label.due") }
+    public var coursePlaceholder: String { text("placeholder.course") }
+    public var taskPlaceholder: String { text("placeholder.task") }
+    public var emptyTitle: String { text("empty.title") }
+    public var emptySubtitle: String { text("empty.subtitle") }
+    public var emptyAllTitle: String { text("empty.allTitle") }
+    public var emptyAllSubtitle: String { text("empty.allSubtitle") }
     public var courseField: String { text("field.course") }
     public var taskField: String { text("field.task") }
     public var typePicker: String { text("picker.type") }
