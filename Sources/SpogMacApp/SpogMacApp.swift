@@ -94,6 +94,8 @@ struct SpogMacApp: App {
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showAllTasks)
+                // Add the quick mirror preview module
+                MirrorView()
             }
             .padding()
             .frame(minWidth: 760, minHeight: 440)

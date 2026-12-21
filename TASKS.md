@@ -44,6 +44,13 @@ If the environment can build and validate the app, make a minimal original proto
 
 ## 5. Простые анимации интерфейса / Simple UI animations
 
+**Статус / Status:** Done — реализованы короткие плавные анимации появления и перестроения списка задач при переключении «Показать все / Show all» и при добавлении задачи. Использованы только стандартный SwiftUI (`withAnimation`, длительность ~0.2 с), без сторонних фреймворков и постоянного декоративного движения. Уважён системный `accessibilityReduceMotion`: при включённом Reduce Motion изменения происходят без анимации. Не добавлено сети, фоновых служб и новых файлов. Проверено `swift build` и `swift test`.
+
+## 6. Быстрое «зеркальце» / Quick mirror preview
+
+**Статус / Status:** Done — добавлен модуль `MirrorView` с кнопкой «Показать камеру / Show Camera». При нажатии запрашивается разрешение камеры, и при одобрении отображается живой видеопоток в небольшом окне. Модуль включён в главный интерфейс, использует только системные API (`AVFoundation`, `SwiftUI`), не сохраняет данные и не делает сетевых запросов. Проверено `swift build` и `swift test` без ошибок.
+
+
 **Статус / Status:** Done — реализованы короткие плавные анимации появления и перестроения списка задач при переключении «Показать все / Show all» и при добавлении задачи. Использованы только стандартный SwiftUI (`withAnimation`, длительность ~0.2 с), без сторонних фреймворков и постоянного декоративного движения. Уважён системный `accessibilityReduceMotion`: при включённом Reduce Motion изменения происходят без анимации. Не добавлено сети, фоновых служб и новых файлов; проверено `swift build` и `swift test`. / Add short smooth animations for task list appearance/reordering when toggling “Show all” and adding a task in `Sources/SpogMacApp/SpogMacApp.swift`. Use only standard SwiftUI (`withAnimation`, light ~0.2 s duration), no third-party frameworks or perpetual decorative motion. Honor system `accessibilityReduceMotion`: with Reduce Motion enabled changes must happen without animation. No network, background services, or unnecessary new files; verify `swift build` and `swift test`.
 
 ## Дальше / Later
