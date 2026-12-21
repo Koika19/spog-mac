@@ -59,7 +59,7 @@ class FakeClient:
         return self.handler(role, choice, context_path, audit_path, env_extra, timeout)
 
 
-ALL_AUTH = {"opencode": True, "openrouter": True, "gemini": True, "zai": True, "gigachat": True, "github-copilot": True}
+ALL_AUTH = {"opencode": True, "openrouter": True, "gemini": True, "zai": True, "siliconflow": True, "gigachat": True, "github-copilot": True}
 BASE_MODELS = {
     "opencode": ["opencode/deepseek-v4.1-flash-free", "opencode/mimo-v2.6-flash-free"],
     "gigachat": ["gigachat/GigaChat-2", "gigachat/GigaChat-2-Lite"],
@@ -91,6 +91,17 @@ ZAI_MODELS = {
         "zai/glm-4.6v-flash",
         "zai/glm-5.3-flash",
         "zai/glm-5.4",
+    ],
+}
+SILICONFLOW_MODELS = {
+    **BASE_MODELS,
+    "siliconflow": [
+        "siliconflow/openai/gpt-120b",
+        "siliconflow/openai/gpt-oss-120b",
+        "siliconflow/deepseek-ai/DeepSeek-V4-Flash",
+        "siliconflow/Qwen/Qwen3-Coder-30B-A3B-Instruct",
+        "siliconflow/deepseek-ai/DeepSeek-V4-Pro",
+        "siliconflow/moonshotai/Kimi-K3",
     ],
 }
 BASE_HANDLER = lambda *args: (write_audit(args[3], args[1]) or completed(stdout=text_stdout("ok")))
@@ -127,6 +138,10 @@ class BaseCase(unittest.TestCase):
             "SPOG_ZAI_ENABLED",
             "SPOG_ZAI_FREE_CONFIRMED",
             "SPOG_ZAI_DAILY_REQUESTS",
+            "SPOG_SILICONFLOW_ENABLED",
+            "SPOG_SILICONFLOW_CONFIRMED",
+            "SPOG_SILICONFLOW_DAILY_REQUESTS",
+            "SILICONFLOW_API_KEY",
             "ZAI_API_KEY",
             "CLOUDFLARE_ACCOUNT_ID",
             "CLOUDFLARE_API_KEY",
@@ -602,6 +617,51 @@ class ZaiProviderTests(BaseCase):
             "zai/glm-4.7-flashx",
         ]
         self.assertEqual(dr.zai_order(models), ["zai/glm-4.7-flash", "zai/glm-4.5-flash"])
+
+    def test_siliconflow_requires_confirmation_auth_and_allowlist(self) -> None:
+        client = FakeClient(SILICONFLOW_MODELS, ALL_AUTH, BASE_HANDLER)
+        registry = self.registry(client, self.ledger("l1.json"))
+        self.assertFalse(registry.infos["siliconflow"].enabled)
+        self.assertIn("SPOG_SILICONFLOW_CONFIRMED", registry.infos["siliconflow"].reason)
+
+        with patch.dict(os.environ, {"SPOG_SILICONFLOW_CONFIRMED": "true"}):
+            client = FakeClient(SILICONFLOW_MODELS, {**ALL_AUTH, "siliconflow": False}, BASE_HANDLER)
+            registry = self.registry(client, self.ledger("l2.json"))
+            self.assertFalse(registry.infos["siliconflow"].enabled)
+            self.assertIn("SiliconFlow auth", registry.infos["siliconflow"].reason)
+
+        with patch.dict(os.environ, {"SPOG_SILICONFLOW_CONFIRMED": "true"}):
+            client = FakeClient(SILICONFLOW_MODELS, ALL_AUTH, BASE_HANDLER)
+            registry = self.registry(client, self.ledger("l3.json"))
+            info = registry.infos["siliconflow"]
+            self.assertTrue(info.enabled)
+            self.assertEqual(info.kind, "daily")
+            self.assertEqual(
+                info.models,
+                [
+                    "siliconflow/openai/gpt-oss-120b",
+                    "siliconflow/deepseek-ai/DeepSeek-V4-Flash",
+                    "siliconflow/Qwen/Qwen3-Coder-30B-A3B-Instruct",
+                ],
+            )
+            self.assertNotIn("siliconflow/deepseek-ai/DeepSeek-V4-Pro", info.models)
+            self.assertNotIn("siliconflow/moonshotai/Kimi-K3", info.models)
+            self.assertIn("siliconflow", [item.provider for item in registry.daily_choices("")])
+
+    def test_siliconflow_local_daily_cap_marks_exhausted(self) -> None:
+        with patch.dict(
+            os.environ,
+            {"SPOG_SILICONFLOW_CONFIRMED": "true", "SPOG_SILICONFLOW_DAILY_REQUESTS": "1"},
+        ):
+            client = FakeClient(SILICONFLOW_MODELS, ALL_AUTH, BASE_HANDLER)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            choice = dr.ModelChoice("siliconflow", "siliconflow/openai/gpt-oss-120b")
+            registry.verify_before_call(choice, daily_success=True)
+            with self.assertRaises(dr.ProviderBlocked):
+                registry.verify_before_call(choice, daily_success=True)
+            self.assertTrue(ledger.exhausted("siliconflow"))
+            self.assertNotIn("siliconflow", [item.provider for item in registry.daily_choices("")])
 
 
 class AgentCallTests(BaseCase):
