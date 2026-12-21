@@ -13,9 +13,14 @@ struct SpogMacApp: App {
     @State private var showAllTasks = false
     @State private var statusMessage: String?
     @State private var isError = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let canSaveToStorage: Bool
 
     private let storageURL: URL
+
+    private var listAnimation: Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 0.2)
+    }
 
     init() {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -69,7 +74,6 @@ struct SpogMacApp: App {
                 }
 
                 List(visibleTasks) { task in
-
                     HStack {
                         VStack(alignment: .leading) {
                             Text("\(task.course) — \(task.title) (\(task.kind.displayTitle))")
@@ -93,7 +97,7 @@ struct SpogMacApp: App {
                         .disabled(!canSaveToStorage)
                     }
                 }
-                .animation(.easeInOut(duration: 0.2), value: showAllTasks)
+                .animation(listAnimation, value: showAllTasks)
             }
             .padding()
             .frame(minWidth: 760, minHeight: 440)
@@ -104,7 +108,7 @@ struct SpogMacApp: App {
         let task = StudyTask(course: course, title: title, kind: kind, dueDate: dueDate)
         do {
             try planner.addTaskValidated(task)
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(listAnimation) {
                 isError = false
                 statusMessage = "Добавлено / Added: \(task.course) — \(task.title)"
                 title = ""
