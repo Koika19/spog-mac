@@ -111,4 +111,62 @@ final class SemesterPlannerTests: XCTestCase {
         XCTAssertNotNil(result.warning)
         XCTAssertNil(result.backupURL)
     }
+
+    func testResolvesLanguageFromLocaleWithEnglishFallback() {
+        XCTAssertEqual(AppLanguage.resolve(locale: Locale(identifier: "ru_RU")), .ru)
+        XCTAssertEqual(AppLanguage.resolve(locale: Locale(identifier: "ru")), .ru)
+        XCTAssertEqual(AppLanguage.resolve(locale: Locale(identifier: "en_US")), .en)
+        XCTAssertEqual(AppLanguage.resolve(locale: Locale(identifier: "de_DE")), .en)
+        XCTAssertEqual(AppLanguage.resolve(locale: Locale(identifier: "tr_TR")), .en)
+    }
+
+    func testMissingRussianKeyFallsBackToEnglish() {
+        let fallback = Localization.text(
+            "test.onlyEnglish",
+            language: .ru,
+            russian: [:],
+            english: ["test.onlyEnglish": "English fallback"]
+        )
+        XCTAssertEqual(fallback, "English fallback")
+
+        let keyFallback = Localization.text("test.missing", language: .en, russian: [:], english: [:])
+        XCTAssertEqual(keyFallback, "test.missing")
+    }
+
+    func testPlannerStringsForRussianAndEnglish() {
+        let ru = PlannerStrings.forLocale(Locale(identifier: "ru_RU"))
+        let en = PlannerStrings.forLocale(Locale(identifier: "en_US"))
+        let de = PlannerStrings.forLocale(Locale(identifier: "de_DE"))
+
+        XCTAssertEqual(ru.windowTitle, "Spog Mac — Планер семестра")
+        XCTAssertEqual(en.windowTitle, "Spog Mac — Semester Planner")
+        XCTAssertEqual(de.windowTitle, en.windowTitle)
+        XCTAssertEqual(ru.addButton, "Добавить")
+        XCTAssertEqual(en.addButton, "Add")
+        XCTAssertEqual(ru.defaultSemester, "Текущий семестр")
+        XCTAssertEqual(en.defaultSemester, "Current Semester")
+        XCTAssertEqual(ru.addedMessage(course: "Физика", title: "Зачёт"), "Добавлено: Физика — Зачёт")
+        XCTAssertEqual(en.addedMessage(course: "Physics", title: "Test"), "Added: Physics — Test")
+
+        XCTAssertEqual(AssessmentKind.exam.displayTitle(for: .ru), "Экзамен")
+        XCTAssertEqual(AssessmentKind.exam.displayTitle(for: .en), "Exam")
+        XCTAssertEqual(TaskStatus.inProgress.displayTitle(for: .ru), "В работе")
+        XCTAssertEqual(TaskStatus.inProgress.displayTitle(for: .en), "In Progress")
+    }
+
+    func testStoreWarningsUseRequestedLocale() throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let fileURL = tempDir.appendingPathComponent("planner.json")
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        try Data("not-json".utf8).write(to: fileURL)
+
+        let ru = SemesterPlannerStore.loadResult(from: fileURL, locale: Locale(identifier: "ru_RU"))
+        XCTAssertEqual(ru.planner.semesterName, "Текущий семестр")
+        XCTAssertTrue(ru.warning?.contains("Файл расписания повреждён") == true)
+
+        let en = SemesterPlannerStore.loadResult(from: fileURL, locale: Locale(identifier: "en_US"))
+        XCTAssertEqual(en.planner.semesterName, "Current Semester")
+        XCTAssertTrue(en.warning?.contains("Planner file corrupted") == true)
+    }
 }
