@@ -61,11 +61,26 @@ Later, we want to explore **Windows and Linux**, plus **Android, iOS, and iPadOS
 3. Build and verify one small workflow first.
 4. Expand only if the product remains fast, clear, and useful.
 
+## Запуск / Run
+
+```sh
+swift build          # собрать пакет / build the package
+swift test           # тесты ядра / core tests
+scripts/build_app.sh # собрать build/Spog Mac.app / build the .app bundle
+open "build/Spog Mac.app"
+```
+
+`swift run SpogMacApp` запускает голый бинарник без bundle: macOS помечает его как `BackgroundOnly`, и обычного окна приложения не будет. Для запуска используйте `scripts/build_app.sh`. Бандл подписан ad-hoc только для локального запуска и не нотаризован.
+
+`swift run SpogMacApp` starts a bare binary without a bundle: macOS registers it as `BackgroundOnly`, so there is no normal app window. Use `scripts/build_app.sh` to launch it. The app bundle is ad-hoc signed for local use only and is not notarized.
+
+Если папка проекта синхронизируется через iCloud/Finder, система может заново добавить extended attributes после подписи, и `codesign --verify` будет ругаться на `detritus not allowed`. Локальный запуск при этом работает; для строгой проверки перенесите `Spog Mac.app` в несинхронизируемую папку. / If the project folder is iCloud/Finder-synced, macOS may re-add extended attributes after signing, so `codesign --verify` reports `detritus not allowed`. Local launch still works; for a strict check, move `Spog Mac.app` to an unsynced folder.
+
 ## Статус / Status
 
-**Ранний этап: локальный прототип планера и проверка первой задачи.** В репозитории есть исходники Swift-прототипа (`Sources/SpogMacCore`, `Sources/SpogMacApp`): добавление предметов и заданий (экзамен, зачёт, курсовая), сроки, статусы и список важного на 7 дней с локальным хранением в `planner.json` в Application Support; интерфейс и сообщения планера локализованы на русский и английский с английским fallback (PR #26, ожидает независимого ревью). 2026-12-21 `swift build` и `swift test` (9 XCTest) проходят на этом Mac (macOS 27.3, arm64); подписанного `.app`, App Sandbox/entitlements, проверки на реальном Intel Mac и на macOS 13, а также остальных функций и платформ пока нет. Спрос и цена не подтверждены; смотрите [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md) и [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
+**Ранний этап: локальный прототип планера и проверка первой задачи.** В репозитории есть исходники Swift-прототипа (`Sources/SpogMacCore`, `Sources/SpogMacApp`): добавление предметов и заданий (экзамен, зачёт, курсовая), сроки, статусы и список важного на 7 дней с локальным хранением в `planner.json` в Application Support; интерфейс и сообщения планера локализованы на русский и английский с английским fallback (PR #26 смержен). 2026-12-21 `swift build` и `swift test` (9 XCTest) проходят на этом Mac (macOS 27.3, arm64); `scripts/build_app.sh` собирает локальный ad-hoc подписанный `build/Spog Mac.app` (не нотаризован), App Sandbox/entitlements, проверки на реальном Intel Mac и на macOS 13, а также остальных функций и платформ пока нет. Спрос и цена не подтверждены; смотрите [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md) и [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
 
-**Early stage: local planner prototype and first-task validation.** The repository contains Swift prototype sources (`Sources/SpogMacCore`, `Sources/SpogMacApp`): adding courses and tasks (exam, test, coursework), deadlines, statuses, and a 7-day priority list with local storage in `planner.json` under Application Support; planner UI and messages are localized into Russian and English with English fallback (PR #26, awaiting independent review). On 2026-12-21 `swift build` and `swift test` (9 XCTest) pass on this Mac (macOS 27.3, arm64); there is no signed `.app`, App Sandbox/entitlements, runtime verification on actual Intel hardware or macOS 13, or other features/platforms yet. Demand and pricing remain unverified; see [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md), and [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
+**Early stage: local planner prototype and first-task validation.** The repository contains Swift prototype sources (`Sources/SpogMacCore`, `Sources/SpogMacApp`): adding courses and tasks (exam, test, coursework), deadlines, statuses, and a 7-day priority list with local storage in `planner.json` under Application Support; planner UI and messages are localized into Russian and English with English fallback (PR #26 merged). On 2026-12-21 `swift build` and `swift test` (9 XCTest) pass on this Mac (macOS 27.3, arm64); `scripts/build_app.sh` builds a local ad-hoc signed `build/Spog Mac.app` (not notarized); App Sandbox/entitlements, runtime verification on actual Intel hardware or macOS 13, and other features/platforms are still absent. Demand and pricing remain unverified; see [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md), and [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
 
 ## Лицензия / License
 
