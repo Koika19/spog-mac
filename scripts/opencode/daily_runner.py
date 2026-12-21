@@ -2264,7 +2264,7 @@ def write_summary(ledger: Ledger, state_dir: Path) -> None:
     lines = [f"# Local daily OpenCode summary — {local_date()}", ""]
     providers = ledger.data.get("providers", {})
     lines.append("## Providers")
-    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "gigachat", "github-copilot"):
+    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "siliconflow", "gigachat", "github-copilot"):
         state = providers.get(name, {})
         status = "exhausted/stopped" if state.get("exhausted") else "not exhausted"
         lines.append(f"- {name}: requests={state.get('requests', 0)}, {status}, reason={state.get('reason', '') or 'none'}")
@@ -2642,7 +2642,7 @@ def run_task(
 
 
 def print_preflight(infos: dict[str, ProviderInfo]) -> None:
-    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "gigachat", "github-copilot"):
+    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "siliconflow", "gigachat", "github-copilot"):
         info = infos.get(name)
         if not info:
             continue
