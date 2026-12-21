@@ -69,6 +69,7 @@ struct SpogMacApp: App {
                 }
 
                 List(visibleTasks) { task in
+
                     HStack {
                         VStack(alignment: .leading) {
                             Text("\(task.course) — \(task.title) (\(task.kind.displayTitle))")
@@ -92,6 +93,7 @@ struct SpogMacApp: App {
                         .disabled(!canSaveToStorage)
                     }
                 }
+                .animation(.easeInOut(duration: 0.2), value: showAllTasks)
             }
             .padding()
             .frame(minWidth: 760, minHeight: 440)
@@ -102,10 +104,12 @@ struct SpogMacApp: App {
         let task = StudyTask(course: course, title: title, kind: kind, dueDate: dueDate)
         do {
             try planner.addTaskValidated(task)
-            isError = false
-            statusMessage = "Добавлено / Added: \(task.course) — \(task.title)"
-            title = ""
-            savePlanner()
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isError = false
+                statusMessage = "Добавлено / Added: \(task.course) — \(task.title)"
+                title = ""
+                savePlanner()
+            }
         } catch AddTaskError.emptyCourse {
             isError = true
             statusMessage = "Укажите название предмета / Enter a course name."
