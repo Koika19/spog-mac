@@ -59,7 +59,7 @@ class FakeClient:
         return self.handler(role, choice, context_path, audit_path, env_extra, timeout)
 
 
-ALL_AUTH = {"opencode": True, "openrouter": True, "gemini": True, "gigachat": True, "github-copilot": True}
+ALL_AUTH = {"opencode": True, "openrouter": True, "gemini": True, "zai": True, "gigachat": True, "github-copilot": True}
 BASE_MODELS = {
     "opencode": ["opencode/deepseek-v4.1-flash-free", "opencode/mimo-v2.6-flash-free"],
     "gigachat": ["gigachat/GigaChat-2", "gigachat/GigaChat-2-Lite"],
@@ -82,6 +82,16 @@ COHERE_AUTH = {**ALL_AUTH, "cohere": True}
 GEMINI_MODELS = {
     **BASE_MODELS,
     "google": ["google/gemini-3.6-flash", "google/gemini-3.5-flash-lite"],
+}
+ZAI_MODELS = {
+    **BASE_MODELS,
+    "zai": [
+        "zai/glm-4.7-flash",
+        "zai/glm-4.5-flash",
+        "zai/glm-4.6v-flash",
+        "zai/glm-5.3-flash",
+        "zai/glm-5.4",
+    ],
 }
 BASE_HANDLER = lambda *args: (write_audit(args[3], args[1]) or completed(stdout=text_stdout("ok")))
 
@@ -114,6 +124,10 @@ class BaseCase(unittest.TestCase):
             "SPOG_CLOUDFLARE_ENABLED",
             "SPOG_CLOUDFLARE_FREE_CONFIRMED",
             "SPOG_CLOUDFLARE_DAILY_REQUESTS",
+            "SPOG_ZAI_ENABLED",
+            "SPOG_ZAI_FREE_CONFIRMED",
+            "SPOG_ZAI_DAILY_REQUESTS",
+            "ZAI_API_KEY",
             "CLOUDFLARE_ACCOUNT_ID",
             "CLOUDFLARE_API_KEY",
             "CLOUDFLARE_WORKERS_AI_TOKEN",
@@ -150,6 +164,8 @@ class ProviderEnvTests(unittest.TestCase):
                 "GEMINI_API_KEY='test-gemini-secret'\n"
                 "CLOUDFLARE_ACCOUNT_ID='test-account'\n"
                 "SPOG_GEMINI_FREE_CONFIRMED='true'\n"
+                "SPOG_ZAI_FREE_CONFIRMED='true'\n"
+                "SPOG_ZAI_DAILY_REQUESTS='25'\n"
                 "SPOG_COORDINATOR_MODEL='opencode/deepseek-v4.1-flash-free'\n"
                 "SPOG_RESEARCHER_MODEL='opencode/mimo-v2.6-flash-free'\n"
                 "GIGACHAT_API_URL='https://legacy.invalid/api/v1/'\n",
@@ -157,13 +173,15 @@ class ProviderEnvTests(unittest.TestCase):
             )
             path.chmod(0o600)
             with patch.dict(os.environ, {"SPOG_PROVIDER_ENV_FILE": str(path)}, clear=False):
-                for name in ("COHERE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "SPOG_GEMINI_FREE_CONFIRMED", "SPOG_COORDINATOR_MODEL", "SPOG_RESEARCHER_MODEL", "GIGACHAT_API_URL"):
+                for name in ("COHERE_API_KEY", "GEMINI_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "SPOG_GEMINI_FREE_CONFIRMED", "SPOG_ZAI_FREE_CONFIRMED", "SPOG_ZAI_DAILY_REQUESTS", "SPOG_COORDINATOR_MODEL", "SPOG_RESEARCHER_MODEL", "GIGACHAT_API_URL"):
                     os.environ.pop(name, None)
                 self.assertEqual(dr.load_provider_env(), path)
                 self.assertEqual(os.environ["COHERE_API_KEY"], "test cohere secret")
                 self.assertEqual(os.environ["GOOGLE_GENERATIVE_AI_API_KEY"], "test-gemini-secret")
                 self.assertEqual(os.environ["CLOUDFLARE_ACCOUNT_ID"], "test-account")
                 self.assertEqual(os.environ["SPOG_GEMINI_FREE_CONFIRMED"], "true")
+                self.assertEqual(os.environ["SPOG_ZAI_FREE_CONFIRMED"], "true")
+                self.assertEqual(os.environ["SPOG_ZAI_DAILY_REQUESTS"], "25")
                 self.assertEqual(os.environ["SPOG_COORDINATOR_MODEL"], "opencode/deepseek-v4.1-flash-free")
                 self.assertEqual(os.environ["SPOG_RESEARCHER_MODEL"], "opencode/mimo-v2.6-flash-free")
                 self.assertEqual(os.environ["GIGACHAT_API_URL"], "https://legacy.invalid/api/v1/")
@@ -224,6 +242,7 @@ class ProviderEnvTests(unittest.TestCase):
                 "COHERE_API_KEY": "cohere-test",
                 "GEMINI_API_KEY": "gemini-test",
                 "GIGACHAT_CREDENTIALS": "gigachat-test",
+                "ZAI_API_KEY": "zai-test",
             },
             clear=False,
         ), patch.object(dr, "run_command", return_value=completed(stdout="")):
@@ -231,6 +250,7 @@ class ProviderEnvTests(unittest.TestCase):
         self.assertTrue(flags["cohere"])
         self.assertTrue(flags["gemini"])
         self.assertTrue(flags["gigachat"])
+        self.assertTrue(flags["zai"])
 
 
 class LedgerTests(BaseCase):
@@ -353,6 +373,7 @@ class RegistryTests(BaseCase):
             ("SPOG_OPENROUTER_ENABLED", "openrouter"),
             ("SPOG_GEMINI_ENABLED", "gemini"),
             ("SPOG_CLOUDFLARE_ENABLED", "cloudflare"),
+            ("SPOG_ZAI_ENABLED", "zai"),
             ("SPOG_GIGACHAT_ENABLED", "gigachat"),
             ("SPOG_COPILOT_ENABLED", "github-copilot"),
         )
@@ -526,6 +547,61 @@ class ProviderExtensionTests(BaseCase):
         flags = client.auth_flags()
         self.assertTrue(flags["cohere"])
         self.assertTrue(flags["gigachat"])
+
+
+class ZaiProviderTests(BaseCase):
+    def test_zai_requires_confirmation_auth_and_free_allowlist(self) -> None:
+        client = FakeClient(ZAI_MODELS, ALL_AUTH, BASE_HANDLER)
+        registry = self.registry(client, self.ledger("l1.json"))
+        self.assertFalse(registry.infos["zai"].enabled)
+        self.assertIn("SPOG_ZAI_FREE_CONFIRMED", registry.infos["zai"].reason)
+
+        with patch.dict(os.environ, {"SPOG_ZAI_FREE_CONFIRMED": "true"}):
+            client = FakeClient(ZAI_MODELS, {**ALL_AUTH, "zai": False}, BASE_HANDLER)
+            registry = self.registry(client, self.ledger("l2.json"))
+            self.assertFalse(registry.infos["zai"].enabled)
+            self.assertIn("Z.AI auth", registry.infos["zai"].reason)
+
+        with patch.dict(os.environ, {"SPOG_ZAI_FREE_CONFIRMED": "true"}):
+            client = FakeClient(ZAI_MODELS, ALL_AUTH, BASE_HANDLER)
+            registry = self.registry(client, self.ledger("l3.json"))
+            info = registry.infos["zai"]
+            self.assertTrue(info.enabled)
+            self.assertEqual(info.kind, "daily")
+            self.assertEqual(info.models, ["zai/glm-4.7-flash", "zai/glm-4.5-flash"])
+            self.assertNotIn("zai/glm-5.3-flash", info.models)
+            self.assertNotIn("zai/glm-5.4", info.models)
+            self.assertNotIn("zai/glm-4.6v-flash", info.models)
+            self.assertIn("zai", [item.provider for item in registry.daily_choices("")])
+            self.assertEqual(
+                registry.coordinator_choices("zai/glm-4.5-flash")[0],
+                dr.ModelChoice("zai", "zai/glm-4.5-flash"),
+            )
+
+    def test_zai_local_daily_cap_marks_exhausted(self) -> None:
+        with patch.dict(
+            os.environ,
+            {"SPOG_ZAI_FREE_CONFIRMED": "true", "SPOG_ZAI_DAILY_REQUESTS": "1"},
+        ):
+            client = FakeClient(ZAI_MODELS, ALL_AUTH, BASE_HANDLER)
+            ledger = self.ledger()
+            registry = self.registry(client, ledger)
+            choice = dr.ModelChoice("zai", "zai/glm-4.7-flash")
+            registry.verify_before_call(choice, daily_success=True)
+            with self.assertRaises(dr.ProviderBlocked):
+                registry.verify_before_call(choice, daily_success=True)
+            self.assertTrue(ledger.exhausted("zai"))
+            self.assertNotIn("zai", [item.provider for item in registry.daily_choices("")])
+
+    def test_zai_order_filters_paid_models_and_keeps_preference(self) -> None:
+        models = [
+            "zai/glm-5.4",
+            "zai/glm-4.5-flash",
+            "zai/glm-4.7-flash",
+            "zai/glm-4.6v-flash",
+            "zai/glm-4.7-flashx",
+        ]
+        self.assertEqual(dr.zai_order(models), ["zai/glm-4.7-flash", "zai/glm-4.5-flash"])
 
 
 class AgentCallTests(BaseCase):
