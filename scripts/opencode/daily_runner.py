@@ -63,6 +63,12 @@ CLOUDFLARE_PREFERRED = (
     "cloudflare-workers-ai/@cf/openai/gpt-oss-20b",
     "cloudflare-workers-ai/@cf/meta/llama-4-scout-17b-16e-instruct",
 )
+# Official Z.AI pricing (https://docs.z.ai/guides/overview/pricing) lists these text models as Free.
+# Only this exact allowlist may be called; every other Z.AI model is paid and is filtered out.
+ZAI_FREE_MODELS = (
+    "zai/glm-4.7-flash",
+    "zai/glm-4.5-flash",
+)
 # Cloudflare currently requires a paid billing method for these Workers AI models.
 # Keep them unavailable even if the free daily allocation is otherwise enabled.
 CLOUDFLARE_PAID_BILLING_REQUIRED = frozenset(
@@ -114,7 +120,7 @@ STOP_NOTICE_TEXT = (
     "Spog Mac work stopped: daily free-model limits are exhausted or unavailable ({date}). "
     "This is an automatic stop notice only; no task work continues."
 )
-DAILY_PROVIDERS = ("opencode", "cohere", "openrouter", "gemini", "cloudflare")
+DAILY_PROVIDERS = ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai")
 LONG_TERM_PROVIDERS = ("gigachat", "github-copilot")
 REVIEW_PROVIDER_ORDER = DAILY_PROVIDERS + ("github-copilot", "gigachat")
 # Situational routing: the orchestrator picks the provider/model for each role.
@@ -130,7 +136,7 @@ ROLE_ENV_OVERRIDES = {
 }
 ROLE_PROVIDER_ORDER = {
     "coordinator": DAILY_PROVIDERS,
-    "researcher": ("cloudflare", "opencode", "gemini", "cohere", "openrouter"),
+    "researcher": ("cloudflare", "opencode", "gemini", "cohere", "openrouter", "zai"),
     "developer": DAILY_PROVIDERS,
     "reviewer": REVIEW_PROVIDER_ORDER,
     "notifier": ("gigachat",),
@@ -218,6 +224,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "openrouter": OPENROUTER_MODEL_PREFERENCES,
         "gemini": GEMINI_REASONING_PREFERENCES,
         "cloudflare": CLOUDFLARE_PREFERRED,
+        "zai": ZAI_FREE_MODELS,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_REASONING_PREFERENCES,
     },
@@ -227,6 +234,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "openrouter": OPENROUTER_MODEL_PREFERENCES,
         "gemini": GEMINI_CODE_PREFERENCES,
         "cloudflare": CLOUDFLARE_RESEARCH_PREFERENCES,
+        "zai": ZAI_FREE_MODELS,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_NOTICE_PREFERENCES,
     },
@@ -236,6 +244,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "openrouter": OPENROUTER_MODEL_PREFERENCES,
         "gemini": GEMINI_CODE_PREFERENCES,
         "cloudflare": CLOUDFLARE_PREFERRED,
+        "zai": ZAI_FREE_MODELS,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_REASONING_PREFERENCES,
     },
@@ -245,6 +254,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "openrouter": OPENROUTER_MODEL_PREFERENCES,
         "gemini": GEMINI_REASONING_PREFERENCES,
         "cloudflare": CLOUDFLARE_PREFERRED,
+        "zai": ZAI_FREE_MODELS,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_REASONING_PREFERENCES,
     },
@@ -258,6 +268,8 @@ DAILY_CAPS = {
     "cohere": ("SPOG_COHERE_DAILY_REQUESTS", 40),
     "gemini": ("SPOG_GEMINI_DAILY_REQUESTS", 50),
     "cloudflare": ("SPOG_CLOUDFLARE_DAILY_REQUESTS", 40),
+    # Z.AI account rate limits are account-specific; stop on 429/quota and keep a conservative local cap.
+    "zai": ("SPOG_ZAI_DAILY_REQUESTS", 50),
 }
 PROVIDER_PREFIX = {
     "opencode": "opencode",
@@ -265,6 +277,7 @@ PROVIDER_PREFIX = {
     "openrouter": "openrouter",
     "gemini": "google",
     "cloudflare": "cloudflare-workers-ai",
+    "zai": "zai",
     "gigachat": "gigachat",
     "github-copilot": "github-copilot",
 }
@@ -424,6 +437,9 @@ PROVIDER_ENV_KEYS = {
     "GIGACHAT_API_URL",
     "SILICONFLOW_API_KEY",
     "ZAI_API_KEY",
+    "SPOG_ZAI_FREE_CONFIRMED",
+    "SPOG_ZAI_DAILY_REQUESTS",
+    "SPOG_ZAI_ENABLED",
     "SPOG_GEMINI_FREE_CONFIRMED",
     "SPOG_CLOUDFLARE_FREE_CONFIRMED",
     "SPOG_COHERE_DAILY_REQUESTS",
@@ -783,6 +799,7 @@ class OpenCodeClient:
                 or os.environ.get("GIGACHAT_AUTH_KEY", "").strip()
             ),
             "github-copilot": "copilot" in lowered,
+            "zai": ("z.ai" in lowered and "stored" in lowered) or bool(os.environ.get("ZAI_API_KEY", "").strip()),
         }
 
     def _run_copilot_agent(
@@ -1124,6 +1141,12 @@ def cloudflare_order(models: list[str]) -> list[str]:
     return preferred_order(eligible, CLOUDFLARE_PREFERRED)
 
 
+def zai_order(models: list[str]) -> list[str]:
+    """Only exact owner-verified free Z.AI text models; all other Z.AI models are paid."""
+    eligible = [model for model in models if model in ZAI_FREE_MODELS]
+    return preferred_order(eligible, ZAI_FREE_MODELS)
+
+
 class ProviderRegistry:
     def __init__(self, client: OpenCodeClient, ledger: Ledger) -> None:
         self.client = client
@@ -1248,6 +1271,39 @@ class ProviderRegistry:
                 True,
                 f"owner-confirmed Workers AI free daily allocation; local daily cap {cf_cap} requests; stop on 401/402/403/429/quota",
                 cf_models,
+            )
+
+        # Z.AI free text models: only the exact zero-price allowlist confirmed in official pricing.
+        # Other Z.AI models are paid and are never passed to OpenCode by this runner.
+        zai_enabled = os.environ.get("SPOG_ZAI_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+        zai_confirmed = os.environ.get("SPOG_ZAI_FREE_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
+        zai_models = zai_order(models.get("zai", []))
+        zai_cap = daily_request_cap("zai")
+        if not zai_enabled:
+            infos["zai"] = ProviderInfo("zai", "daily", False, "disabled by SPOG_ZAI_ENABLED", [])
+        elif self.ledger.exhausted("zai"):
+            infos["zai"] = ProviderInfo("zai", "daily", False, "daily cap or provider limit exhausted earlier today", [])
+        elif not zai_confirmed:
+            infos["zai"] = ProviderInfo(
+                "zai",
+                "daily",
+                False,
+                "Z.AI free models not owner-confirmed; set SPOG_ZAI_FREE_CONFIRMED=true after checking pricing",
+                [],
+            )
+        elif not auth.get("zai"):
+            infos["zai"] = ProviderInfo("zai", "daily", False, "Z.AI auth is not stored locally and ZAI_API_KEY env is missing", [])
+        elif not zai_models:
+            infos["zai"] = ProviderInfo(
+                "zai", "daily", False, "no listed Z.AI free model (zai/glm-4.7-flash or zai/glm-4.5-flash)", []
+            )
+        else:
+            infos["zai"] = ProviderInfo(
+                "zai",
+                "daily",
+                True,
+                f"owner-confirmed zero-price Z.AI models only; local daily cap {zai_cap} requests; stop on 401/402/403/429/quota",
+                zai_models,
             )
 
         # GigaChat: owner-confirmed long-term Freemium allowance; never runs without a daily-provider success.
@@ -2130,7 +2186,7 @@ def write_summary(ledger: Ledger, state_dir: Path) -> None:
     lines = [f"# Local daily OpenCode summary — {local_date()}", ""]
     providers = ledger.data.get("providers", {})
     lines.append("## Providers")
-    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "gigachat", "github-copilot"):
+    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "gigachat", "github-copilot"):
         state = providers.get(name, {})
         status = "exhausted/stopped" if state.get("exhausted") else "not exhausted"
         lines.append(f"- {name}: requests={state.get('requests', 0)}, {status}, reason={state.get('reason', '') or 'none'}")
@@ -2508,7 +2564,7 @@ def run_task(
 
 
 def print_preflight(infos: dict[str, ProviderInfo]) -> None:
-    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "gigachat", "github-copilot"):
+    for name in ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "gigachat", "github-copilot"):
         info = infos.get(name)
         if not info:
             continue
