@@ -46,9 +46,19 @@ If the environment can build and validate the app, make a minimal original proto
 
 **Статус / Status:** Done — реализованы короткие плавные анимации появления и перестроения списка задач при переключении «Показать все / Show all» и при добавлении задачи (`withAnimation`, ~0.2 с). Системный `accessibilityReduceMotion` учтён через `@Environment(\.accessibilityReduceMotion)`: при включённом Reduce Motion анимация отключается (`nil`). Сеть, фоновые службы и новые файлы не добавлены; `swift build` и `swift test` (5 XCTest) проходят 2026-12-21. / Done — short smooth animations for task list appearance/reordering when toggling “Show all” and adding a task (`withAnimation`, ~0.2 s). System `accessibilityReduceMotion` is honored via `@Environment(\.accessibilityReduceMotion)`: with Reduce Motion enabled animations are disabled (`nil`). No network, background services, or new files; `swift build` and `swift test` (5 XCTest) pass on 2026-12-21.
 
+## 6. Локализация RU/EN текущего интерфейса планера / RU/EN localization of the current planner UI
+
+**Статус / Status:** Open — добавлено 2026-12-21 по просьбе владельца как следующий ограниченный шаг (шаг 4 FEATURE_ROADMAP.md, только инфраструктура и RU/EN). / Open — added 2026-12-21 by owner request as the next bounded step (roadmap step 4, infrastructure and RU/EN only).
+
+Добавить в Swift-проект инфраструктуру локализации и перевести на неё все пользовательские тексты существующего интерфейса планера (заголовок окна, подписи полей и кнопок, типы заданий, статусы, сообщения об ошибках и сохранении, предупреждения хранилища). Поддержать русский и английский языки: язык выбирается по системной локали, при отсутствии перевода — английский fallback. Не добавлять другие языки, сетевые запросы, фоновые службы и внешние зависимости. Добавить unit-тесты на выбор языка и fallback; `swift build` и `swift test` должны проходить.
+
+Add localization infrastructure to the Swift project and move all user-facing text of the existing planner UI onto it (window title, field/button labels, assessment kinds, statuses, error and save messages, storage warnings). Support Russian and English: the language follows the system locale, with English fallback when a translation is missing. Do not add other languages, network requests, background services, or external dependencies. Add unit tests for language selection and fallback; `swift build` and `swift test` must pass.
+
+**Готово, когда / Done when:** пользовательские строки планера берутся из RU/EN-локализации с английским fallback, unit-тесты на выбор языка и fallback проходят, `swift build` и `swift test` успешны, независимое ревью `VERDICT: APPROVE`, PR смержен раннером; статус в TASKS.md и запись в PROJECT_LOG.md обновлены по фактам.
+
 ## Дальше / Later
 
-- Локализация RU/EN, затем остальные языки волнами с проверкой носителей.
+- Локализация: RU/EN — задача 6; остальные языки волнами с проверкой носителей после стабильного MVP.
 - Таймер и перерывы, звуки, заметки и цитаты.
 - **Сделать плавные простые оптимизированные анимации** — добавить легкие анимации переходов и состояний в интерфейсе Mac-приложения (первый прототип на Swift: SwiftUI `withAnimation` или AppKit `NSAnimationContext`, без тяжелых фреймворков; уважать Reduce Motion).
 - **Удобный буфер обмена** — продумать простой локальный доступ к недавним скопированным фрагментам и их сборку по порядку как отдельную opt-in функцию с паузой, исключением паролей/секретов, очисткой и без автоматического чтения при выключенном режиме (подробности и ограничения — шаг 8 в FEATURE_ROADMAP.md). / Convenient clipboard — plan a simple local recently copied items list with ordered multi-copy collection as an opt-in module with pause, secret/password exclusions, clearing, and no automatic reading when disabled (details and privacy constraints — step 8 in FEATURE_ROADMAP.md).
