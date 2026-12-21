@@ -120,7 +120,37 @@ STOP_NOTICE_TEXT = (
     "Spog Mac work stopped: daily free-model limits are exhausted or unavailable ({date}). "
     "This is an automatic stop notice only; no task work continues."
 )
-DAILY_PROVIDERS = ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai")
+# SiliconFlow international pricing (https://siliconflow.com/pricing) is pay-as-you-go;
+# the owner explicitly confirmed spending the account's remaining free credits/tokens
+# with a strict low-cost tool-capable allowlist and immediate stop on 401/402/403/429/quota.
+SILICONFLOW_ALLOWED_MODELS = (
+    "siliconflow/openai/gpt-oss-120b",
+    "siliconflow/openai/gpt-oss-20b",
+    "siliconflow/deepseek-ai/DeepSeek-V4-Flash",
+    "siliconflow/Qwen/Qwen3-Coder-30B-A3B-Instruct",
+    "siliconflow/Qwen/Qwen3-32B",
+    "siliconflow/Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "siliconflow/Qwen/Qwen3-14B",
+    "siliconflow/Qwen/Qwen3-8B",
+)
+SILICONFLOW_PREFERRED = (
+    "siliconflow/openai/gpt-oss-120b",
+    "siliconflow/deepseek-ai/DeepSeek-V4-Flash",
+    "siliconflow/openai/gpt-oss-20b",
+    "siliconflow/Qwen/Qwen3-Coder-30B-A3B-Instruct",
+    "siliconflow/Qwen/Qwen3-32B",
+    "siliconflow/Qwen/Qwen3-14B",
+    "siliconflow/Qwen/Qwen3-8B",
+    "siliconflow/Qwen/Qwen3-30B-A3B-Instruct-2507",
+)
+SILICONFLOW_RESEARCH_PREFERENCES = (
+    "siliconflow/openai/gpt-oss-20b",
+    "siliconflow/Qwen/Qwen3-8B",
+    "siliconflow/Qwen/Qwen3-14B",
+    "siliconflow/openai/gpt-oss-120b",
+    "siliconflow/deepseek-ai/DeepSeek-V4-Flash",
+)
+DAILY_PROVIDERS = ("opencode", "cohere", "openrouter", "gemini", "cloudflare", "zai", "siliconflow")
 LONG_TERM_PROVIDERS = ("gigachat", "github-copilot")
 REVIEW_PROVIDER_ORDER = DAILY_PROVIDERS + ("github-copilot", "gigachat")
 # Situational routing: the orchestrator picks the provider/model for each role.
@@ -136,7 +166,7 @@ ROLE_ENV_OVERRIDES = {
 }
 ROLE_PROVIDER_ORDER = {
     "coordinator": DAILY_PROVIDERS,
-    "researcher": ("cloudflare", "opencode", "gemini", "cohere", "openrouter", "zai"),
+    "researcher": ("cloudflare", "opencode", "gemini", "cohere", "openrouter", "zai", "siliconflow"),
     "developer": DAILY_PROVIDERS,
     "reviewer": REVIEW_PROVIDER_ORDER,
     "notifier": ("gigachat",),
@@ -225,6 +255,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "gemini": GEMINI_REASONING_PREFERENCES,
         "cloudflare": CLOUDFLARE_PREFERRED,
         "zai": ZAI_FREE_MODELS,
+        "siliconflow": SILICONFLOW_PREFERRED,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_REASONING_PREFERENCES,
     },
@@ -235,6 +266,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "gemini": GEMINI_CODE_PREFERENCES,
         "cloudflare": CLOUDFLARE_RESEARCH_PREFERENCES,
         "zai": ZAI_FREE_MODELS,
+        "siliconflow": SILICONFLOW_RESEARCH_PREFERENCES,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_NOTICE_PREFERENCES,
     },
@@ -245,6 +277,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "gemini": GEMINI_CODE_PREFERENCES,
         "cloudflare": CLOUDFLARE_PREFERRED,
         "zai": ZAI_FREE_MODELS,
+        "siliconflow": SILICONFLOW_PREFERRED,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_REASONING_PREFERENCES,
     },
@@ -255,6 +288,7 @@ ROLE_MODEL_PREFERENCES: dict[str, dict[str, tuple[str, ...]]] = {
         "gemini": GEMINI_REASONING_PREFERENCES,
         "cloudflare": CLOUDFLARE_PREFERRED,
         "zai": ZAI_FREE_MODELS,
+        "siliconflow": SILICONFLOW_PREFERRED,
         "github-copilot": COPILOT_PREFERRED,
         "gigachat": GIGACHAT_REASONING_PREFERENCES,
     },
@@ -270,6 +304,7 @@ DAILY_CAPS = {
     "cloudflare": ("SPOG_CLOUDFLARE_DAILY_REQUESTS", 40),
     # Z.AI account rate limits are account-specific; stop on 429/quota and keep a conservative local cap.
     "zai": ("SPOG_ZAI_DAILY_REQUESTS", 50),
+    "siliconflow": ("SPOG_SILICONFLOW_DAILY_REQUESTS", 40),
 }
 PROVIDER_PREFIX = {
     "opencode": "opencode",
@@ -278,6 +313,7 @@ PROVIDER_PREFIX = {
     "gemini": "google",
     "cloudflare": "cloudflare-workers-ai",
     "zai": "zai",
+    "siliconflow": "siliconflow",
     "gigachat": "gigachat",
     "github-copilot": "github-copilot",
 }
@@ -440,6 +476,9 @@ PROVIDER_ENV_KEYS = {
     "SPOG_ZAI_FREE_CONFIRMED",
     "SPOG_ZAI_DAILY_REQUESTS",
     "SPOG_ZAI_ENABLED",
+    "SPOG_SILICONFLOW_CONFIRMED",
+    "SPOG_SILICONFLOW_DAILY_REQUESTS",
+    "SPOG_SILICONFLOW_ENABLED",
     "SPOG_GEMINI_FREE_CONFIRMED",
     "SPOG_CLOUDFLARE_FREE_CONFIRMED",
     "SPOG_COHERE_DAILY_REQUESTS",
@@ -800,6 +839,8 @@ class OpenCodeClient:
             ),
             "github-copilot": "copilot" in lowered,
             "zai": ("z.ai" in lowered and "stored" in lowered) or bool(os.environ.get("ZAI_API_KEY", "").strip()),
+            "siliconflow": ("siliconflow" in lowered and "stored" in lowered)
+            or bool(os.environ.get("SILICONFLOW_API_KEY", "").strip()),
         }
 
     def _run_copilot_agent(
@@ -1147,6 +1188,12 @@ def zai_order(models: list[str]) -> list[str]:
     return preferred_order(eligible, ZAI_FREE_MODELS)
 
 
+def siliconflow_order(models: list[str]) -> list[str]:
+    """Only the low-cost tool-capable SiliconFlow allowlist; other models are not passed to OpenCode."""
+    eligible = [model for model in models if model in SILICONFLOW_ALLOWED_MODELS]
+    return preferred_order(eligible, SILICONFLOW_PREFERRED)
+
+
 class ProviderRegistry:
     def __init__(self, client: OpenCodeClient, ledger: Ledger) -> None:
         self.client = client
@@ -1304,6 +1351,37 @@ class ProviderRegistry:
                 True,
                 f"owner-confirmed zero-price Z.AI models only; local daily cap {zai_cap} requests; stop on 401/402/403/429/quota",
                 zai_models,
+            )
+
+        # SiliconFlow: owner explicitly confirmed spending the account's remaining tokens
+        # with a strict low-cost allowlist; stop immediately on 401/402/403/429/quota.
+        sf_enabled = os.environ.get("SPOG_SILICONFLOW_ENABLED", "true").strip().lower() not in {"0", "false", "no", "off"}
+        sf_confirmed = os.environ.get("SPOG_SILICONFLOW_CONFIRMED", "").strip().lower() in {"1", "true", "yes"}
+        sf_models = siliconflow_order(models.get("siliconflow", []))
+        sf_cap = daily_request_cap("siliconflow")
+        if not sf_enabled:
+            infos["siliconflow"] = ProviderInfo("siliconflow", "daily", False, "disabled by SPOG_SILICONFLOW_ENABLED", [])
+        elif self.ledger.exhausted("siliconflow"):
+            infos["siliconflow"] = ProviderInfo("siliconflow", "daily", False, "daily cap or provider limit exhausted earlier today", [])
+        elif not sf_confirmed:
+            infos["siliconflow"] = ProviderInfo(
+                "siliconflow",
+                "daily",
+                False,
+                "SiliconFlow not owner-confirmed; set SPOG_SILICONFLOW_CONFIRMED=true to spend remaining tokens with the low-cost allowlist",
+                [],
+            )
+        elif not auth.get("siliconflow"):
+            infos["siliconflow"] = ProviderInfo("siliconflow", "daily", False, "SiliconFlow auth is not stored locally and SILICONFLOW_API_KEY env is missing", [])
+        elif not sf_models:
+            infos["siliconflow"] = ProviderInfo("siliconflow", "daily", False, "no allowed SiliconFlow model listed", [])
+        else:
+            infos["siliconflow"] = ProviderInfo(
+                "siliconflow",
+                "daily",
+                True,
+                f"owner-confirmed SiliconFlow low-cost allowlist; local daily cap {sf_cap} requests; stop on 401/402/403/429/quota",
+                sf_models,
             )
 
         # GigaChat: owner-confirmed long-term Freemium allowance; never runs without a daily-provider success.
