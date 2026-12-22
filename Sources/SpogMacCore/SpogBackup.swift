@@ -1,25 +1,43 @@
 import Foundation
 
-/// Portable snapshot of the planner and timetable.
+/// Portable snapshot of the planner, timetable and notes.
 /// Both the Mac and iOS apps use this format so a file can move between devices.
+/// Version 2 adds `notes`; version 1 files (planner + schedule) still import,
+/// their notes come back as an empty collection.
 public struct SpogBackup: Codable, Equatable {
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public var version: Int
     public var exportedAt: Date
     public var planner: SemesterPlanner
     public var schedule: ClassSchedule
+    public var notes: NotesCollection
 
     public init(
         version: Int = SpogBackup.currentVersion,
         exportedAt: Date = Date(),
         planner: SemesterPlanner,
-        schedule: ClassSchedule = ClassSchedule()
+        schedule: ClassSchedule = ClassSchedule(),
+        notes: NotesCollection = NotesCollection()
     ) {
         self.version = version
         self.exportedAt = exportedAt
         self.planner = planner
         self.schedule = schedule
+        self.notes = notes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, exportedAt, planner, schedule, notes
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        exportedAt = try container.decode(Date.self, forKey: .exportedAt)
+        planner = try container.decode(SemesterPlanner.self, forKey: .planner)
+        schedule = try container.decodeIfPresent(ClassSchedule.self, forKey: .schedule) ?? ClassSchedule()
+        notes = try container.decodeIfPresent(NotesCollection.self, forKey: .notes) ?? NotesCollection()
     }
 }
 

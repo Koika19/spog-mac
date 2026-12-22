@@ -3976,7 +3976,7 @@ struct SpogMacApp: App {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let backup = SpogBackup(planner: planner, schedule: schedule)
+            let backup = SpogBackup(planner: planner, schedule: schedule, notes: notes)
             try SpogBackupStore.write(backup, to: url)
             settingsIsError = false
             settingsMessage = strings.settingsExportedBackup
@@ -4008,6 +4008,19 @@ struct SpogMacApp: App {
             settingsMessage = strings.saveBlockedError
             return
         }
+        let mergedNotes = notes.merged(with: backup.notes)
+        do {
+            try NotesStore.save(mergedNotes, to: notesURL)
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsImportFailed(error.localizedDescription)
+            return
+        }
+        notes = mergedNotes
+        if selectedNoteID == nil {
+            selectedNoteID = notes.notes.first?.id
+        }
+        loadSelectedNote(selectedNoteID)
         planner = backup.planner
         schedule = backup.schedule
         selectedFilter = .next7
