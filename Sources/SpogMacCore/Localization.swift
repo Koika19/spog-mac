@@ -75,6 +75,139 @@ public enum Localization {
         "warning.read": "Failed to read planner file (saving blocked): %@",
         "warning.corruptedBackup": "Planner file corrupted; backup saved to %@.",
         "warning.corruptedNoBackup": "Planner file corrupted and backup failed (saving blocked): %@",
+
+        // App shell
+        "module.home": "Home",
+        "module.planner": "Planner",
+        "module.focus": "Focus",
+        "module.notes": "Notes",
+        "module.materials": "Materials",
+        "module.settings": "Settings",
+        "home.greeting": "Welcome to Spog",
+        "home.subtitle": "Everything you need, in one calm place.",
+        "home.upcoming": "Upcoming deadlines",
+        "home.noUpcoming": "No deadlines in the next 7 days.",
+        "home.recentNotes": "Recent notes",
+        "home.noNotes": "No notes yet.",
+        "home.focusIdle": "Ready when you are",
+        "home.startFocus": "Start focus",
+        "home.openPlanner": "Open planner",
+        "home.openNotes": "Open notes",
+        "home.openMaterials": "Open materials",
+        "home.materialsDisabled": "Materials are turned off in Settings.",
+        "home.materialsSummary": "%d folders linked",
+        "home.plannerDisabled": "Planner is turned off in Settings.",
+        "home.notesDisabled": "Notes are turned off in Settings.",
+        "home.focusDisabled": "Focus timer is turned off in Settings.",
+        "home.noModulesTitle": "All modules are off",
+        "home.noModulesSubtitle": "Enable what you need in Settings — the app stays quiet otherwise.",
+        "home.openSettings": "Open settings",
+        "home.sessionsDone": "Completed focus sessions: %d",
+
+        // Focus
+        "focus.title": "Focus timer",
+        "focus.subtitle": "Work in calm intervals, then take a break.",
+        "focus.phase.work": "Focus",
+        "focus.phase.shortBreak": "Short break",
+        "focus.phase.longBreak": "Long break",
+        "focus.start": "Start",
+        "focus.pause": "Pause",
+        "focus.resume": "Resume",
+        "focus.reset": "Reset",
+        "focus.skip": "Skip",
+        "focus.workMinutes": "Focus, min",
+        "focus.breakMinutes": "Break, min",
+        "focus.longBreakMinutes": "Long break, min",
+        "focus.cycles": "Sessions before long break",
+        "focus.cycle": "Session %d of %d",
+        "focus.completed": "Completed focus sessions: %d",
+        "focus.hint": "The timer runs locally; nothing is sent anywhere.",
+        "focus.inProgress": "Focus in progress",
+
+        // Notes
+        "notes.title": "Notes",
+        "notes.subtitle": "Local notes, saved on this Mac.",
+        "notes.new": "New note",
+        "notes.search": "Search notes",
+        "notes.titlePlaceholder": "Note title",
+        "notes.bodyPlaceholder": "Write something…",
+        "notes.emptyTitle": "No notes yet",
+        "notes.emptySubtitle": "Create a note to keep ideas, lecture summaries, or to-dos.",
+        "notes.emptySelection": "Select a note or create a new one.",
+        "notes.noResults": "Nothing found",
+        "notes.untitled": "Untitled note",
+        "notes.deleted": "Note deleted.",
+        "notes.deleteConfirmTitle": "Delete note?",
+        "notes.deleteConfirmMessage": "“%@” will be removed from this Mac.",
+        "notes.updated": "Edited %@",
+
+        // Materials
+        "materials.title": "Submission materials",
+        "materials.subtitle": "Link folders with labs, reports, or theory prep materials.",
+        "materials.addFolder": "Add folder…",
+        "materials.emptyTitle": "No folders linked",
+        "materials.emptySubtitle": "Choose a folder with lab work, submission files, or theory notes and it will appear here.",
+        "materials.emptySelection": "Select a folder to see its files.",
+        "materials.emptyFolder": "This folder is empty.",
+        "materials.openInFinder": "Open in Finder",
+        "materials.rename": "Rename",
+        "materials.remove": "Remove link",
+        "materials.removeConfirmTitle": "Remove folder link?",
+        "materials.removeConfirmMessage": "“%@” will no longer be shown here. Files on disk are not deleted.",
+        "materials.removed": "Folder link removed.",
+        "materials.added": "Folder linked: %@",
+        "materials.renamed": "Renamed to %@",
+        "materials.missingFolder": "Folder not found on this Mac.",
+        "materials.error.emptyName": "Enter a folder name.",
+        "materials.error.emptyPath": "Choose a folder.",
+        "materials.error.duplicate": "This folder is already linked.",
+        "materials.error.notFound": "Folder not found.",
+        "materials.error.readFailed": "Could not read folder: %@",
+        "materials.error.saveFailed": "Could not save materials: %@",
+        "materials.itemsCount": "%d items",
+        "materials.renameTitle": "Folder name",
+        "materials.namePlaceholder": "e.g. Physics labs",
+        "materials.nameField": "Name",
+        "materials.categoryLabel": "Category",
+        "materials.category.submission": "Submission",
+        "materials.category.theory": "Theory prep",
+        "materials.category.other": "Other",
+        "materials.filter.all": "All",
+        "materials.categoryBadge.submission": "For submission",
+        "materials.categoryBadge.theory": "Theory prep",
+        "materials.categoryBadge.other": "Other",
+
+        // Settings
+        "settings.title": "Settings",
+        "settings.subtitle": "Turn modules on or off. Disabled modules are hidden and do not run.",
+        "settings.modules": "Modules",
+        "settings.module.planner.desc": "Semester planner with courses, deadlines, and statuses.",
+        "settings.module.focus.desc": "Configurable focus and break timer.",
+        "settings.module.notes.desc": "Local notes with search.",
+        "settings.module.materials.desc": "Linked folders with lab work, submissions, and theory prep.",
+        "settings.data": "Data",
+        "settings.dataHint": "Everything is stored locally in Application Support/SpogMac.",
+        "settings.export": "Export planner…",
+        "settings.deleteAll": "Delete all data…",
+        "settings.deleteConfirmTitle": "Delete all data?",
+        "settings.deleteConfirmMessage": "This removes the planner, notes, and settings from this Mac and cannot be undone.",
+        "settings.deleted": "All data deleted.",
+        "settings.exported": "Planner exported.",
+        "settings.exportFailed": "Export failed: %@",
+        "settings.deleteFailed": "Delete failed: %@",
+        "settings.language": "Language",
+        "settings.languageHint": "Follows the system language (Русский / English).",
+        "settings.appearance": "Appearance",
+        "settings.palette": "Color palette",
+        "settings.appearance.system": "System",
+        "settings.appearance.light": "Light",
+        "settings.appearance.dark": "Dark",
+        "settings.palette.blue": "Blue",
+        "settings.palette.violet": "Violet",
+        "settings.palette.pink": "Pink",
+        "settings.palette.orange": "Orange",
+        "settings.palette.green": "Green",
+        "settings.palette.graphite": "Graphite",
     ]
 
     public static let russian: [String: String] = [
@@ -126,6 +259,139 @@ public enum Localization {
         "warning.read": "Не удалось прочитать файл расписания (запись заблокирована): %@",
         "warning.corruptedBackup": "Файл расписания повреждён; копия сохранена в %@.",
         "warning.corruptedNoBackup": "Файл расписания повреждён, копию создать не удалось (запись заблокирована): %@",
+
+        // App shell
+        "module.home": "Главная",
+        "module.planner": "Планер",
+        "module.focus": "Фокус",
+        "module.notes": "Заметки",
+        "module.materials": "Материалы",
+        "module.settings": "Настройки",
+        "home.greeting": "Добро пожаловать в Spog",
+        "home.subtitle": "Всё нужное — в одном спокойном месте.",
+        "home.upcoming": "Ближайшие сроки",
+        "home.noUpcoming": "На ближайшие 7 дней сроков нет.",
+        "home.recentNotes": "Последние заметки",
+        "home.noNotes": "Заметок пока нет.",
+        "home.focusIdle": "Готово, когда вы готовы",
+        "home.startFocus": "Начать фокус",
+        "home.openPlanner": "Открыть планер",
+        "home.openNotes": "Открыть заметки",
+        "home.openMaterials": "Открыть материалы",
+        "home.materialsDisabled": "Материалы выключены в настройках.",
+        "home.materialsSummary": "Папок подключено: %d",
+        "home.plannerDisabled": "Планер выключен в настройках.",
+        "home.notesDisabled": "Заметки выключены в настройках.",
+        "home.focusDisabled": "Таймер фокуса выключен в настройках.",
+        "home.noModulesTitle": "Все модули выключены",
+        "home.noModulesSubtitle": "Включите нужное в настройках — в остальное время приложение не мешает.",
+        "home.openSettings": "Открыть настройки",
+        "home.sessionsDone": "Пройдено сессий фокуса: %d",
+
+        // Focus
+        "focus.title": "Таймер фокуса",
+        "focus.subtitle": "Работайте спокойными интервалами, затем отдыхайте.",
+        "focus.phase.work": "Фокус",
+        "focus.phase.shortBreak": "Короткий перерыв",
+        "focus.phase.longBreak": "Длинный перерыв",
+        "focus.start": "Начать",
+        "focus.pause": "Пауза",
+        "focus.resume": "Продолжить",
+        "focus.reset": "Сбросить",
+        "focus.skip": "Пропустить",
+        "focus.workMinutes": "Фокус, мин",
+        "focus.breakMinutes": "Перерыв, мин",
+        "focus.longBreakMinutes": "Длинный перерыв, мин",
+        "focus.cycles": "Сессий до длинного перерыва",
+        "focus.cycle": "Сессия %d из %d",
+        "focus.completed": "Пройдено сессий фокуса: %d",
+        "focus.hint": "Таймер работает локально; данные никуда не отправляются.",
+        "focus.inProgress": "Идёт фокус",
+
+        // Notes
+        "notes.title": "Заметки",
+        "notes.subtitle": "Локальные заметки, сохранённые на этом Mac.",
+        "notes.new": "Новая заметка",
+        "notes.search": "Поиск по заметкам",
+        "notes.titlePlaceholder": "Заголовок заметки",
+        "notes.bodyPlaceholder": "Напишите что-нибудь…",
+        "notes.emptyTitle": "Заметок пока нет",
+        "notes.emptySubtitle": "Создайте заметку для идей, конспектов или списка дел.",
+        "notes.emptySelection": "Выберите заметку или создайте новую.",
+        "notes.noResults": "Ничего не найдено",
+        "notes.untitled": "Заметка без названия",
+        "notes.deleted": "Заметка удалена.",
+        "notes.deleteConfirmTitle": "Удалить заметку?",
+        "notes.deleteConfirmMessage": "«%@» будет удалена с этого Mac.",
+        "notes.updated": "Изменено %@",
+
+        // Materials
+        "materials.title": "Материалы для сдачи",
+        "materials.subtitle": "Подключите папки с лабораторными, отчётами или материалами для подготовки к теории.",
+        "materials.addFolder": "Добавить папку…",
+        "materials.emptyTitle": "Папки не подключены",
+        "materials.emptySubtitle": "Выберите папку с лабораторными, файлами для сдачи или материалами по теории — она появится здесь.",
+        "materials.emptySelection": "Выберите папку, чтобы увидеть её файлы.",
+        "materials.emptyFolder": "В этой папке пока пусто.",
+        "materials.openInFinder": "Открыть в Finder",
+        "materials.rename": "Переименовать",
+        "materials.remove": "Открепить",
+        "materials.removeConfirmTitle": "Открепить папку?",
+        "materials.removeConfirmMessage": "«%@» больше не будет показываться здесь. Файлы на диске не удаляются.",
+        "materials.removed": "Папка откреплена.",
+        "materials.added": "Папка подключена: %@",
+        "materials.renamed": "Новое название: %@",
+        "materials.missingFolder": "Папка не найдена на этом Mac.",
+        "materials.error.emptyName": "Укажите название папки.",
+        "materials.error.emptyPath": "Выберите папку.",
+        "materials.error.duplicate": "Эта папка уже подключена.",
+        "materials.error.notFound": "Папка не найдена.",
+        "materials.error.readFailed": "Не удалось прочитать папку: %@",
+        "materials.error.saveFailed": "Не удалось сохранить материалы: %@",
+        "materials.itemsCount": "Элементов: %d",
+        "materials.renameTitle": "Название папки",
+        "materials.namePlaceholder": "Например, лабораторные по физике",
+        "materials.nameField": "Название",
+        "materials.categoryLabel": "Категория",
+        "materials.category.submission": "Для сдачи",
+        "materials.category.theory": "Подготовка к теории",
+        "materials.category.other": "Другое",
+        "materials.filter.all": "Все",
+        "materials.categoryBadge.submission": "На сдачу",
+        "materials.categoryBadge.theory": "К теории",
+        "materials.categoryBadge.other": "Другое",
+
+        // Settings
+        "settings.title": "Настройки",
+        "settings.subtitle": "Включайте и выключайте модули. Выключенные скрыты и не работают.",
+        "settings.modules": "Модули",
+        "settings.module.planner.desc": "Планер семестра с предметами, сроками и статусами.",
+        "settings.module.focus.desc": "Настраиваемый таймер фокуса и перерывов.",
+        "settings.module.notes.desc": "Локальные заметки с поиском.",
+        "settings.module.materials.desc": "Подключённые папки с лабораторными, работами на сдачу и теорией.",
+        "settings.data": "Данные",
+        "settings.dataHint": "Всё хранится локально в Application Support/SpogMac.",
+        "settings.export": "Экспортировать планер…",
+        "settings.deleteAll": "Удалить все данные…",
+        "settings.deleteConfirmTitle": "Удалить все данные?",
+        "settings.deleteConfirmMessage": "Планер, заметки и настройки будут удалены с этого Mac без возможности отмены.",
+        "settings.deleted": "Все данные удалены.",
+        "settings.exported": "Планер экспортирован.",
+        "settings.exportFailed": "Не удалось экспортировать: %@",
+        "settings.deleteFailed": "Не удалось удалить: %@",
+        "settings.language": "Язык",
+        "settings.languageHint": "Следует за языком системы (Русский / English).",
+        "settings.appearance": "Оформление",
+        "settings.palette": "Цветовая гамма",
+        "settings.appearance.system": "Как в системе",
+        "settings.appearance.light": "Светлая",
+        "settings.appearance.dark": "Тёмная",
+        "settings.palette.blue": "Синяя",
+        "settings.palette.violet": "Фиолетовая",
+        "settings.palette.pink": "Розовая",
+        "settings.palette.orange": "Оранжевая",
+        "settings.palette.green": "Зелёная",
+        "settings.palette.graphite": "Графит",
     ]
 
     /// Looks up a key for the requested language and falls back to English
@@ -231,5 +497,169 @@ public struct PlannerStrings: Equatable {
     }
     public func corruptedNoBackupWarning(_ detail: String) -> String {
         format("warning.corruptedNoBackup", detail)
+    }
+
+    // MARK: - App shell
+
+    public var moduleHome: String { text("module.home") }
+    public var modulePlanner: String { text("module.planner") }
+    public var moduleFocus: String { text("module.focus") }
+    public var moduleNotes: String { text("module.notes") }
+    public var moduleMaterials: String { text("module.materials") }
+    public var moduleSettings: String { text("module.settings") }
+    public var homeGreeting: String { text("home.greeting") }
+    public var homeSubtitle: String { text("home.subtitle") }
+    public var homeUpcoming: String { text("home.upcoming") }
+    public var homeNoUpcoming: String { text("home.noUpcoming") }
+    public var homeRecentNotes: String { text("home.recentNotes") }
+    public var homeNoNotes: String { text("home.noNotes") }
+    public var homeFocusIdle: String { text("home.focusIdle") }
+    public var homeStartFocus: String { text("home.startFocus") }
+    public var homeOpenPlanner: String { text("home.openPlanner") }
+    public var homeOpenNotes: String { text("home.openNotes") }
+    public var homeOpenMaterials: String { text("home.openMaterials") }
+    public var homeMaterialsDisabled: String { text("home.materialsDisabled") }
+    public func homeMaterialsSummary(_ count: Int) -> String {
+        String(format: text("home.materialsSummary"), count)
+    }
+    public var homePlannerDisabled: String { text("home.plannerDisabled") }
+    public var homeNotesDisabled: String { text("home.notesDisabled") }
+    public var homeFocusDisabled: String { text("home.focusDisabled") }
+    public var homeNoModulesTitle: String { text("home.noModulesTitle") }
+    public var homeNoModulesSubtitle: String { text("home.noModulesSubtitle") }
+    public var homeOpenSettings: String { text("home.openSettings") }
+    public func homeSessionsDone(_ count: Int) -> String {
+        String(format: text("home.sessionsDone"), count)
+    }
+
+    // MARK: - Focus
+
+    public var focusTitle: String { text("focus.title") }
+    public var focusSubtitle: String { text("focus.subtitle") }
+    public var focusPhaseWork: String { text("focus.phase.work") }
+    public var focusPhaseShortBreak: String { text("focus.phase.shortBreak") }
+    public var focusPhaseLongBreak: String { text("focus.phase.longBreak") }
+    public var focusStart: String { text("focus.start") }
+    public var focusPause: String { text("focus.pause") }
+    public var focusResume: String { text("focus.resume") }
+    public var focusReset: String { text("focus.reset") }
+    public var focusSkip: String { text("focus.skip") }
+    public var focusWorkMinutes: String { text("focus.workMinutes") }
+    public var focusBreakMinutes: String { text("focus.breakMinutes") }
+    public var focusLongBreakMinutes: String { text("focus.longBreakMinutes") }
+    public var focusCycles: String { text("focus.cycles") }
+    public func focusCycle(_ number: Int, of total: Int) -> String {
+        String(format: text("focus.cycle"), number, total)
+    }
+    public func focusCompleted(_ count: Int) -> String {
+        String(format: text("focus.completed"), count)
+    }
+    public var focusHint: String { text("focus.hint") }
+    public var focusInProgress: String { text("focus.inProgress") }
+
+    // MARK: - Notes
+
+    public var notesTitle: String { text("notes.title") }
+    public var notesSubtitle: String { text("notes.subtitle") }
+    public var notesNew: String { text("notes.new") }
+    public var notesSearch: String { text("notes.search") }
+    public var notesTitlePlaceholder: String { text("notes.titlePlaceholder") }
+    public var notesBodyPlaceholder: String { text("notes.bodyPlaceholder") }
+    public var notesEmptyTitle: String { text("notes.emptyTitle") }
+    public var notesEmptySubtitle: String { text("notes.emptySubtitle") }
+    public var notesEmptySelection: String { text("notes.emptySelection") }
+    public var notesNoResults: String { text("notes.noResults") }
+    public var notesUntitled: String { text("notes.untitled") }
+    public var notesDeleted: String { text("notes.deleted") }
+    public var notesDeleteConfirmTitle: String { text("notes.deleteConfirmTitle") }
+    public func notesDeleteConfirmMessage(_ title: String) -> String {
+        format("notes.deleteConfirmMessage", title)
+    }
+    public func notesUpdated(_ date: String) -> String {
+        format("notes.updated", date)
+    }
+
+    // MARK: - Settings
+
+    public var settingsTitle: String { text("settings.title") }
+    public var settingsSubtitle: String { text("settings.subtitle") }
+    public var settingsModules: String { text("settings.modules") }
+    public var settingsPlannerDesc: String { text("settings.module.planner.desc") }
+    public var settingsFocusDesc: String { text("settings.module.focus.desc") }
+    public var settingsNotesDesc: String { text("settings.module.notes.desc") }
+    public var settingsMaterialsDesc: String { text("settings.module.materials.desc") }
+    public var materialsTitle: String { text("materials.title") }
+    public var materialsSubtitle: String { text("materials.subtitle") }
+    public var materialsAddFolder: String { text("materials.addFolder") }
+    public var materialsEmptyTitle: String { text("materials.emptyTitle") }
+    public var materialsEmptySubtitle: String { text("materials.emptySubtitle") }
+    public var materialsEmptySelection: String { text("materials.emptySelection") }
+    public var materialsEmptyFolder: String { text("materials.emptyFolder") }
+    public var materialsOpenInFinder: String { text("materials.openInFinder") }
+    public var materialsRename: String { text("materials.rename") }
+    public var materialsRemove: String { text("materials.remove") }
+    public var materialsRemoveConfirmTitle: String { text("materials.removeConfirmTitle") }
+    public func materialsRemoveConfirmMessage(_ title: String) -> String {
+        format("materials.removeConfirmMessage", title)
+    }
+    public var materialsRemoved: String { text("materials.removed") }
+    public func materialsAdded(_ name: String) -> String { format("materials.added", name) }
+    public func materialsRenamed(_ name: String) -> String { format("materials.renamed", name) }
+    public var materialsMissingFolder: String { text("materials.missingFolder") }
+    public var materialsEmptyNameError: String { text("materials.error.emptyName") }
+    public var materialsEmptyPathError: String { text("materials.error.emptyPath") }
+    public var materialsDuplicateError: String { text("materials.error.duplicate") }
+    public var materialsNotFoundError: String { text("materials.error.notFound") }
+    public func materialsReadFailed(_ detail: String) -> String { format("materials.error.readFailed", detail) }
+    public func materialsSaveFailed(_ detail: String) -> String { format("materials.error.saveFailed", detail) }
+    public func materialsItemsCount(_ count: Int) -> String {
+        String(format: text("materials.itemsCount"), count)
+    }
+    public var materialsRenameTitle: String { text("materials.renameTitle") }
+    public var materialsNamePlaceholder: String { text("materials.namePlaceholder") }
+    public var materialsNameField: String { text("materials.nameField") }
+    public var materialsCategoryLabel: String { text("materials.categoryLabel") }
+    public var materialsCategorySubmission: String { text("materials.category.submission") }
+    public var materialsCategoryTheory: String { text("materials.category.theory") }
+    public var materialsCategoryOther: String { text("materials.category.other") }
+    public var materialsFilterAll: String { text("materials.filter.all") }
+    public func materialsCategoryBadge(_ category: MaterialCategory) -> String {
+        switch category {
+        case .submission: return text("materials.categoryBadge.submission")
+        case .theory: return text("materials.categoryBadge.theory")
+        case .other: return text("materials.categoryBadge.other")
+        }
+    }
+    public var settingsData: String { text("settings.data") }
+    public var settingsDataHint: String { text("settings.dataHint") }
+    public var settingsExport: String { text("settings.export") }
+    public var settingsDeleteAll: String { text("settings.deleteAll") }
+    public var settingsDeleteConfirmTitle: String { text("settings.deleteConfirmTitle") }
+    public var settingsDeleteConfirmMessage: String { text("settings.deleteConfirmMessage") }
+    public var settingsDeleted: String { text("settings.deleted") }
+    public var settingsExported: String { text("settings.exported") }
+    public func settingsExportFailed(_ detail: String) -> String { format("settings.exportFailed", detail) }
+    public func settingsDeleteFailed(_ detail: String) -> String { format("settings.deleteFailed", detail) }
+    public var settingsLanguage: String { text("settings.language") }
+    public var settingsLanguageHint: String { text("settings.languageHint") }
+    public var settingsAppearance: String { text("settings.appearance") }
+    public var settingsPalette: String { text("settings.palette") }
+    public var appearanceSystem: String { text("settings.appearance.system") }
+    public var appearanceLight: String { text("settings.appearance.light") }
+    public var appearanceDark: String { text("settings.appearance.dark") }
+    public var paletteBlue: String { text("settings.palette.blue") }
+    public var paletteViolet: String { text("settings.palette.violet") }
+    public var palettePink: String { text("settings.palette.pink") }
+    public var paletteOrange: String { text("settings.palette.orange") }
+    public var paletteGreen: String { text("settings.palette.green") }
+    public var paletteGraphite: String { text("settings.palette.graphite") }
+
+    public func moduleDescription(_ module: AppModule) -> String {
+        switch module {
+        case .planner: return settingsPlannerDesc
+        case .focus: return settingsFocusDesc
+        case .notes: return settingsNotesDesc
+        case .materials: return settingsMaterialsDesc
+        }
     }
 }
