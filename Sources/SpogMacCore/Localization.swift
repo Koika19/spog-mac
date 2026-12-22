@@ -83,6 +83,50 @@ public enum Localization {
         "module.notes": "Notes",
         "module.materials": "Materials",
         "module.settings": "Settings",
+        "module.guide": "Guide",
+        "guide.title": "Guide",
+        "guide.subtitle": "What each module and command does.",
+        "guide.modules": "Modules",
+        "guide.commands": "Commands",
+        "guide.command": "Command",
+        "guide.shortcut": "Shortcut",
+        "guide.whatItDoes": "What it does",
+        "guide.customize": "Every shortcut can be changed or turned off in Settings → Commands.",
+        "guide.openSettings": "Customize shortcuts",
+        "guide.off": "Off",
+        "guide.tips": "Tips",
+        "guide.tip1": "Press ⌘1–⌘5 to jump between modules.",
+        "guide.tip2": "Drop a folder onto Materials to link it in one step.",
+        "guide.tip3": "A task can have a due time: an exam at 10:00 shows its time on Home.",
+        "guide.tip4": "Disabled modules are hidden and do not run.",
+        "command.openHome": "Go to Home",
+        "command.openPlanner": "Open planner",
+        "command.openFocus": "Open focus timer",
+        "command.openNotes": "Open notes",
+        "command.openMaterials": "Open materials",
+        "command.openSettings": "Open settings",
+        "command.newTask": "New task",
+        "command.newNote": "New note",
+        "command.toggleFocus": "Start or pause focus",
+        "command.openHomeDetails": "Overview of today's plan, deadlines, and modules.",
+        "command.openPlannerDetails": "Tasks, deadlines, and the class timetable.",
+        "command.openFocusDetails": "Open the focus timer with its current interval.",
+        "command.openNotesDetails": "Open local notes and the search field.",
+        "command.openMaterialsDetails": "Linked folders with labs, submissions, and theory prep.",
+        "command.openSettingsDetails": "Modules, appearance, data, and shortcuts.",
+        "command.newTaskDetails": "Opens the planner form for a new task.",
+        "command.newNoteDetails": "Creates a note and opens the editor.",
+        "command.toggleFocusDetails": "Starts or pauses the current focus session.",
+        "settings.shortcuts": "Commands",
+        "settings.shortcutsHint": "Choose your own key combinations. Turn all modifiers off to disable a shortcut.",
+        "settings.shortcut.key": "Key",
+        "settings.shortcut.modifiers": "Modifiers",
+        "settings.shortcutsReset": "Reset to defaults",
+        "settings.shortcutConflict": "This combination is already used by “%@”.",
+        "settings.shortcutInvalid": "Choose a key and at least one modifier.",
+        "settings.shortcutsResetDone": "Shortcuts reset to defaults.",
+        "settings.shortcutDisabled": "Off",
+        "settings.keyDisabled": "No key",
         "home.greeting": "Welcome to Spog",
         "home.subtitle": "Everything you need, in one calm place.",
         "home.upcoming": "Upcoming deadlines",
@@ -247,6 +291,32 @@ public enum Localization {
         "materials.copyPath": "Copy path",
         "materials.copied": "Path copied.",
         "settings.openFolder": "Show data folder",
+        "settings.exportBackup": "Export backup…",
+        "settings.importBackup": "Import backup…",
+        "settings.exportedBackup": "Backup exported. Open it on your iPhone to continue there.",
+        "settings.importConfirmTitle": "Replace planner data?",
+        "settings.importConfirmMessage": "The backup will replace the current planner and timetable on this Mac.",
+        "settings.imported": "Backup imported: %d tasks, %d classes.",
+        "settings.importFailed": "Import failed: %@",
+        "settings.importCancelled": "Import cancelled.",
+        "ios.title": "Spog",
+        "ios.tab.today": "Today",
+        "ios.tab.tasks": "Tasks",
+        "ios.tab.timetable": "Timetable",
+        "ios.tab.more": "More",
+        "ios.addTask": "New task",
+        "ios.editTask": "Edit task",
+        "ios.noTasks": "Nothing planned",
+        "ios.sync": "Move between Mac and iPhone",
+        "ios.syncHint": "Export a backup on one device and import it on the other. Automatic sync is not implemented yet.",
+        "ios.export": "Export backup",
+        "ios.import": "Import backup",
+        "ios.importConfirmTitle": "Replace data?",
+        "ios.importConfirmMessage": "The backup will replace the planner and timetable on this iPhone.",
+        "ios.storageWarning": "Could not read saved data: %@",
+        "ios.about": "About",
+        "ios.aboutText": "Spog keeps the planner and timetable on this device. No account, no network requests.",
+        "ios.focusOnMac": "The focus timer and notes are available in the Mac app.",
         "settings.appearance": "Appearance",
         "settings.palette": "Color palette",
         "settings.appearance.system": "System",
@@ -317,6 +387,50 @@ public enum Localization {
         "module.notes": "Заметки",
         "module.materials": "Материалы",
         "module.settings": "Настройки",
+        "module.guide": "Справка",
+        "guide.title": "Справка",
+        "guide.subtitle": "Что делает каждый модуль и команда.",
+        "guide.modules": "Модули",
+        "guide.commands": "Команды",
+        "guide.command": "Команда",
+        "guide.shortcut": "Сочетание",
+        "guide.whatItDoes": "Что делает",
+        "guide.customize": "Любое сочетание можно изменить или отключить в «Настройки → Команды».",
+        "guide.openSettings": "Настроить сочетания",
+        "guide.off": "Выкл.",
+        "guide.tips": "Подсказки",
+        "guide.tip1": "Нажимайте ⌘1–⌘5, чтобы переключаться между модулями.",
+        "guide.tip2": "Перетащите папку в «Материалы», чтобы подключить её за один шаг.",
+        "guide.tip3": "У задания может быть время: экзамен в 10:00 покажет время на главной.",
+        "guide.tip4": "Выключенные модули скрыты и не работают.",
+        "command.openHome": "Перейти на главную",
+        "command.openPlanner": "Открыть планер",
+        "command.openFocus": "Открыть таймер фокуса",
+        "command.openNotes": "Открыть заметки",
+        "command.openMaterials": "Открыть материалы",
+        "command.openSettings": "Открыть настройки",
+        "command.newTask": "Новое задание",
+        "command.newNote": "Новая заметка",
+        "command.toggleFocus": "Начать или поставить фокус на паузу",
+        "command.openHomeDetails": "Обзор плана на сегодня, дедлайнов и модулей.",
+        "command.openPlannerDetails": "Задания, дедлайны и расписание пар.",
+        "command.openFocusDetails": "Открыть таймер фокуса с текущим интервалом.",
+        "command.openNotesDetails": "Открыть локальные заметки и поиск.",
+        "command.openMaterialsDetails": "Подключённые папки с лабораторными, сдачей и теорией.",
+        "command.openSettingsDetails": "Модули, оформление, данные и сочетания клавиш.",
+        "command.newTaskDetails": "Открывает форму нового задания в планере.",
+        "command.newNoteDetails": "Создаёт заметку и открывает редактор.",
+        "command.toggleFocusDetails": "Запускает или ставит на паузу текущую сессию фокуса.",
+        "settings.shortcuts": "Команды",
+        "settings.shortcutsHint": "Выберите свои сочетания клавиш. Выключите все модификаторы, чтобы отключить сочетание.",
+        "settings.shortcut.key": "Клавиша",
+        "settings.shortcut.modifiers": "Модификаторы",
+        "settings.shortcutsReset": "Сбросить по умолчанию",
+        "settings.shortcutConflict": "Это сочетание уже занято: «%@».",
+        "settings.shortcutInvalid": "Выберите клавишу и хотя бы один модификатор.",
+        "settings.shortcutsResetDone": "Сочетания сброшены по умолчанию.",
+        "settings.shortcutDisabled": "Выкл.",
+        "settings.keyDisabled": "Без клавиши",
         "home.greeting": "Добро пожаловать в Spog",
         "home.subtitle": "Всё нужное — в одном спокойном месте.",
         "home.upcoming": "Ближайшие сроки",
@@ -481,6 +595,32 @@ public enum Localization {
         "materials.copyPath": "Скопировать путь",
         "materials.copied": "Путь скопирован.",
         "settings.openFolder": "Показать папку данных",
+        "settings.exportBackup": "Экспортировать резервную копию…",
+        "settings.importBackup": "Импортировать резервную копию…",
+        "settings.exportedBackup": "Копия экспортирована. Откройте её на iPhone, чтобы продолжить там.",
+        "settings.importConfirmTitle": "Заменить данные планера?",
+        "settings.importConfirmMessage": "Резервная копия заменит текущий планер и расписание на этом Mac.",
+        "settings.imported": "Копия импортирована: заданий — %d, пар — %d.",
+        "settings.importFailed": "Не удалось импортировать: %@",
+        "settings.importCancelled": "Импорт отменён.",
+        "ios.title": "Spog",
+        "ios.tab.today": "Сегодня",
+        "ios.tab.tasks": "Задания",
+        "ios.tab.timetable": "Расписание",
+        "ios.tab.more": "Ещё",
+        "ios.addTask": "Новое задание",
+        "ios.editTask": "Изменить задание",
+        "ios.noTasks": "Ничего не запланировано",
+        "ios.sync": "Перенос между Mac и iPhone",
+        "ios.syncHint": "Экспортируйте резервную копию на одном устройстве и импортируйте на другом. Автоматическая синхронизация пока не реализована.",
+        "ios.export": "Экспортировать копию",
+        "ios.import": "Импортировать копию",
+        "ios.importConfirmTitle": "Заменить данные?",
+        "ios.importConfirmMessage": "Резервная копия заменит планер и расписание на этом iPhone.",
+        "ios.storageWarning": "Не удалось прочитать сохранённые данные: %@",
+        "ios.about": "О приложении",
+        "ios.aboutText": "Spog хранит планер и расписание на этом устройстве. Без аккаунта и сетевых запросов.",
+        "ios.focusOnMac": "Таймер фокуса и заметки доступны в приложении для Mac.",
         "settings.appearance": "Оформление",
         "settings.palette": "Цветовая гамма",
         "settings.appearance.system": "Как в системе",
@@ -607,6 +747,52 @@ public struct PlannerStrings: Equatable {
     public var moduleNotes: String { text("module.notes") }
     public var moduleMaterials: String { text("module.materials") }
     public var moduleSettings: String { text("module.settings") }
+    public var moduleGuide: String { text("module.guide") }
+    public var guideTitle: String { text("guide.title") }
+    public var guideSubtitle: String { text("guide.subtitle") }
+    public var guideModules: String { text("guide.modules") }
+    public var guideCommands: String { text("guide.commands") }
+    public var guideCommand: String { text("guide.command") }
+    public var guideShortcut: String { text("guide.shortcut") }
+    public var guideWhatItDoes: String { text("guide.whatItDoes") }
+    public var guideCustomize: String { text("guide.customize") }
+    public var guideOpenSettings: String { text("guide.openSettings") }
+    public var guideOff: String { text("guide.off") }
+    public var guideTips: String { text("guide.tips") }
+    public var guideTip1: String { text("guide.tip1") }
+    public var guideTip2: String { text("guide.tip2") }
+    public var guideTip3: String { text("guide.tip3") }
+    public var guideTip4: String { text("guide.tip4") }
+    public var commandOpenHome: String { text("command.openHome") }
+    public var commandOpenPlanner: String { text("command.openPlanner") }
+    public var commandOpenFocus: String { text("command.openFocus") }
+    public var commandOpenNotes: String { text("command.openNotes") }
+    public var commandOpenMaterials: String { text("command.openMaterials") }
+    public var commandOpenSettings: String { text("command.openSettings") }
+    public var commandNewTask: String { text("command.newTask") }
+    public var commandNewNote: String { text("command.newNote") }
+    public var commandToggleFocus: String { text("command.toggleFocus") }
+    public var commandOpenHomeDetails: String { text("command.openHomeDetails") }
+    public var commandOpenPlannerDetails: String { text("command.openPlannerDetails") }
+    public var commandOpenFocusDetails: String { text("command.openFocusDetails") }
+    public var commandOpenNotesDetails: String { text("command.openNotesDetails") }
+    public var commandOpenMaterialsDetails: String { text("command.openMaterialsDetails") }
+    public var commandOpenSettingsDetails: String { text("command.openSettingsDetails") }
+    public var commandNewTaskDetails: String { text("command.newTaskDetails") }
+    public var commandNewNoteDetails: String { text("command.newNoteDetails") }
+    public var commandToggleFocusDetails: String { text("command.toggleFocusDetails") }
+    public var settingsShortcuts: String { text("settings.shortcuts") }
+    public var settingsShortcutsHint: String { text("settings.shortcutsHint") }
+    public var settingsShortcutKey: String { text("settings.shortcut.key") }
+    public var settingsShortcutModifiers: String { text("settings.shortcut.modifiers") }
+    public var settingsShortcutsReset: String { text("settings.shortcutsReset") }
+    public func settingsShortcutConflict(_ title: String) -> String {
+        format("settings.shortcutConflict", title)
+    }
+    public var settingsShortcutInvalid: String { text("settings.shortcutInvalid") }
+    public var settingsShortcutsResetDone: String { text("settings.shortcutsResetDone") }
+    public var settingsShortcutDisabled: String { text("settings.shortcutDisabled") }
+    public var settingsKeyDisabled: String { text("settings.keyDisabled") }
     public var homeGreeting: String { text("home.greeting") }
     public var homeSubtitle: String { text("home.subtitle") }
     public var homeUpcoming: String { text("home.upcoming") }
@@ -798,6 +984,34 @@ public struct PlannerStrings: Equatable {
     public var materialsCopyPath: String { text("materials.copyPath") }
     public var materialsCopied: String { text("materials.copied") }
     public var settingsOpenFolder: String { text("settings.openFolder") }
+    public var settingsExportBackup: String { text("settings.exportBackup") }
+    public var settingsImportBackup: String { text("settings.importBackup") }
+    public var settingsExportedBackup: String { text("settings.exportedBackup") }
+    public var settingsImportConfirmTitle: String { text("settings.importConfirmTitle") }
+    public var settingsImportConfirmMessage: String { text("settings.importConfirmMessage") }
+    public func settingsImported(tasks: Int, classes: Int) -> String {
+        String(format: text("settings.imported"), tasks, classes)
+    }
+    public func settingsImportFailed(_ detail: String) -> String { format("settings.importFailed", detail) }
+    public var settingsImportCancelled: String { text("settings.importCancelled") }
+    public var iosTitle: String { text("ios.title") }
+    public var iosTabToday: String { text("ios.tab.today") }
+    public var iosTabTasks: String { text("ios.tab.tasks") }
+    public var iosTabTimetable: String { text("ios.tab.timetable") }
+    public var iosTabMore: String { text("ios.tab.more") }
+    public var iosAddTask: String { text("ios.addTask") }
+    public var iosEditTask: String { text("ios.editTask") }
+    public var iosNoTasks: String { text("ios.noTasks") }
+    public var iosSync: String { text("ios.sync") }
+    public var iosSyncHint: String { text("ios.syncHint") }
+    public var iosExport: String { text("ios.export") }
+    public var iosImport: String { text("ios.import") }
+    public var iosImportConfirmTitle: String { text("ios.importConfirmTitle") }
+    public var iosImportConfirmMessage: String { text("ios.importConfirmMessage") }
+    public func iosStorageWarning(_ detail: String) -> String { format("ios.storageWarning", detail) }
+    public var iosAbout: String { text("ios.about") }
+    public var iosAboutText: String { text("ios.aboutText") }
+    public var iosFocusOnMac: String { text("ios.focusOnMac") }
     public var settingsAppearance: String { text("settings.appearance") }
     public var settingsPalette: String { text("settings.palette") }
     public var appearanceSystem: String { text("settings.appearance.system") }

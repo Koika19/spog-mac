@@ -312,6 +312,131 @@ final class ModulesTests: XCTestCase {
         XCTAssertEqual(planner.overdueTasks(from: day, calendar: calendar).map(\.title), ["Отчёт"])
     }
 
+    // MARK: - Backup between Mac and iOS
+
+    func testBackupRoundTripPreservesPlannerAndSchedule() throws {
+        var planner = SemesterPlanner(semesterName: "Осень 2026")
+        try planner.addTaskValidated(StudyTask(
+            course: "Матанализ",
+            title: "Экзамен",
+            kind: .exam,
+            dueDate: Date(timeIntervalSince1970: 1_800_000_000),
+            status: .inProgress
+        ))
+        try planner.addTaskValidated(StudyTask(
+            course: "Физика",
+            title: "Лаба №3",
+            kind: .test,
+            dueDate: Date(timeIntervalSince1970: 1_800_100_000)
+        ))
+        var schedule = ClassSchedule()
+        try schedule.addValidated(ClassMeeting(
+            course: "Матанализ",
+            room: "301",
+            weekday: .tuesday,
+            startMinutes: 9 * 60,
+            endMinutes: 10 * 60 + 30,
+            note: "Семинар"
+        ))
+
+        let backup = SpogBackup(
+            exportedAt: Date(timeIntervalSince1970: 1_799_000_000),
+            planner: planner,
+            schedule: schedule
+        )
+        let data = try SpogBackupStore.data(for: backup)
+        XCTAssertTrue(String(data: data, encoding: .utf8)?.contains("\"version\"") ?? false)
+        let restored = try SpogBackupStore.backup(from: data)
+        XCTAssertEqual(restored, backup)
+        XCTAssertEqual(restored.planner.tasks.count, 2)
+        XCTAssertEqual(restored.planner.tasks.first?.status, .inProgress)
+        XCTAssertEqual(restored.schedule.meetings.first?.room, "301")
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spog-backup-\(UUID().uuidString)/backup.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        try SpogBackupStore.write(backup, to: url)
+        XCTAssertEqual(try SpogBackupStore.read(from: url), backup)
+    }
+
+    func testBackupRejectsUnsupportedVersionAndInvalidData() throws {
+        let future = SpogBackup(
+            version: SpogBackup.currentVersion + 1,
+            planner: SemesterPlanner(semesterName: "Семестр")
+        )
+        let futureData = try SpogBackupStore.data(for: future)
+        XCTAssertThrowsError(try SpogBackupStore.backup(from: futureData)) { error in
+            XCTAssertEqual(error as? SpogBackupError, .unsupportedVersion(future.version))
+        }
+        XCTAssertThrowsError(try SpogBackupStore.backup(from: Data("not json".utf8)))
+        XCTAssertEqual(SpogBackupStore.suggestedFileName(date: Date(timeIntervalSince1970: 0)).hasPrefix("spog-planner-"), true)
+    }
+
+    // MARK: - Commands and shortcuts
+
+    func testShortcutDisplayAndDefaults() {
+        let binding = ShortcutBinding(key: "N", modifiers: [.command, .shift])
+        XCTAssertEqual(binding.key, "n")
+        XCTAssertEqual(binding.display, "⇧⌘N")
+        XCTAssertTrue(binding.isUsable)
+        XCTAssertFalse(ShortcutBinding(key: "n", modifiers: []).isUsable)
+        XCTAssertEqual(ShortcutBinding(key: "n", modifiers: []).display, "")
+
+        let settings = ShortcutSettings()
+        XCTAssertEqual(settings.binding(for: .openHome)?.display, "⌘1")
+        XCTAssertEqual(settings.binding(for: .openSettings)?.display, "⌘,")
+        XCTAssertEqual(settings.binding(for: .newNote)?.display, "⇧⌘N")
+        XCTAssertEqual(settings.binding(for: .toggleFocus)?.display, "⇧⌘F")
+        for command in AppCommand.allCases {
+            XCTAssertNotNil(settings.binding(for: command), "Missing default shortcut for \(command)")
+        }
+    }
+
+    func testShortcutConflictDetectionAndEditing() {
+        var shortcuts = ShortcutSettings()
+        let candidate = ShortcutBinding(key: "1", modifiers: [.command])
+        XCTAssertEqual(shortcuts.command(using: candidate, excluding: .openPlanner), .openHome)
+        XCTAssertNil(shortcuts.command(using: candidate, excluding: .openHome))
+
+        shortcuts.set(nil, for: .newTask)
+        XCTAssertNil(shortcuts.binding(for: .newTask))
+
+        let custom = ShortcutBinding(key: "t", modifiers: [.command, .option])
+        shortcuts.set(custom, for: .newTask)
+        XCTAssertEqual(shortcuts.binding(for: .newTask), custom)
+
+        shortcuts.resetToDefaults()
+        XCTAssertEqual(shortcuts.binding(for: .newTask)?.display, "⌘N")
+
+        var defaultsMissing: [String: ShortcutBinding] = [:]
+        defaultsMissing[AppCommand.openNotes.rawValue] = ShortcutBinding(key: "l", modifiers: [.command])
+        let decoded = ShortcutSettings(bindings: defaultsMissing)
+        // Only explicitly stored bindings survive decoding; absent commands have no shortcut.
+        XCTAssertEqual(decoded.binding(for: .openNotes)?.display, "⌘L")
+        XCTAssertNil(decoded.binding(for: .openHome))
+    }
+
+    func testAppSettingsPersistCustomShortcuts() throws {
+        var settings = AppSettings()
+        let custom = ShortcutBinding(key: "k", modifiers: [.command, .shift])
+        settings.shortcuts.set(custom, for: .openSettings)
+        settings.shortcuts.set(nil, for: .openMaterials)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spog-settings-shortcuts-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try AppSettingsStore.save(settings, to: url)
+        let loaded = AppSettingsStore.load(from: url)
+        XCTAssertEqual(loaded.shortcuts.binding(for: .openSettings), custom)
+        XCTAssertNil(loaded.shortcuts.binding(for: .openMaterials))
+        XCTAssertEqual(loaded.shortcuts.binding(for: .openHome)?.display, "⌘1")
+
+        XCTAssertEqual(AppCommand.newNote.title(for: .ru), "Новая заметка")
+        XCTAssertEqual(AppCommand.toggleFocus.details(for: .en), "Starts or pauses the current focus session.")
+        XCTAssertEqual(PlannerStrings(language: .ru).guideTitle, "Справка")
+        XCTAssertEqual(PlannerStrings(language: .en).settingsShortcutsReset, "Reset to defaults")
+    }
+
     func testLocalizationForNewModules() {
         let ru = PlannerStrings(language: .ru)
         let en = PlannerStrings(language: .en)

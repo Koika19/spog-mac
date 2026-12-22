@@ -106,17 +106,20 @@ public struct AppSettings: Codable, Equatable {
     public var focus: FocusSettings
     public var appearance: AppearanceMode
     public var accentPalette: AccentPalette
+    public var shortcuts: ShortcutSettings
 
     public init(
         enabledModules: [AppModule] = AppModule.allCases,
         focus: FocusSettings = FocusSettings(),
         appearance: AppearanceMode = .system,
-        accentPalette: AccentPalette = .blue
+        accentPalette: AccentPalette = .blue,
+        shortcuts: ShortcutSettings = ShortcutSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
         self.appearance = appearance
         self.accentPalette = accentPalette
+        self.shortcuts = shortcuts
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -139,7 +142,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette
+        case enabledModules, focus, appearance, accentPalette, shortcuts
     }
 
     public init(from decoder: Decoder) throws {
@@ -148,7 +151,14 @@ public struct AppSettings: Codable, Equatable {
         let focus = try container.decodeIfPresent(FocusSettings.self, forKey: .focus) ?? FocusSettings()
         let appearance = try container.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? .system
         let palette = try container.decodeIfPresent(AccentPalette.self, forKey: .accentPalette) ?? .blue
-        self.init(enabledModules: modules, focus: focus, appearance: appearance, accentPalette: palette)
+        let shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? ShortcutSettings()
+        self.init(
+            enabledModules: modules,
+            focus: focus,
+            appearance: appearance,
+            accentPalette: palette,
+            shortcuts: shortcuts
+        )
     }
 }
 

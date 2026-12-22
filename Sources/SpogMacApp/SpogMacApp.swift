@@ -17,6 +17,7 @@ private enum AppSection: Hashable {
     case notes
     case materials
     case settings
+    case guide
 }
 
 private enum PlannerTab: Hashable {
@@ -110,6 +111,7 @@ struct SpogMacApp: App {
     @State private var settingsMessage: String?
     @State private var settingsIsError = false
     @State private var confirmDeleteAll = false
+    @State private var pendingImportBackup: SpogBackup?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let canSaveToStorage: Bool
@@ -312,6 +314,24 @@ struct SpogMacApp: App {
                 Text(strings.scheduleDeleteConfirmMessage(meeting.course))
             }
             .alert(
+                strings.settingsImportConfirmTitle,
+                isPresented: Binding(
+                    get: { pendingImportBackup != nil },
+                    set: { if !$0 { pendingImportBackup = nil } }
+                ),
+                presenting: pendingImportBackup
+            ) { backup in
+                Button(strings.settingsImportBackup) {
+                    pendingImportBackup = nil
+                    importBackup(backup)
+                }
+                Button(strings.cancelButton, role: .cancel) {
+                    pendingImportBackup = nil
+                }
+            } message: { _ in
+                Text(strings.settingsImportConfirmMessage)
+            }
+            .alert(
                 strings.settingsDeleteConfirmTitle,
                 isPresented: $confirmDeleteAll
             ) {
@@ -331,23 +351,88 @@ struct SpogMacApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandMenu(strings.sectionMenu) {
-                sectionCommand(.home, title: strings.moduleHome, key: "1")
-                sectionCommand(.planner, title: strings.modulePlanner, key: "2", module: .planner)
-                sectionCommand(.focus, title: strings.moduleFocus, key: "3", module: .focus)
-                sectionCommand(.notes, title: strings.moduleNotes, key: "4", module: .notes)
-                sectionCommand(.materials, title: strings.moduleMaterials, key: "5", module: .materials)
+                commandButton(.openHome, title: strings.moduleHome)
+                commandButton(.openPlanner, title: strings.modulePlanner, module: .planner)
+                commandButton(.openFocus, title: strings.moduleFocus, module: .focus)
+                commandButton(.openNotes, title: strings.moduleNotes, module: .notes)
+                commandButton(.openMaterials, title: strings.moduleMaterials, module: .materials)
                 Divider()
-                sectionCommand(.settings, title: strings.moduleSettings, key: ",")
+                commandButton(.newTask, title: strings.commandNewTask, module: .planner)
+                commandButton(.newNote, title: strings.commandNewNote, module: .notes)
+                commandButton(.toggleFocus, title: strings.commandToggleFocus, module: .focus)
+                Divider()
+                commandButton(.openSettings, title: strings.moduleSettings)
+            }
+            CommandGroup(replacing: .help) {
+                Button(strings.moduleGuide) {
+                    selectedSection = .guide
+                }
             }
         }
     }
 
-    private func sectionCommand(_ section: AppSection, title: String, key: KeyEquivalent, module: AppModule? = nil) -> some View {
-        Button(title) {
-            selectedSection = section
+    @ViewBuilder
+    private func commandButton(_ command: AppCommand, title: String, module: AppModule? = nil) -> some View {
+        let button = Button(title) {
+            perform(command)
         }
-        .keyboardShortcut(key, modifiers: .command)
         .disabled(module.map { !settings.isEnabled($0) } ?? false)
+
+        if let binding = settings.shortcuts.binding(for: command) {
+            button.keyboardShortcut(keyEquivalent(for: binding), modifiers: eventModifiers(for: binding))
+        } else {
+            button
+        }
+    }
+
+    private func keyEquivalent(for binding: ShortcutBinding) -> KeyEquivalent {
+        if let character = binding.key.first, binding.key.count == 1 {
+            return KeyEquivalent(character)
+        }
+        return KeyEquivalent(Character(" "))
+    }
+
+    private func eventModifiers(for binding: ShortcutBinding) -> EventModifiers {
+        var modifiers: EventModifiers = []
+        for modifier in binding.modifiers {
+            switch modifier {
+            case .command: modifiers.insert(.command)
+            case .option: modifiers.insert(.option)
+            case .control: modifiers.insert(.control)
+            case .shift: modifiers.insert(.shift)
+            }
+        }
+        return modifiers
+    }
+
+    private func perform(_ command: AppCommand) {
+        switch command {
+        case .openHome:
+            selectedSection = .home
+        case .openPlanner:
+            selectedSection = .planner
+        case .openFocus:
+            selectedSection = .focus
+        case .openNotes:
+            selectedSection = .notes
+        case .openMaterials:
+            selectedSection = .materials
+        case .openSettings:
+            selectedSection = .settings
+        case .newTask:
+            plannerTab = .tasks
+            selectedSection = .planner
+        case .newNote:
+            selectedSection = .notes
+            createNote()
+        case .toggleFocus:
+            selectedSection = .focus
+            if focusSession.isRunning {
+                focusSession.pause()
+            } else {
+                focusSession.start()
+            }
+        }
     }
 
     @State private var materialPendingRemoval: MaterialFolder?
@@ -373,6 +458,7 @@ struct SpogMacApp: App {
             }
 
             Section {
+                sidebarRow(.guide, title: strings.moduleGuide, icon: "questionmark.circle")
                 sidebarRow(.settings, title: strings.moduleSettings, icon: "gearshape")
             }
         }
@@ -417,6 +503,8 @@ struct SpogMacApp: App {
             }
         case .settings:
             settingsView
+        case .guide:
+            guideView
         }
     }
 
@@ -2079,6 +2167,98 @@ struct SpogMacApp: App {
 
     // MARK: - Settings
 
+    private var guideView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                pageHeader(strings.guideTitle, subtitle: strings.guideSubtitle)
+
+                settingsCard(title: strings.guideModules) {
+                    ForEach(AppModule.allCases, id: \.self) { module in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: module.guideIconName)
+                                .foregroundStyle(accentColor)
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(module.displayTitle(for: language))
+                                        .font(.subheadline.weight(.medium))
+                                    if !settings.isEnabled(module) {
+                                        Text(strings.settingsShortcutDisabled)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(.quaternary, in: Capsule())
+                                    }
+                                }
+                                Text(strings.moduleDescription(module))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if module != AppModule.allCases.last {
+                            Divider()
+                        }
+                    }
+                }
+
+                settingsCard(title: strings.guideCommands) {
+                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
+                        GridRow {
+                            Text(strings.guideCommand)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text(strings.guideShortcut)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text(strings.guideWhatItDoes)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        Divider()
+                        ForEach(AppCommand.allCases, id: \.self) { command in
+                            GridRow(alignment: .top) {
+                                Text(command.title(for: language))
+                                    .font(.subheadline.weight(.medium))
+                                Text(settings.shortcuts.binding(for: command)?.display ?? strings.guideOff)
+                                    .font(.subheadline.monospaced())
+                                    .foregroundStyle(settings.shortcuts.binding(for: command) == nil ? .secondary : .primary)
+                                Text(command.details(for: language))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+
+                    HStack {
+                        Text(strings.guideCustomize)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button(strings.guideOpenSettings) {
+                            selectedSection = .settings
+                        }
+                    }
+                }
+
+                settingsCard(title: strings.guideTips) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(strings.guideTip1, systemImage: "keyboard")
+                        Label(strings.guideTip2, systemImage: "folder.badge.plus")
+                        Label(strings.guideTip3, systemImage: "clock")
+                        Label(strings.guideTip4, systemImage: "power")
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .padding(28)
+            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
     private var settingsView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
@@ -2150,6 +2330,48 @@ struct SpogMacApp: App {
                     }
                 }
 
+                settingsCard(title: strings.settingsShortcuts) {
+                    Text(strings.settingsShortcutsHint)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    ForEach(AppCommand.allCases, id: \.self) { command in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .center, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(command.title(for: language))
+                                        .font(.subheadline.weight(.medium))
+                                    Text(command.details(for: language))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                                Spacer(minLength: 8)
+                                ShortcutEditor(
+                                    strings: strings,
+                                    current: settings.shortcuts.binding(for: command),
+                                    onCommit: { binding in
+                                        setShortcut(binding, for: command)
+                                    }
+                                )
+                            }
+                        }
+                        if command != AppCommand.allCases.last {
+                            Divider()
+                        }
+                    }
+
+                    HStack {
+                        Spacer()
+                        Button(strings.settingsShortcutsReset) {
+                            settings.shortcuts.resetToDefaults()
+                            settingsIsError = false
+                            settingsMessage = strings.settingsShortcutsResetDone
+                            saveSettings()
+                        }
+                    }
+                }
+
                 settingsCard(title: strings.settingsLanguage) {
                     Text(strings.settingsLanguageHint)
                         .font(.subheadline)
@@ -2163,6 +2385,12 @@ struct SpogMacApp: App {
                     HStack(spacing: 10) {
                         Button(strings.settingsExport) {
                             exportPlanner()
+                        }
+                        Button(strings.settingsExportBackup) {
+                            exportBackup()
+                        }
+                        Button(strings.settingsImportBackup) {
+                            chooseImportBackup()
                         }
                         Button(strings.settingsOpenFolder) {
                             openDataFolder()
@@ -2212,6 +2440,23 @@ struct SpogMacApp: App {
         }
     }
 
+    private func setShortcut(_ binding: ShortcutBinding?, for command: AppCommand) {
+        if let binding {
+            if !binding.isUsable {
+                settings.shortcuts.set(nil, for: command)
+                saveSettings()
+                return
+            }
+            if let other = settings.shortcuts.command(using: binding, excluding: command) {
+                settingsIsError = true
+                settingsMessage = strings.settingsShortcutConflict(other.title(for: language))
+                return
+            }
+        }
+        settings.shortcuts.set(binding, for: command)
+        saveSettings()
+    }
+
     private func saveSettings() {
         do {
             try AppSettingsStore.save(settings, to: settingsURL)
@@ -2244,6 +2489,55 @@ struct SpogMacApp: App {
             settingsIsError = true
             settingsMessage = strings.settingsExportFailed(error.localizedDescription)
         }
+    }
+
+    private func exportBackup() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = SpogBackupStore.suggestedFileName()
+        panel.allowedContentTypes = [.json]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let backup = SpogBackup(planner: planner, schedule: schedule)
+            try SpogBackupStore.write(backup, to: url)
+            settingsIsError = false
+            settingsMessage = strings.settingsExportedBackup
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsExportFailed(error.localizedDescription)
+        }
+    }
+
+    private func chooseImportBackup() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let backup = try SpogBackupStore.read(from: url)
+            pendingImportBackup = backup
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsImportFailed(error.localizedDescription)
+        }
+    }
+
+    private func importBackup(_ backup: SpogBackup) {
+        guard canSaveToStorage else {
+            settingsIsError = true
+            settingsMessage = strings.saveBlockedError
+            return
+        }
+        planner = backup.planner
+        schedule = backup.schedule
+        selectedFilter = .next7
+        plannerSearch = ""
+        savePlanner()
+        saveSchedule()
+        settingsIsError = false
+        settingsMessage = strings.settingsImported(tasks: planner.tasks.count, classes: schedule.meetings.count)
     }
 
     private func deleteAllData() {
@@ -2567,6 +2861,87 @@ private struct EditTaskSheet: View {
     }
 }
 
+// MARK: - Shortcut editor
+
+private struct ShortcutEditor: View {
+    let strings: PlannerStrings
+    let current: ShortcutBinding?
+    let onCommit: (ShortcutBinding?) -> Void
+
+    @State private var key: String
+    @State private var modifiers: Set<ShortcutModifier>
+
+    private static let availableKeys: [String] = {
+        let letters = (UnicodeScalar("a").value...UnicodeScalar("z").value).compactMap { String(UnicodeScalar($0) ?? "a") }
+        let digits = (0...9).map(String.init)
+        return letters + digits + [",", ".", "/", "-", "=", "[", "]"]
+    }()
+
+    init(strings: PlannerStrings, current: ShortcutBinding?, onCommit: @escaping (ShortcutBinding?) -> Void) {
+        self.strings = strings
+        self.current = current
+        self.onCommit = onCommit
+        _key = State(initialValue: current?.key ?? "")
+        _modifiers = State(initialValue: current?.modifiers ?? [.command])
+    }
+
+    private var preview: String {
+        let binding = ShortcutBinding(key: key, modifiers: modifiers)
+        return binding.isUsable ? binding.display : strings.settingsShortcutDisabled
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Picker("", selection: $key) {
+                Text(strings.settingsKeyDisabled).tag("")
+                ForEach(Self.availableKeys, id: \.self) { item in
+                    Text(item.uppercased()).tag(item)
+                }
+            }
+            .labelsHidden()
+            .frame(width: 76)
+
+            ForEach(ShortcutModifier.allCases, id: \.self) { modifier in
+                Button {
+                    if modifiers.contains(modifier) {
+                        modifiers.remove(modifier)
+                    } else {
+                        modifiers.insert(modifier)
+                    }
+                } label: {
+                    Text(modifier.symbol)
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 22, height: 20)
+                        .foregroundStyle(modifiers.contains(modifier) ? .primary : .secondary)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(Color.primary.opacity(modifiers.contains(modifier) ? 0.12 : 0.04))
+                        )
+                }
+                .buttonStyle(.plain)
+                .help(modifier.symbol)
+            }
+
+            Text(preview)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
+                .frame(width: 62, alignment: .leading)
+        }
+        .onChange(of: key) { _ in commit() }
+        .onChange(of: modifiers) { _ in commit() }
+    }
+
+    private func commit() {
+        let binding = ShortcutBinding(key: key, modifiers: modifiers)
+        guard binding.isUsable else {
+            onCommit(nil)
+            return
+        }
+        guard binding != current else { return }
+        onCommit(binding)
+    }
+}
+
 // MARK: - Rename material sheet
 
 private struct RenameMaterialSheet: View {
@@ -2633,6 +3008,17 @@ private extension TaskStatus {
         case .pending: return .orange
         case .inProgress: return .blue
         case .done: return .green
+        }
+    }
+}
+
+private extension AppModule {
+    var guideIconName: String {
+        switch self {
+        case .planner: return "graduationcap"
+        case .focus: return "timer"
+        case .notes: return "note.text"
+        case .materials: return "folder"
         }
     }
 }
