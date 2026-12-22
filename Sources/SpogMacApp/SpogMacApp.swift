@@ -55,6 +55,8 @@ struct SpogMacApp: App {
     @State private var showAllTasks = false
     @State private var statusMessage: String?
     @State private var isError = false
+    @State private var editingTask: StudyTask?
+    @State private var taskPendingDeletion: StudyTask?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let canSaveToStorage: Bool
     private let language: AppLanguage
@@ -111,6 +113,36 @@ struct SpogMacApp: App {
             }
             .preferredColorScheme(.dark)
             .frame(minWidth: 900, minHeight: 580)
+            .sheet(item: $editingTask) { task in
+                EditTaskSheet(
+                    task: task,
+                    language: language,
+                    strings: strings,
+                    onSave: { updated in
+                        editingTask = nil
+                        updateTask(updated)
+                    },
+                    onCancel: { editingTask = nil }
+                )
+            }
+            .alert(
+                strings.deleteConfirmTitle,
+                isPresented: Binding(
+                    get: { taskPendingDeletion != nil },
+                    set: { if !$0 { taskPendingDeletion = nil } }
+                ),
+                presenting: taskPendingDeletion
+            ) { task in
+                Button(strings.deleteButton, role: .destructive) {
+                    taskPendingDeletion = nil
+                    deleteTask(task)
+                }
+                Button(strings.cancelButton, role: .cancel) {
+                    taskPendingDeletion = nil
+                }
+            } message: { task in
+                Text(strings.deleteConfirmMessage(course: task.course, title: task.title))
+            }
         }
         .defaultSize(width: 1060, height: 700)
         .defaultPosition(.center)
@@ -444,11 +476,14 @@ struct SpogMacApp: App {
                             task: task,
                             language: language,
                             strings: strings,
-                            canEdit: canSaveToStorage
-                        ) { newStatus in
-                            planner.setStatus(taskID: task.id, status: newStatus)
-                            savePlanner()
-                        }
+                            canEdit: canSaveToStorage,
+                            onStatusChange: { newStatus in
+                                planner.setStatus(taskID: task.id, status: newStatus)
+                                savePlanner()
+                            },
+                            onEdit: { editingTask = task },
+                            onDelete: { taskPendingDeletion = task }
+                        )
                     }
                 }
                 .padding(.bottom, 8)
@@ -482,6 +517,45 @@ struct SpogMacApp: App {
         } catch {
             isError = true
             statusMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private func updateTask(_ task: StudyTask) {
+        do {
+            try planner.updateTaskValidated(task)
+            withAnimation(listAnimation) {
+                isError = false
+                statusMessage = strings.updatedMessage(course: task.course, title: task.title)
+                savePlanner()
+            }
+        } catch AddTaskError.emptyCourse {
+            isError = true
+            statusMessage = strings.emptyCourseError
+        } catch AddTaskError.emptyTitle {
+            isError = true
+            statusMessage = strings.emptyTitleError
+        } catch AddTaskError.duplicate {
+            isError = true
+            statusMessage = strings.duplicateError
+        } catch AddTaskError.notFound {
+            isError = true
+            statusMessage = strings.notFoundError
+        } catch {
+            isError = true
+            statusMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private func deleteTask(_ task: StudyTask) {
+        guard planner.removeTask(taskID: task.id) else {
+            isError = true
+            statusMessage = strings.notFoundError
+            return
+        }
+        withAnimation(listAnimation) {
+            isError = false
+            statusMessage = strings.deletedMessage(course: task.course, title: task.title)
+            savePlanner()
         }
     }
 
@@ -658,6 +732,8 @@ private struct TaskRow: View {
     let strings: PlannerStrings
     let canEdit: Bool
     let onStatusChange: (TaskStatus) -> Void
+    let onEdit: () -> Void
+    let onDelete: () -> Void
 
     var body: some View {
         HStack(spacing: 13) {
@@ -726,6 +802,30 @@ private struct TaskRow: View {
             .fixedSize()
             .disabled(!canEdit)
             .opacity(canEdit ? 1 : 0.5)
+
+            HStack(spacing: 2) {
+                Button(action: onEdit) {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(SpogTheme.muted)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Color.white.opacity(0.05)))
+                }
+                .buttonStyle(.plain)
+                .help(strings.editButton)
+
+                Button(action: onDelete) {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color(red: 1.0, green: 0.55, blue: 0.55))
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Color.red.opacity(0.08)))
+                }
+                .buttonStyle(.plain)
+                .help(strings.deleteButton)
+            }
+            .disabled(!canEdit)
+            .opacity(canEdit ? 1 : 0.5)
         }
         .padding(.horizontal, 13)
         .padding(.vertical, 11)
@@ -736,6 +836,180 @@ private struct TaskRow: View {
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(SpogTheme.border, lineWidth: 1)
+        )
+    }
+}
+
+private struct EditTaskSheet: View {
+    let task: StudyTask
+    let language: AppLanguage
+    let strings: PlannerStrings
+    let onSave: (StudyTask) -> Void
+    let onCancel: () -> Void
+
+    @State private var course: String
+    @State private var title: String
+    @State private var kind: AssessmentKind
+    @State private var dueDate: Date
+
+    init(
+        task: StudyTask,
+        language: AppLanguage,
+        strings: PlannerStrings,
+        onSave: @escaping (StudyTask) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        self.task = task
+        self.language = language
+        self.strings = strings
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _course = State(initialValue: task.course)
+        _title = State(initialValue: task.title)
+        _kind = State(initialValue: task.kind)
+        _dueDate = State(initialValue: task.dueDate)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(task.kind.tint.opacity(0.18))
+                    Image(systemName: "pencil")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(task.kind.tint)
+                }
+                .frame(width: 36, height: 36)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(strings.editButton)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundStyle(SpogTheme.text)
+                    Text(task.course)
+                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .foregroundStyle(SpogTheme.muted)
+                        .lineLimit(1)
+                }
+            }
+
+            VStack(spacing: 12) {
+                LabeledField(icon: "book.closed.fill", label: strings.courseField) {
+                    TextField(strings.coursePlaceholder, text: $course)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(SpogTheme.text)
+                }
+
+                LabeledField(icon: "checklist", label: strings.taskField) {
+                    TextField(strings.taskPlaceholder, text: $title)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .foregroundStyle(SpogTheme.text)
+                        .onSubmit(save)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(strings.typePicker.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .tracking(1.1)
+                    .foregroundStyle(SpogTheme.faint)
+
+                HStack(spacing: 6) {
+                    ForEach(AssessmentKind.allCases, id: \.self) { item in
+                        KindButton(
+                            title: item.displayTitle(for: language),
+                            icon: item.iconName,
+                            tint: item.tint,
+                            isSelected: kind == item
+                        ) {
+                            kind = item
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(strings.dueLabel.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .tracking(1.1)
+                    .foregroundStyle(SpogTheme.faint)
+
+                HStack(spacing: 8) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SpogTheme.muted)
+                    DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: .date)
+                        .labelsHidden()
+                        .datePickerStyle(.field)
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.055)))
+                .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(SpogTheme.border, lineWidth: 1))
+            }
+
+            HStack(spacing: 10) {
+                Spacer()
+                Button(strings.cancelButton, action: onCancel)
+                    .buttonStyle(.plain)
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundStyle(SpogTheme.muted)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.white.opacity(0.06)))
+                    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(SpogTheme.border, lineWidth: 1))
+
+                Button(action: save) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                        Text(strings.saveButton)
+                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(SpogTheme.accentGradient)
+                    )
+                    .shadow(color: SpogTheme.violet.opacity(0.35), radius: 12, y: 6)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(22)
+        .frame(width: 450)
+        .background(
+            ZStack {
+                LinearGradient(
+                    colors: [SpogTheme.backgroundTop, SpogTheme.backgroundBottom],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                Circle()
+                    .fill(SpogTheme.violet.opacity(0.25))
+                    .frame(width: 260, height: 260)
+                    .blur(radius: 90)
+                    .offset(x: -150, y: -150)
+            }
+        )
+        .preferredColorScheme(.dark)
+    }
+
+    private func save() {
+        onSave(
+            StudyTask(
+                id: task.id,
+                course: course,
+                title: title,
+                kind: kind,
+                dueDate: dueDate,
+                status: task.status
+            )
         )
     }
 }

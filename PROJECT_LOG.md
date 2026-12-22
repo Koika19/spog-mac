@@ -6,6 +6,10 @@
 
 **Next chat:** start here, then read the linked project files. Do not treat wishes or unrun checks as completed work.
 
+## Последние изменения / Recent updates (2026-12-22)
+
+- 2026-12-22: задача 7 — добавлены редактирование и удаление заданий планера (ядро `updateTaskValidated`/`removeTask`, UI-шит редактирования, подтверждение удаления, строки RU/EN); `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh` и `codesign --verify --deep --strict` проходят. / Task 7 — added editing and deletion of planner tasks (core `updateTaskValidated`/`removeTask`, edit sheet UI, delete confirmation, RU/EN strings); `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh`, and `codesign --verify --deep --strict` pass.
+
 ## Последние изменения / Recent updates (2026-12-21)
 
 - 2026-12-21: интерфейс планера переработан в тёмной «стеклянной» стилистике по просьбе владельца: градиентный фон, сайдбар с обзором и прогрессом семестра, карточка быстрого добавления с выбором типа, карточки заданий с цветными статусами и меню, пустые состояния; добавлены строки RU/EN для новых подписей. `swift build`, `swift test` (9 XCTest), `scripts/build_app.sh` и `codesign --verify --deep --strict` проходят. / Planner UI was redesigned in a dark glass style at owner request: gradient background, sidebar with overview and semester progress, quick-add card with kind selector, task cards with colored status menus, empty states; added RU/EN strings for new labels. `swift build`, `swift test` (9 XCTest), `scripts/build_app.sh`, and `codesign --verify --deep --strict` pass.

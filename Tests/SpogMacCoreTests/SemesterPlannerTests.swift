@@ -100,6 +100,63 @@ final class SemesterPlannerTests: XCTestCase {
         XCTAssertEqual(decoded.tasks.first?.status, .inProgress)
     }
 
+    func testUpdatesTaskAndRejectsMissingOrDuplicate() throws {
+        var planner = SemesterPlanner(semesterName: "Осенний семестр")
+        let date1 = Date(timeIntervalSince1970: 1_800_000_000)
+        let date2 = Date(timeIntervalSince1970: 1_800_100_000)
+        let first = StudyTask(course: "Матанализ", title: "Экзамен", kind: .exam, dueDate: date1)
+        let second = StudyTask(course: "Физика", title: "Зачёт", kind: .test, dueDate: date2)
+        try planner.addTaskValidated(first)
+        try planner.addTaskValidated(second)
+
+        let updated = StudyTask(
+            id: first.id,
+            course: "Программирование",
+            title: "Курсовая",
+            kind: .coursework,
+            dueDate: date2,
+            status: .inProgress
+        )
+        try planner.updateTaskValidated(updated)
+        XCTAssertEqual(planner.tasks.first(where: { $0.id == first.id }), updated)
+        XCTAssertTrue(planner.courses.contains("Программирование"))
+
+        let duplicate = StudyTask(
+            id: second.id,
+            course: updated.course,
+            title: updated.title,
+            kind: updated.kind,
+            dueDate: updated.dueDate
+        )
+        XCTAssertThrowsError(try planner.updateTaskValidated(duplicate)) { error in
+            XCTAssertEqual(error as? AddTaskError, .duplicate)
+        }
+
+        let missing = StudyTask(
+            id: UUID(),
+            course: "Химия",
+            title: "Тест",
+            kind: .test,
+            dueDate: date1
+        )
+        XCTAssertThrowsError(try planner.updateTaskValidated(missing)) { error in
+            XCTAssertEqual(error as? AddTaskError, .notFound)
+        }
+    }
+
+    func testRemovesTaskByID() throws {
+        var planner = SemesterPlanner(semesterName: "Осенний семестр")
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let first = StudyTask(course: "Матанализ", title: "Экзамен", kind: .exam, dueDate: date)
+        let second = StudyTask(course: "Физика", title: "Зачёт", kind: .test, dueDate: date)
+        try planner.addTaskValidated(first)
+        try planner.addTaskValidated(second)
+
+        XCTAssertTrue(planner.removeTask(taskID: first.id))
+        XCTAssertEqual(planner.tasks, [second])
+        XCTAssertFalse(planner.removeTask(taskID: first.id))
+    }
+
     func testUnreadableFileBlocksOverwrite() throws {
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)

@@ -46,6 +46,10 @@ public enum Localization {
         "field.task": "Task",
         "picker.type": "Type",
         "button.add": "Add",
+        "button.edit": "Edit",
+        "button.delete": "Delete",
+        "button.save": "Save",
+        "button.cancel": "Cancel",
         "heading.all": "All tasks",
         "heading.next7": "Next 7 days",
         "toggle.showAll": "Show all",
@@ -57,9 +61,14 @@ public enum Localization {
         "status.done": "Done",
         "semester.default": "Current Semester",
         "status.added": "Added: %@ — %@",
+        "status.updated": "Updated: %@ — %@",
+        "status.deleted": "Deleted: %@ — %@",
+        "confirm.deleteTitle": "Delete task?",
+        "confirm.deleteMessage": "“%@ — %@” will be removed from the planner.",
         "error.emptyCourse": "Enter a course name.",
         "error.emptyTitle": "Enter a task title.",
         "error.duplicate": "Duplicate task.",
+        "error.notFound": "Task not found.",
         "error.generic": "Error: %@",
         "error.saveBlocked": "Saving blocked: recover the original file first.",
         "error.saveFailed": "Save failed: %@",
@@ -88,6 +97,10 @@ public enum Localization {
         "field.task": "Задание",
         "picker.type": "Тип",
         "button.add": "Добавить",
+        "button.edit": "Изменить",
+        "button.delete": "Удалить",
+        "button.save": "Сохранить",
+        "button.cancel": "Отмена",
         "heading.all": "Все задания",
         "heading.next7": "Ближайшие 7 дней",
         "toggle.showAll": "Показать все",
@@ -99,9 +112,14 @@ public enum Localization {
         "status.done": "Готово",
         "semester.default": "Текущий семестр",
         "status.added": "Добавлено: %@ — %@",
+        "status.updated": "Обновлено: %@ — %@",
+        "status.deleted": "Удалено: %@ — %@",
+        "confirm.deleteTitle": "Удалить задание?",
+        "confirm.deleteMessage": "«%@ — %@» будет удалено из планера.",
         "error.emptyCourse": "Укажите название предмета.",
         "error.emptyTitle": "Укажите название задания.",
         "error.duplicate": "Такое задание уже есть.",
+        "error.notFound": "Задание не найдено.",
         "error.generic": "Ошибка: %@",
         "error.saveBlocked": "Запись заблокирована: сначала восстановите исходный файл.",
         "error.saveFailed": "Не удалось сохранить: %@",
@@ -168,6 +186,10 @@ public struct PlannerStrings: Equatable {
     public var taskField: String { text("field.task") }
     public var typePicker: String { text("picker.type") }
     public var addButton: String { text("button.add") }
+    public var editButton: String { text("button.edit") }
+    public var deleteButton: String { text("button.delete") }
+    public var saveButton: String { text("button.save") }
+    public var cancelButton: String { text("button.cancel") }
     public var allTasksHeading: String { text("heading.all") }
     public var nextSevenDaysHeading: String { text("heading.next7") }
     public var showAllToggle: String { text("toggle.showAll") }
@@ -184,10 +206,21 @@ public struct PlannerStrings: Equatable {
     public func addedMessage(course: String, title: String) -> String {
         format("status.added", course, title)
     }
+    public func updatedMessage(course: String, title: String) -> String {
+        format("status.updated", course, title)
+    }
+    public func deletedMessage(course: String, title: String) -> String {
+        format("status.deleted", course, title)
+    }
+    public var deleteConfirmTitle: String { text("confirm.deleteTitle") }
+    public func deleteConfirmMessage(course: String, title: String) -> String {
+        format("confirm.deleteMessage", course, title)
+    }
 
     public var emptyCourseError: String { text("error.emptyCourse") }
     public var emptyTitleError: String { text("error.emptyTitle") }
     public var duplicateError: String { text("error.duplicate") }
+    public var notFoundError: String { text("error.notFound") }
     public func genericError(_ detail: String) -> String { format("error.generic", detail) }
     public var saveBlockedError: String { text("error.saveBlocked") }
     public func saveFailedError(_ detail: String) -> String { format("error.saveFailed", detail) }

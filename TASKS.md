@@ -56,6 +56,10 @@ Add localization infrastructure to the Swift project and move all user-facing te
 
 **Готово, когда / Done when:** пользовательские строки планера берутся из RU/EN-локализации с английским fallback, unit-тесты на выбор языка и fallback проходят, `swift build` и `swift test` успешны, независимое ревью `VERDICT: APPROVE`, PR смержен раннером; статус в TASKS.md и запись в PROJECT_LOG.md обновлены по фактам.
 
+## 7. Редактирование и удаление заданий планера / Edit and delete planner tasks
+
+**Статус / Status:** Done — 2026-12-22 добавлены `SemesterPlanner.updateTaskValidated` и `removeTask(taskID:)` с проверкой пустых полей, дубликатов и отсутствующего задания; в интерфейсе появились кнопки редактирования (шит с полями, типом и сроком) и удаления с подтверждением; строки RU/EN добавлены; `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh` и `codesign --verify --deep --strict` проходят. / Done — on 2026-12-22 added `SemesterPlanner.updateTaskValidated` and `removeTask(taskID:)` with validation for empty fields, duplicates, and missing tasks; the UI now has edit (sheet with fields, kind, due date) and delete-with-confirmation buttons; RU/EN strings added; `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh`, and `codesign --verify --deep --strict` pass.
+
 ## Дальше / Later
 
 - Локализация: RU/EN — задача 6; остальные языки волнами с проверкой носителей после стабильного MVP.

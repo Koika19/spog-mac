@@ -91,6 +91,7 @@ public enum AddTaskError: Error, Equatable {
     case emptyCourse
     case emptyTitle
     case duplicate
+    case notFound
 }
 
 public struct SemesterPlanner: Codable, Equatable {
@@ -139,6 +140,43 @@ public struct SemesterPlanner: Codable, Equatable {
 
         addCourse(course)
         tasks.append(normalized)
+    }
+
+    public mutating func updateTaskValidated(_ task: StudyTask) throws {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else {
+            throw AddTaskError.notFound
+        }
+        let course = task.course.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !course.isEmpty else { throw AddTaskError.emptyCourse }
+        guard !title.isEmpty else { throw AddTaskError.emptyTitle }
+
+        let normalized = StudyTask(
+            id: task.id,
+            course: course,
+            title: title,
+            kind: task.kind,
+            dueDate: task.dueDate,
+            status: task.status
+        )
+        let isDuplicate = tasks.contains { existing in
+            existing.id != normalized.id &&
+            existing.course == normalized.course &&
+            existing.title == normalized.title &&
+            existing.kind == normalized.kind &&
+            existing.dueDate == normalized.dueDate
+        }
+        guard !isDuplicate else { throw AddTaskError.duplicate }
+
+        addCourse(course)
+        tasks[index] = normalized
+    }
+
+    @discardableResult
+    public mutating func removeTask(taskID: UUID) -> Bool {
+        guard let index = tasks.firstIndex(where: { $0.id == taskID }) else { return false }
+        tasks.remove(at: index)
+        return true
     }
 
     public mutating func setStatus(taskID: UUID, status: TaskStatus) {
