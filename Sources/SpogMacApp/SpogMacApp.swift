@@ -39,11 +39,34 @@ private enum SpogFormat {
         formatter.timeStyle = hasTime ? .short : .none
         return formatter.string(from: date)
     }
+
+    static func hasClockTime(_ date: Date, calendar: Calendar = .current) -> Bool {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) != 0 || (components.minute ?? 0) != 0
+    }
+
+    static func minutes(of date: Date, calendar: Calendar = .current) -> Int {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+}
+
+private struct TodayEntry: Identifiable {
+    enum Kind {
+        case task(StudyTask)
+        case meeting(ClassMeeting)
+    }
+
+    let id: String
+    let minutes: Int
+    let kind: Kind
 }
 
 private struct MaterialEntry: Identifiable, Hashable {
     let url: URL
     let isDirectory: Bool
+    var size: Int64? = nil
+    var modified: Date? = nil
     var id: String { url.path }
     var name: String { url.lastPathComponent }
 }
@@ -113,7 +136,10 @@ struct SpogMacApp: App {
     @State private var confirmDeleteAll = false
     @State private var pendingImportBackup: SpogBackup?
 
+    @State private var now = Date()
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     private let canSaveToStorage: Bool
     private let language: AppLanguage
     private let strings: PlannerStrings
@@ -196,6 +222,42 @@ struct SpogMacApp: App {
         return Double(doneCount) / Double(planner.tasks.count)
     }
 
+    private var pendingTaskCount: Int {
+        planner.tasks.filter { $0.status != .done }.count
+    }
+
+    private var activeFocusTasks: [StudyTask] {
+        planner.tasks
+            .filter { $0.status != .done }
+            .sorted { $0.dueDate < $1.dueDate }
+    }
+
+    private var selectedFocusTask: StudyTask? {
+        guard let focusTaskID else { return nil }
+        return planner.tasks.first { $0.id == focusTaskID }
+    }
+
+    private var shortDateLine: String {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEE, d MMMM")
+        let text = formatter.string(from: now)
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    private func openMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let window = NSApp.windows.first(where: { $0.canBecomeMain && $0.title == strings.windowTitle }) {
+            window.makeKeyAndOrderFront(nil)
+        } else if let window = NSApp.windows.first(where: { $0.canBecomeMain }) {
+            window.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private func newTaskFromHome() {
+        plannerTab = .tasks
+        selectedSection = .planner
+    }
+
     private var accentColor: Color {
         settings.accentPalette.color
     }
@@ -206,16 +268,24 @@ struct SpogMacApp: App {
 
     var body: some Scene {
         WindowGroup(strings.windowTitle) {
-            NavigationSplitView {
-                sidebar
-                    .navigationSplitViewColumnWidth(min: 205, ideal: 220)
-            } detail: {
-                detail
+            ZStack {
+                AppCanvasBackground(accent: accentColor)
+                HStack(spacing: 0) {
+                    sidebar
+                        .frame(width: 232)
+                    detail
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay(alignment: .top) {
+                            WindowDragArea()
+                                .frame(height: 24)
+                                .frame(maxWidth: .infinity)
+                        }
+                }
             }
-            .navigationSplitViewStyle(.balanced)
+            .ignoresSafeArea()
             .tint(accentColor)
             .preferredColorScheme(preferredScheme)
-            .frame(minWidth: 920, minHeight: 600)
+            .frame(minWidth: 980, minHeight: 640)
             .sheet(item: $editingTask) { task in
                 EditTaskSheet(
                     task: task,
@@ -343,10 +413,12 @@ struct SpogMacApp: App {
                 Text(strings.settingsDeleteConfirmMessage)
             }
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+                now = Date()
                 tickFocusTimer()
             }
         }
-        .defaultSize(width: 1080, height: 700)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1120, height: 740)
         .defaultPosition(.center)
         .windowResizability(.contentMinSize)
         .commands {
@@ -369,6 +441,31 @@ struct SpogMacApp: App {
                 }
             }
         }
+
+        MenuBarExtra {
+            MenuBarFocusView(
+                focusSession: $focusSession,
+                focusTask: selectedFocusTask,
+                strings: strings,
+                language: language,
+                onOpen: {
+                    openMainWindow()
+                },
+                onOpenFocus: {
+                    selectedSection = .focus
+                    openMainWindow()
+                }
+            )
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: focusSession.isRunning ? "timer" : "timer.circle")
+                if focusSession.isRunning {
+                    Text(formattedTime(focusSession.remainingSeconds))
+                        .monospacedDigit()
+                }
+            }
+        }
+        .menuBarExtraStyle(.menu)
     }
 
     @ViewBuilder
@@ -440,34 +537,239 @@ struct SpogMacApp: App {
     // MARK: - Sidebar
 
     private var sidebar: some View {
-        List(selection: $selectedSection) {
-            Section(strings.windowTitle) {
-                sidebarRow(.home, title: strings.moduleHome, icon: "house")
-                if settings.isEnabled(.planner) {
-                    sidebarRow(.planner, title: strings.modulePlanner, icon: "graduationcap")
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                BrandMark(tint: accentColor, size: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Spog")
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
+                        .foregroundStyle(.primary)
+                    Text(strings.sidebarTagline)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                if settings.isEnabled(.focus) {
-                    sidebarRow(.focus, title: strings.moduleFocus, icon: "timer")
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 46)
+            .padding(.bottom, 18)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 4) {
+                    sidebarSectionLabel(strings.sidebarWorkspace)
+                    navButton(.home, title: strings.moduleHome, icon: "house.fill")
+                    if settings.isEnabled(.planner) {
+                        navButton(
+                            .planner,
+                            title: strings.modulePlanner,
+                            icon: "graduationcap.fill",
+                            badge: pendingTaskCount > 0 ? "\(pendingTaskCount)" : nil,
+                            badgeColor: overdueCount > 0 ? .red : accentColor
+                        )
+                    }
+                    if settings.isEnabled(.focus) {
+                        navButton(
+                            .focus,
+                            title: strings.moduleFocus,
+                            icon: "timer",
+                            badge: focusSession.isRunning ? formattedTime(focusSession.remainingSeconds) : nil,
+                            badgeColor: accentColor
+                        )
+                    }
+                    if settings.isEnabled(.notes) {
+                        navButton(
+                            .notes,
+                            title: strings.moduleNotes,
+                            icon: "note.text",
+                            badge: notes.notes.isEmpty ? nil : "\(notes.notes.count)",
+                            badgeColor: accentColor
+                        )
+                    }
+                    if settings.isEnabled(.materials) {
+                        navButton(
+                            .materials,
+                            title: strings.moduleMaterials,
+                            icon: "folder.fill",
+                            badge: materials.folders.isEmpty ? nil : "\(materials.folders.count)",
+                            badgeColor: accentColor
+                        )
+                    }
+
+                    sidebarSectionLabel(strings.sidebarMore)
+                        .padding(.top, 14)
+                    navButton(.guide, title: strings.moduleGuide, icon: "questionmark.circle.fill")
+                    navButton(.settings, title: strings.moduleSettings, icon: "gearshape.fill")
                 }
-                if settings.isEnabled(.notes) {
-                    sidebarRow(.notes, title: strings.moduleNotes, icon: "note.text")
-                }
-                if settings.isEnabled(.materials) {
-                    sidebarRow(.materials, title: strings.moduleMaterials, icon: "folder")
-                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
             }
 
-            Section {
-                sidebarRow(.guide, title: strings.moduleGuide, icon: "questionmark.circle")
-                sidebarRow(.settings, title: strings.moduleSettings, icon: "gearshape")
+            Spacer(minLength: 0)
+
+            if settings.isEnabled(.focus) {
+                sidebarFocusCard
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 14)
             }
         }
-        .listStyle(.sidebar)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background {
+            ZStack {
+                VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
+                LinearGradient(
+                    colors: [
+                        accentColor.opacity(colorScheme == .dark ? 0.24 : 0.16),
+                        Color.clear,
+                        accentColor.opacity(colorScheme == .dark ? 0.10 : 0.06),
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+            .ignoresSafeArea()
+        }
     }
 
-    private func sidebarRow(_ section: AppSection, title: String, icon: String) -> some View {
-        Label(title, systemImage: icon)
-            .tag(section)
+    private func sidebarSectionLabel(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.system(size: 10, weight: .bold))
+            .tracking(0.8)
+            .foregroundStyle(.secondary.opacity(0.8))
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+    }
+
+    private func navButton(
+        _ section: AppSection,
+        title: String,
+        icon: String,
+        badge: String? = nil,
+        badgeColor: Color = .secondary
+    ) -> some View {
+        let isSelected = selectedSection == section
+        return Button {
+            if reduceMotion {
+                selectedSection = section
+            } else {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                    selectedSection = section
+                }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .frame(width: 20)
+                    .foregroundStyle(isSelected ? Color.white : accentColor)
+                Text(title)
+                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.white : Color.primary.opacity(0.84))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if let badge {
+                    Text(badge)
+                        .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                        .foregroundStyle(isSelected ? Color.white : badgeColor)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            (isSelected ? Color.white.opacity(0.24) : badgeColor.opacity(0.13)),
+                            in: Capsule()
+                        )
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [accentColor, accentColor.opacity(0.76)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .strokeBorder(Color.white.opacity(0.22), lineWidth: 1)
+                        )
+                        .shadow(color: accentColor.opacity(0.38), radius: 8, x: 0, y: 3)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(SidebarButtonStyle(isSelected: isSelected))
+    }
+
+    private var sidebarFocusCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(focusSession.isRunning ? Color.green : accentColor.opacity(0.55))
+                    .frame(width: 7, height: 7)
+                Text(strings.sidebarFocus.uppercased())
+                    .font(.system(size: 9.5, weight: .bold))
+                    .tracking(0.7)
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if focusSession.isRunning {
+                    Text(formattedTime(focusSession.remainingSeconds))
+                        .font(.system(size: 12, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.primary)
+                }
+            }
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(focusSession.phase.displayTitle(for: language))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                    Text(selectedFocusTask.map { $0.course } ?? strings.focusNoTask)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Button {
+                    if focusSession.isRunning {
+                        focusSession.pause()
+                    } else {
+                        focusSession.start()
+                    }
+                } label: {
+                    Image(systemName: focusSession.isRunning ? "pause.fill" : "play.fill")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(
+                            Circle().fill(
+                                LinearGradient(
+                                    colors: [accentColor, accentColor.opacity(0.75)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                        )
+                        .shadow(color: accentColor.opacity(0.3), radius: 4, x: 0, y: 2)
+                }
+                .buttonStyle(.plain)
+                .help(focusSession.isRunning ? strings.focusPause : strings.focusStart)
+            }
+        }
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.white.opacity(colorScheme == .dark ? 0.07 : 0.55))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06), lineWidth: 1)
+        )
+        .onTapGesture {
+            selectedSection = .focus
+        }
     }
 
     // MARK: - Detail
@@ -509,27 +811,26 @@ struct SpogMacApp: App {
     }
 
     private func moduleDisabledView(_ message: String) -> some View {
-        VStack(spacing: 12) {
-            Image(systemName: "power")
-                .font(.system(size: 28))
-                .foregroundStyle(.tertiary)
+        VStack(spacing: 14) {
+            IconTile(systemImage: "power", tint: accentColor, size: 52, cornerRadius: 16)
             Text(message)
-                .font(.headline)
+                .font(.system(size: 16, weight: .semibold))
             Button(strings.homeOpenSettings) {
                 selectedSection = .settings
             }
+            .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private func pageHeader(_ title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(.title2.weight(.semibold))
+                .font(.system(size: 26, weight: .bold, design: .rounded))
+                .foregroundStyle(.primary)
             if let subtitle {
                 Text(subtitle)
-                    .font(.subheadline)
+                    .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
@@ -541,25 +842,14 @@ struct SpogMacApp: App {
     private var homeView: some View {
         let anyModuleEnabled = AppModule.allCases.contains { settings.isEnabled($0) }
         return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(strings.homeGreeting)
-                        .font(.largeTitle.weight(.semibold))
-                    Text(strings.homeSubtitle)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                    Text(Date(), style: .date)
-                        .font(.subheadline)
-                        .foregroundStyle(.tertiary)
-                }
+            VStack(alignment: .leading, spacing: 18) {
+                homeHero
 
                 if !anyModuleEnabled {
-                    VStack(spacing: 12) {
-                        Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 28))
-                            .foregroundStyle(.tertiary)
+                    VStack(spacing: 14) {
+                        IconTile(systemImage: "square.grid.2x2", tint: accentColor, size: 52, cornerRadius: 16)
                         Text(strings.homeNoModulesTitle)
-                            .font(.headline)
+                            .font(.system(size: 16, weight: .semibold))
                         Text(strings.homeNoModulesSubtitle)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -567,15 +857,16 @@ struct SpogMacApp: App {
                         Button(strings.homeOpenSettings) {
                             selectedSection = .settings
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 40)
+                    .glassCard(padding: 28)
                 } else {
                     if settings.isEnabled(.planner) {
-                        todayPlanSection
+                        homeStats
+                        todayPlanCard
                     }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16)], alignment: .leading, spacing: 16) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], alignment: .leading, spacing: 16) {
                         if settings.isEnabled(.planner) {
                             plannerSummaryCard
                         }
@@ -591,277 +882,564 @@ struct SpogMacApp: App {
                     }
                 }
             }
-            .padding(28)
+            .padding(.horizontal, 28)
+            .padding(.top, 42)
+            .padding(.bottom, 32)
+            .frame(maxWidth: 1160, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
-    private var todayPlanSection: some View {
-        let now = Date()
-        let todayTasks = planner.tasks(on: now)
-        let todayClasses = schedule.meetings(on: now)
-        let weekTasks = priorityTasks
+    private var homeHero: some View {
+        HStack(alignment: .center, spacing: 18) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(shortDateLine.uppercased())
+                    .font(.system(size: 11, weight: .bold))
+                    .tracking(0.9)
+                    .foregroundStyle(.white.opacity(0.8))
+                Text(strings.homeGreeting)
+                    .font(.system(size: 29, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                Text(strings.homeSubtitle)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.84))
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { homeQuickActions }
+                VStack(alignment: .leading, spacing: 8) { homeQuickActions }
+            }
+        }
+        .padding(.horizontal, 26)
+        .padding(.vertical, 24)
+        .background {
+            ZStack {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [accentColor, accentColor.opacity(0.72)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                Circle()
+                    .fill(Color.white.opacity(0.13))
+                    .frame(width: 230, height: 230)
+                    .blur(radius: 6)
+                    .offset(x: 150, y: -100)
+                Circle()
+                    .fill(Color.white.opacity(0.09))
+                    .frame(width: 150, height: 150)
+                    .blur(radius: 6)
+                    .offset(x: -80, y: 110)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: accentColor.opacity(0.32), radius: 20, x: 0, y: 9)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private var homeQuickActions: some View {
+        if settings.isEnabled(.planner) {
+            Button {
+                newTaskFromHome()
+            } label: {
+                Label(strings.homeQuickTask, systemImage: "plus")
+            }
+            .buttonStyle(HeroPrimaryButtonStyle(tint: accentColor))
+        }
+        if settings.isEnabled(.notes) {
+            Button {
+                selectedSection = .notes
+                createNote()
+            } label: {
+                Label(strings.homeQuickNote, systemImage: "square.and.pencil")
+            }
+            .buttonStyle(HeroGlassButtonStyle())
+        }
+        if settings.isEnabled(.focus) {
+            Button {
+                selectedSection = .focus
+                if !focusSession.isRunning {
+                    focusSession.start()
+                }
+            } label: {
+                Label(
+                    focusSession.isRunning ? formattedTime(focusSession.remainingSeconds) : strings.homeQuickFocus,
+                    systemImage: focusSession.isRunning ? "timer" : "play.fill"
+                )
+            }
+            .buttonStyle(HeroGlassButtonStyle())
+        }
+    }
+
+    private var homeStats: some View {
+        let todayCount = planner.tasks(on: now).count
+        let weekCount = priorityTasks.count
+        let overdue = overdueCount
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], alignment: .leading, spacing: 14) {
+            StatTile(
+                icon: "sun.max.fill",
+                tint: .orange,
+                title: strings.homeStatToday,
+                value: "\(todayCount)",
+                subtitle: strings.homeStatTodaySub,
+                action: {
+                    plannerTab = .tasks
+                    selectedFilter = .next7
+                    selectedSection = .planner
+                }
+            )
+            StatTile(
+                icon: "exclamationmark.triangle.fill",
+                tint: overdue > 0 ? .red : .green,
+                title: strings.homeStatOverdue,
+                value: "\(overdue)",
+                subtitle: overdue > 0 ? strings.homeStatOverdueSub : strings.homeStatOverdueClear,
+                action: {
+                    plannerTab = .tasks
+                    selectedFilter = .all
+                    selectedSection = .planner
+                }
+            )
+            StatTile(
+                icon: "calendar",
+                tint: accentColor,
+                title: strings.homeStatWeek,
+                value: "\(weekCount)",
+                subtitle: strings.homeStatWeekSub,
+                action: {
+                    plannerTab = .tasks
+                    selectedFilter = .next7
+                    selectedSection = .planner
+                }
+            )
+            StatTile(
+                icon: "chart.line.uptrend.xyaxis",
+                tint: .green,
+                title: strings.homeStatProgress,
+                value: "\(Int((progress * 100).rounded()))%",
+                subtitle: "\(doneCount) / \(planner.tasks.count)",
+                progress: progress,
+                action: {
+                    plannerTab = .tasks
+                    selectedFilter = .all
+                    selectedSection = .planner
+                }
+            )
+        }
+    }
+
+    private var todayEntries: [TodayEntry] {
+        var entries: [TodayEntry] = []
+        let calendar = Calendar.current
+        for task in planner.tasks(on: now) {
+            let parts = calendar.dateComponents([.hour, .minute], from: task.dueDate)
+            entries.append(
+                TodayEntry(
+                    id: "task-\(task.id.uuidString)",
+                    minutes: (parts.hour ?? 0) * 60 + (parts.minute ?? 0),
+                    kind: .task(task)
+                )
+            )
+        }
+        for meeting in schedule.meetings(on: now) {
+            entries.append(
+                TodayEntry(
+                    id: "class-\(meeting.id.uuidString)",
+                    minutes: meeting.startMinutes,
+                    kind: .meeting(meeting)
+                )
+            )
+        }
+        return entries.sorted { lhs, rhs in
+            if lhs.minutes != rhs.minutes { return lhs.minutes < rhs.minutes }
+            return lhs.id < rhs.id
+        }
+    }
+
+    private func classLiveBadge(for meeting: ClassMeeting) -> (text: String, color: Color)? {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+        if minutes >= meeting.startMinutes && minutes < meeting.endMinutes {
+            return (strings.homeTimelineNow, .green)
+        }
+        let until = meeting.startMinutes - minutes
+        if until > 0 && until <= 120 {
+            return (strings.homeTimelineInMinutes(until), accentColor)
+        }
+        return nil
+    }
+
+    private var todayPlanCard: some View {
+        let entries = todayEntries
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(strings.homeToday)
-                    .font(.headline)
+            HStack(spacing: 10) {
+                IconTile(systemImage: "sun.max.fill", tint: .orange, size: 30, cornerRadius: 9)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(strings.homeToday)
+                        .font(.system(size: 15, weight: .semibold))
+                    Text(shortDateLine)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button(strings.homeViewSchedule) {
                     plannerTab = .schedule
                     selectedSection = .planner
                 }
-                .buttonStyle(.link)
+                .buttonStyle(SoftPillButtonStyle())
             }
 
-            if todayTasks.isEmpty && todayClasses.isEmpty {
-                Text(strings.homeNoToday)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
-                HStack(alignment: .top, spacing: 26) {
-                    if !todayTasks.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(strings.homeTasksToday.uppercased())
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            ForEach(todayTasks) { task in
-                                HStack(spacing: 8) {
-                                    Image(systemName: task.kind.iconName)
-                                        .font(.caption)
-                                        .foregroundStyle(task.kind.tint)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text("\(task.course) — \(task.title)")
-                                            .font(.subheadline)
-                                            .lineLimit(1)
-                                        Text(SpogFormat.dateTime(task.dueDate))
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            if entries.isEmpty {
+                HStack(spacing: 12) {
+                    IconTile(systemImage: "cup.and.saucer.fill", tint: accentColor, size: 36, cornerRadius: 10)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(strings.homeTimelineFreeTitle)
+                            .font(.system(size: 13.5, weight: .semibold))
+                        Text(strings.homeTimelineFreeSub)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
                     }
-
-                    if !todayClasses.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(strings.homeClassesToday.uppercased())
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            ForEach(todayClasses) { meeting in
-                                HStack(spacing: 8) {
-                                    Text(SpogFormat.time(meeting.startMinutes))
-                                        .font(.subheadline.monospacedDigit().weight(.medium))
-                                        .foregroundStyle(accentColor)
-                                        .frame(width: 44, alignment: .leading)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(meeting.course)
-                                            .font(.subheadline)
-                                            .lineLimit(1)
-                                        if !meeting.room.isEmpty {
-                                            Text(meeting.room)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                        }
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Spacer()
+                }
+                .padding(12)
+                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(entries) { entry in
+                        todayEntryRow(entry)
                     }
                 }
             }
 
             Divider()
 
-            Text(strings.homeWeek)
-                .font(.subheadline.weight(.medium))
+            HStack(spacing: 8) {
+                Text(strings.homeWeek)
+                    .font(.system(size: 13.5, weight: .semibold))
+                Text("\(priorityTasks.count)")
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .foregroundStyle(accentColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(accentColor.opacity(0.12), in: Capsule())
+                Spacer()
+                Button {
+                    plannerTab = .tasks
+                    selectedFilter = .next7
+                    selectedSection = .planner
+                } label: {
+                    Label(strings.homeSeeAll, systemImage: "arrow.right")
+                        .labelStyle(.titleAndIcon)
+                }
+                .buttonStyle(SoftPillButtonStyle())
+            }
 
-            if weekTasks.isEmpty {
+            if priorityTasks.isEmpty {
                 Text(strings.homeNoUpcoming)
-                    .font(.subheadline)
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.secondary)
+                    .padding(.vertical, 4)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(weekTasks.prefix(8)) { task in
-                        HStack(spacing: 8) {
-                            Image(systemName: task.kind.iconName)
-                                .font(.caption)
-                                .foregroundStyle(task.kind.tint)
-                            Text("\(task.course) — \(task.title)")
-                                .font(.subheadline)
-                                .lineLimit(1)
-                            Text(task.kind.displayTitle(for: language))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            Text(SpogFormat.dateTime(task.dueDate))
-                                .font(.caption)
-                                .foregroundStyle(task.dueDate < Date() ? .red : .secondary)
-                        }
+                VStack(spacing: 2) {
+                    ForEach(priorityTasks.prefix(7)) { task in
+                        weekTaskRow(task)
                     }
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-        )
+        .glassCard(padding: 18)
+        .animation(listAnimation, value: entries.map(\.id))
     }
 
-    private func summaryCard<Content: View>(
-        title: String,
-        icon: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: icon)
-                    .foregroundStyle(accentColor)
-                Text(title)
-                    .font(.headline)
-                Spacer()
+    @ViewBuilder
+    private func todayEntryRow(_ entry: TodayEntry) -> some View {
+        switch entry.kind {
+        case .task(let task):
+            let phrase = duePhrase(for: task.dueDate, now: now, strings: strings)
+            let timeText = SpogFormat.hasClockTime(task.dueDate)
+                ? SpogFormat.time(SpogFormat.minutes(of: task.dueDate))
+                : strings.homeTimelineAllDay
+            HStack(spacing: 10) {
+                Text(timeText)
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.red)
+                    .frame(width: 50, alignment: .trailing)
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color.red.opacity(0.55))
+                    .frame(width: 3, height: 26)
+                IconTile(systemImage: task.kind.iconName, tint: task.kind.tint, size: 30, cornerRadius: 9)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(task.course)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .lineLimit(1)
+                    Text(task.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                TagChip(text: phrase.text, color: phrase.color)
+                Button {
+                    planner.setStatus(taskID: task.id, status: .done)
+                    savePlanner()
+                } label: {
+                    Image(systemName: "checkmark.circle")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(strings.focusMarkDone)
             }
-            content()
+            .padding(.vertical, 4)
+        case .meeting(let meeting):
+            let badge = classLiveBadge(for: meeting)
+            HStack(spacing: 10) {
+                Text(SpogFormat.time(meeting.startMinutes))
+                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(accentColor)
+                    .frame(width: 50, alignment: .trailing)
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(accentColor.opacity(0.65))
+                    .frame(width: 3, height: 26)
+                IconTile(systemImage: "person.2.fill", tint: accentColor, size: 30, cornerRadius: 9)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(meeting.course)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .lineLimit(1)
+                    Text(
+                        [meeting.room, meeting.note]
+                            .filter { !$0.isEmpty }
+                            .joined(separator: " · ")
+                            .isEmpty
+                            ? strings.modulePlanner
+                            : [meeting.room, meeting.note].filter { !$0.isEmpty }.joined(separator: " · ")
+                    )
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                if let badge {
+                    TagChip(text: badge.text, color: badge.color)
+                }
+                Text("\(SpogFormat.time(meeting.startMinutes))–\(SpogFormat.time(meeting.endMinutes))")
+                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-        )
+    }
+
+    private func weekTaskRow(_ task: StudyTask) -> some View {
+        let phrase = duePhrase(for: task.dueDate, now: now, strings: strings)
+        return HStack(spacing: 10) {
+            IconTile(systemImage: task.kind.iconName, tint: task.kind.tint, size: 28, cornerRadius: 8)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(task.course)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                Text(task.title)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            TagChip(text: phrase.text, color: phrase.color)
+            Text(SpogFormat.dateTime(task.dueDate))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Button {
+                planner.setStatus(taskID: task.id, status: .done)
+                savePlanner()
+            } label: {
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(strings.focusMarkDone)
+        }
+        .padding(.vertical, 4)
+        .padding(.horizontal, 4)
+    }
+
+    private func moduleCardHeader(_ title: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 10) {
+            IconTile(systemImage: icon, tint: tint, size: 32, cornerRadius: 9)
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+            Spacer()
+        }
     }
 
     private var plannerSummaryCard: some View {
-        summaryCard(title: strings.modulePlanner, icon: "graduationcap") {
+        VStack(alignment: .leading, spacing: 12) {
+            moduleCardHeader(strings.modulePlanner, icon: "graduationcap.fill", tint: accentColor)
             if priorityTasks.isEmpty {
                 Text(strings.homeNoUpcoming)
-                    .font(.subheadline)
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.secondary)
             } else {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     ForEach(priorityTasks.prefix(3)) { task in
-                        HStack(spacing: 6) {
+                        let phrase = duePhrase(for: task.dueDate, now: now, strings: strings)
+                        HStack(spacing: 8) {
                             Image(systemName: task.kind.iconName)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(task.kind.tint)
+                                .frame(width: 16)
                             Text("\(task.course) — \(task.title)")
-                                .font(.subheadline)
+                                .font(.system(size: 12.5, weight: .medium))
                                 .lineLimit(1)
-                            Spacer()
-                            Text(task.dueDate, style: .date)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                            Spacer(minLength: 4)
+                            TagChip(text: phrase.text, color: phrase.color)
                         }
                     }
                 }
             }
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.07))
+                    Capsule()
+                        .fill(LinearGradient(colors: [accentColor, accentColor.opacity(0.65)], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
+                }
+            }
+            .frame(height: 5)
             HStack(spacing: 8) {
                 Text("\(doneCount) / \(planner.tasks.count) · \(Int((progress * 100).rounded()))%")
-                    .font(.caption.monospacedDigit())
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                 if overdueCount > 0 {
                     Text(strings.homeOverdue(overdueCount))
-                        .font(.caption.monospacedDigit())
+                        .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.red)
                 }
                 Spacer()
                 Button(strings.homeOpenPlanner) {
                     selectedSection = .planner
                 }
+                .buttonStyle(SoftPillButtonStyle())
             }
         }
+        .glassCard(padding: 16)
     }
 
     private var focusSummaryCard: some View {
-        summaryCard(title: strings.moduleFocus, icon: "timer") {
-            if focusSession.isRunning {
-                HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
+            moduleCardHeader(strings.moduleFocus, icon: "timer", tint: accentColor)
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.primary.opacity(0.08), lineWidth: 5)
+                    Circle()
+                        .trim(from: 0, to: max(focusSession.progress, 0.015))
+                        .stroke(
+                            accentColor,
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
                     Image(systemName: "bolt.fill")
+                        .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(accentColor)
-                    Text(focusSession.phase.displayTitle(for: language))
-                        .font(.subheadline.weight(.medium))
-                    Spacer()
-                    Text(formattedTime(focusSession.remainingSeconds))
-                        .font(.title3.monospacedDigit().weight(.semibold))
                 }
-            } else {
-                Text(strings.homeFocusIdle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                .frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(formattedTime(focusSession.remainingSeconds))
+                        .font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
+                    Text(focusSession.isRunning ? focusSession.phase.displayTitle(for: language) : strings.homeFocusIdle)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
             }
             Text(strings.homeSessionsDone(completedFocusSessions))
-                .font(.caption)
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button(strings.homeStartFocus) {
+                Button(focusSession.isRunning ? strings.focusPause : strings.homeStartFocus) {
                     selectedSection = .focus
-                    if !focusSession.isRunning {
+                    if focusSession.isRunning {
+                        focusSession.pause()
+                    } else {
                         focusSession.start()
                     }
                 }
+                .buttonStyle(SoftPillButtonStyle())
             }
         }
+        .glassCard(padding: 16)
     }
 
     private var notesSummaryCard: some View {
-        summaryCard(title: strings.moduleNotes, icon: "note.text") {
+        VStack(alignment: .leading, spacing: 12) {
+            moduleCardHeader(strings.moduleNotes, icon: "note.text", tint: .purple)
             if notes.notes.isEmpty {
                 Text(strings.homeNoNotes)
-                    .font(.subheadline)
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.secondary)
             } else {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 7) {
                     ForEach(notes.notes.prefix(3)) { note in
-                        Text(note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle)
-                            .font(.subheadline)
-                            .lineLimit(1)
+                        HStack(spacing: 8) {
+                            Image(systemName: "doc.text")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.purple)
+                                .frame(width: 16)
+                            Text(note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
             HStack {
                 Text("\(notes.notes.count)")
-                    .font(.caption.monospacedDigit())
+                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
                 Button(strings.homeOpenNotes) {
                     selectedSection = .notes
                 }
+                .buttonStyle(SoftPillButtonStyle())
             }
         }
+        .glassCard(padding: 16)
     }
 
     private var materialsSummaryCard: some View {
-        summaryCard(title: strings.moduleMaterials, icon: "folder") {
+        VStack(alignment: .leading, spacing: 12) {
+            moduleCardHeader(strings.moduleMaterials, icon: "folder.fill", tint: .orange)
             Text(strings.homeMaterialsSummary(materials.folders.count))
-                .font(.subheadline)
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.secondary)
-            if let first = materials.folders.first {
-                Text(first.name)
-                    .font(.subheadline)
-                    .lineLimit(1)
+            let submissions = materials.folders.filter { $0.category == .submission }.count
+            let theory = materials.folders.filter { $0.category == .theory }.count
+            HStack(spacing: 6) {
+                TagChip(text: "\(MaterialCategory.submission.displayTitle(for: language)): \(submissions)", color: .orange)
+                TagChip(text: "\(MaterialCategory.theory.displayTitle(for: language)): \(theory)", color: accentColor)
             }
             HStack {
                 Spacer()
                 Button(strings.homeOpenMaterials) {
                     selectedSection = .materials
                 }
+                .buttonStyle(SoftPillButtonStyle())
             }
         }
+        .glassCard(padding: 16)
     }
 
     // MARK: - Planner
@@ -870,19 +1448,19 @@ struct SpogMacApp: App {
         VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 16) {
                 pageHeader(strings.modulePlanner, subtitle: strings.appTagline)
-                Picker("", selection: $plannerTab) {
-                    Text(strings.plannerTabTasks).tag(PlannerTab.tasks)
-                    Text(strings.plannerTabSchedule).tag(PlannerTab.schedule)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 250)
+                PillSegmentedControl(
+                    options: [
+                        PillSegment(value: PlannerTab.tasks, title: strings.plannerTabTasks, icon: "checklist"),
+                        PillSegment(value: PlannerTab.schedule, title: strings.plannerTabSchedule, icon: "calendar"),
+                    ],
+                    selection: $plannerTab,
+                    tint: accentColor
+                )
+                .fixedSize()
             }
-            .padding(.horizontal, 22)
-            .padding(.top, 18)
-            .padding(.bottom, 12)
-
-            Divider()
+            .padding(.horizontal, 28)
+            .padding(.top, 40)
+            .padding(.bottom, 16)
 
             if plannerTab == .tasks {
                 plannerTasksView
@@ -890,61 +1468,113 @@ struct SpogMacApp: App {
                 scheduleView
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private func plannerFilterButton(_ filter: PlannerFilter, title: String, icon: String, count: Int) -> some View {
+        let isSelected = selectedFilter == filter
+        return Button {
+            selectedFilter = filter
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: icon)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .frame(width: 18)
+                    .foregroundStyle(isSelected ? .white : accentColor)
+                Text(title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? .white : Color.primary.opacity(0.84))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Text("\(count)")
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .foregroundStyle(isSelected ? .white.opacity(0.9) : .secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(isSelected ? Color.white.opacity(0.22) : Color.primary.opacity(0.07), in: Capsule())
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8.5)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [accentColor, accentColor.opacity(0.78)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: accentColor.opacity(0.3), radius: 7, x: 0, y: 3)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var plannerProgressCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(strings.progressTitle)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(Int((progress * 100).rounded()))%")
+                    .font(.system(size: 12, weight: .bold).monospacedDigit())
+                    .foregroundStyle(accentColor)
+            }
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.08))
+                    Capsule()
+                        .fill(LinearGradient(colors: [accentColor, accentColor.opacity(0.65)], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
+                }
+            }
+            .frame(height: 6)
+            Text("\(doneCount) / \(planner.tasks.count)")
+                .font(.system(size: 11, weight: .medium).monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.05), lineWidth: 1)
+        )
     }
 
     private var plannerTasksView: some View {
-        HSplitView {
-            VStack(alignment: .leading, spacing: 12) {
-                List(selection: $selectedFilter) {
-                    Section(planner.semesterName) {
-                        HStack {
-                            Label(strings.nextSevenDaysHeading, systemImage: "calendar.badge.clock")
-                            Spacer()
-                            Text("\(priorityTasks.count)")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .tag(PlannerFilter.next7)
-
-                        HStack {
-                            Label(strings.allTasksHeading, systemImage: "tray.full")
-                            Spacer()
-                            Text("\(planner.tasks.count)")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .tag(PlannerFilter.all)
-                    }
-                }
-                .listStyle(.sidebar)
-
-                Divider()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text(strings.progressTitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Text("\(Int((progress * 100).rounded()))%")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    ProgressView(value: progress)
-                    Text("\(doneCount) / \(planner.tasks.count)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 14)
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(planner.semesterName.uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 4)
+                    .lineLimit(1)
+                plannerFilterButton(.next7, title: strings.nextSevenDaysHeading, icon: "calendar.badge.clock", count: priorityTasks.count)
+                plannerFilterButton(.all, title: strings.allTasksHeading, icon: "tray.full", count: planner.tasks.count)
+                Spacer(minLength: 12)
+                plannerProgressCard
             }
-            .frame(minWidth: 190, idealWidth: 210, maxWidth: 250)
+            .padding(14)
+            .frame(width: 224)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.06))
+                .frame(width: 1)
 
             VStack(alignment: .leading, spacing: 0) {
                 addTaskForm
                     .padding(.horizontal, 22)
-                    .padding(.vertical, 14)
+                    .padding(.top, 2)
+                    .padding(.bottom, 14)
 
                 if let message = plannerMessage {
                     statusBanner(message, isError: plannerIsError)
@@ -952,24 +1582,24 @@ struct SpogMacApp: App {
                         .padding(.bottom, 10)
                 }
 
-                Divider()
-
                 HStack(spacing: 10) {
                     Text(selectedFilter == .all ? strings.allTasksHeading : strings.nextSevenDaysHeading)
-                        .font(.headline)
+                        .font(.system(size: 16, weight: .bold, design: .rounded))
                     Text("\(visibleTasks.count)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
+                        .foregroundStyle(accentColor)
+                        .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(.quaternary, in: Capsule())
+                        .background(accentColor.opacity(0.12), in: Capsule())
                     Spacer()
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass")
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                         TextField(strings.plannerSearch, text: $plannerSearch)
                             .textFieldStyle(.plain)
-                            .frame(width: 180)
+                            .font(.system(size: 12.5))
+                            .frame(width: 170)
                         if !plannerSearch.isEmpty {
                             Button {
                                 plannerSearch = ""
@@ -980,13 +1610,13 @@ struct SpogMacApp: App {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(Color.primary.opacity(0.045), in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.05), lineWidth: 1))
                 }
                 .padding(.horizontal, 22)
-                .padding(.top, 12)
-                .padding(.bottom, 6)
+                .padding(.bottom, 10)
 
                 if visibleTasks.isEmpty {
                     emptyState(
@@ -995,28 +1625,34 @@ struct SpogMacApp: App {
                         subtitle: !plannerSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? strings.plannerSearch : (selectedFilter == .all ? strings.emptyAllSubtitle : strings.emptySubtitle)
                     )
                 } else {
-                    List(visibleTasks) { task in
-                        TaskRow(
-                            task: task,
-                            language: language,
-                            strings: strings,
-                            canEdit: canSaveToStorage,
-                            onStatusChange: { newStatus in
-                                planner.setStatus(taskID: task.id, status: newStatus)
-                                savePlanner()
-                            },
-                            onEdit: { editingTask = task },
-                            onDelete: { taskPendingDeletion = task }
-                        )
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 18, bottom: 4, trailing: 18))
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(visibleTasks) { task in
+                                TaskRow(
+                                    task: task,
+                                    language: language,
+                                    strings: strings,
+                                    canEdit: canSaveToStorage,
+                                    accent: accentColor,
+                                    now: now,
+                                    onStatusChange: { newStatus in
+                                        planner.setStatus(taskID: task.id, status: newStatus)
+                                        savePlanner()
+                                    },
+                                    onEdit: { editingTask = task },
+                                    onDelete: { taskPendingDeletion = task }
+                                )
+                            }
+                        }
+                        .padding(.horizontal, 22)
+                        .padding(.top, 2)
+                        .padding(.bottom, 26)
                     }
-                    .listStyle(.plain)
-                    .animation(listAnimation, value: selectedFilter)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .animation(listAnimation, value: selectedFilter)
     }
 
     // MARK: - Schedule
@@ -1024,33 +1660,41 @@ struct SpogMacApp: App {
     private var scheduleView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                pageHeader(strings.scheduleTitle, subtitle: strings.scheduleSubtitle)
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(editingClass == nil ? strings.scheduleAdd : strings.editButton)
-                        .font(.subheadline.weight(.medium))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(strings.scheduleTitle)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                    Text(strings.scheduleSubtitle)
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
+                }
 
-                    HStack(alignment: .bottom, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 9) {
+                        IconTile(systemImage: editingClass == nil ? "plus" : "pencil", tint: accentColor, size: 26, cornerRadius: 8)
+                        Text(editingClass == nil ? strings.scheduleAdd : strings.editButton)
+                            .font(.system(size: 14.5, weight: .semibold))
+                    }
+
+                    HStack(alignment: .bottom, spacing: 12) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(strings.scheduleCourseField)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             TextField(strings.scheduleCoursePlaceholder, text: $classCourse)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(minWidth: 150)
+                                .frame(minWidth: 140)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(strings.scheduleRoomField)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             TextField(strings.scheduleRoomPlaceholder, text: $classRoom)
                                 .textFieldStyle(.roundedBorder)
-                                .frame(width: 100)
+                                .frame(width: 96)
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(strings.scheduleWeekdayField)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             Picker(strings.scheduleWeekdayField, selection: $classWeekday) {
                                 ForEach(Weekday.mondayFirstOrder, id: \.self) { day in
@@ -1063,7 +1707,7 @@ struct SpogMacApp: App {
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(strings.scheduleStartField)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             DatePicker(strings.scheduleStartField, selection: $classStartDate, displayedComponents: .hourAndMinute)
                                 .labelsHidden()
@@ -1071,7 +1715,7 @@ struct SpogMacApp: App {
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(strings.scheduleEndField)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             DatePicker(strings.scheduleEndField, selection: $classEndDate, displayedComponents: .hourAndMinute)
                                 .labelsHidden()
@@ -1082,7 +1726,7 @@ struct SpogMacApp: App {
                     HStack(alignment: .bottom, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(strings.scheduleNoteField)
-                                .font(.caption)
+                                .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(.secondary)
                             TextField(strings.scheduleNotePlaceholder, text: $classNote)
                                 .textFieldStyle(.roundedBorder)
@@ -1093,118 +1737,148 @@ struct SpogMacApp: App {
                             Button(strings.cancelButton) {
                                 resetClassForm()
                             }
+                            .buttonStyle(SoftPillButtonStyle())
                         }
                         Button {
                             saveClass()
                         } label: {
                             Label(editingClass == nil ? strings.scheduleAdd : strings.saveButton, systemImage: editingClass == nil ? "plus" : "checkmark")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
                     }
                 }
-                .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-                )
+                .glassCard(padding: 16, radius: 16)
 
                 if let message = scheduleMessage {
                     statusBanner(message, isError: scheduleIsError)
                 }
 
                 if schedule.meetings.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "calendar")
-                            .font(.system(size: 28))
-                            .foregroundStyle(.tertiary)
+                    VStack(spacing: 12) {
+                        IconTile(systemImage: "calendar", tint: accentColor, size: 48, cornerRadius: 14)
                         Text(strings.scheduleEmptyTitle)
-                            .font(.headline)
+                            .font(.system(size: 15, weight: .semibold))
                         Text(strings.scheduleEmptySubtitle)
-                            .font(.subheadline)
+                            .font(.system(size: 12.5, weight: .medium))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 36)
+                    .glassCard(padding: 28)
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         ForEach(Weekday.mondayFirstOrder, id: \.self) { day in
                             let dayMeetings = schedule.meetings(for: day)
                             if !dayMeetings.isEmpty {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    HStack(spacing: 6) {
-                                        Text(day.displayTitle(for: language))
-                                            .font(.subheadline.weight(.semibold))
-                                        if day == Weekday.today() {
-                                            Text(strings.homeToday)
-                                                .font(.caption2.weight(.semibold))
-                                                .foregroundStyle(accentColor)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(accentColor.opacity(0.12), in: Capsule())
-                                        }
-                                    }
-                                    ForEach(dayMeetings) { meeting in
-                                        HStack(spacing: 12) {
-                                            Text(strings.scheduleTimeRange(SpogFormat.time(meeting.startMinutes), SpogFormat.time(meeting.endMinutes)))
-                                                .font(.subheadline.monospacedDigit().weight(.medium))
-                                                .foregroundStyle(accentColor)
-                                                .frame(width: 100, alignment: .leading)
-                                            VStack(alignment: .leading, spacing: 1) {
-                                                Text(meeting.course)
-                                                    .font(.subheadline.weight(.medium))
-                                                HStack(spacing: 6) {
-                                                    if !meeting.room.isEmpty {
-                                                        Text(meeting.room)
-                                                    }
-                                                    if !meeting.note.isEmpty {
-                                                        Text("· \(meeting.note)")
-                                                    }
-                                                }
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                            }
-                                            Spacer()
-                                            HStack(spacing: 2) {
-                                                Button {
-                                                    beginEditingClass(meeting)
-                                                } label: {
-                                                    Image(systemName: "pencil")
-                                                        .frame(width: 24, height: 24)
-                                                }
-                                                .buttonStyle(.borderless)
-                                                .help(strings.editButton)
-                                                Button {
-                                                    classPendingDeletion = meeting
-                                                } label: {
-                                                    Image(systemName: "trash")
-                                                        .frame(width: 24, height: 24)
-                                                }
-                                                .buttonStyle(.borderless)
-                                                .help(strings.deleteButton)
-                                            }
-                                            .foregroundStyle(.secondary)
-                                        }
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                                .fill(Color.primary.opacity(0.035))
-                                        )
-                                    }
-                                }
+                                scheduleDayCard(day: day, meetings: dayMeetings)
                             }
                         }
                     }
                 }
             }
-            .padding(22)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private func scheduleDayCard(day: Weekday, meetings: [ClassMeeting]) -> some View {
+        let isToday = day == Weekday.today()
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Text(day.displayTitle(for: language))
+                    .font(.system(size: 13.5, weight: .bold))
+                if isToday {
+                    TagChip(text: strings.homeToday, color: accentColor)
+                }
+                Spacer()
+                Text("\(meetings.count)")
+                    .font(.system(size: 11, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(Color.primary.opacity(0.06), in: Capsule())
+            }
+            .padding(.bottom, 6)
+
+            ForEach(Array(meetings.enumerated()), id: \.element.id) { index, meeting in
+                if index > 0 {
+                    Divider().padding(.vertical, 4)
+                }
+                scheduleMeetingRow(meeting, isToday: isToday)
+            }
+        }
+        .glassCard(padding: 16, radius: 16)
+    }
+
+    private func scheduleMeetingRow(_ meeting: ClassMeeting, isToday: Bool) -> some View {
+        let minutes = SpogFormat.minutes(of: now)
+        let isLive = isToday && minutes >= meeting.startMinutes && minutes < meeting.endMinutes
+        let isNext = isToday && meeting.startMinutes > minutes && meeting.startMinutes - minutes <= 60
+        return HStack(spacing: 12) {
+            VStack(spacing: 1) {
+                Text(SpogFormat.time(meeting.startMinutes))
+                    .font(.system(size: 13, weight: .bold).monospacedDigit())
+                    .foregroundStyle(isLive ? Color.white : accentColor)
+                Text(SpogFormat.time(meeting.endMinutes))
+                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(isLive ? Color.white.opacity(0.85) : Color.secondary)
+            }
+            .frame(width: 58)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isLive ? accentColor : accentColor.opacity(0.10))
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(meeting.course)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                    if isLive {
+                        TagChip(text: strings.scheduleInProgress, color: .green)
+                    } else if isNext {
+                        TagChip(text: strings.homeTimelineInMinutes(meeting.startMinutes - minutes), color: accentColor)
+                    }
+                }
+                if !meeting.room.isEmpty || !meeting.note.isEmpty {
+                    HStack(spacing: 6) {
+                        if !meeting.room.isEmpty {
+                            Label(meeting.room, systemImage: "mappin.and.ellipse")
+                        }
+                        if !meeting.note.isEmpty {
+                            Text(meeting.note)
+                        }
+                    }
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 6)
+            HStack(spacing: 2) {
+                Button {
+                    beginEditingClass(meeting)
+                } label: {
+                    Image(systemName: "pencil")
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.borderless)
+                .help(strings.editButton)
+                Button {
+                    classPendingDeletion = meeting
+                } label: {
+                    Image(systemName: "trash")
+                        .frame(width: 26, height: 26)
+                }
+                .buttonStyle(.borderless)
+                .help(strings.deleteButton)
+            }
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 3)
     }
 
     private func beginEditingClass(_ meeting: ClassMeeting) {
@@ -1318,15 +1992,17 @@ struct SpogMacApp: App {
     }
 
     private var addTaskForm: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(strings.addSectionTitle)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 9) {
+                IconTile(systemImage: "plus", tint: accentColor, size: 26, cornerRadius: 8)
+                Text(strings.addSectionTitle)
+                    .font(.system(size: 14.5, weight: .semibold))
+            }
 
             HStack(alignment: .bottom, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(strings.courseField)
-                        .font(.caption)
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                     TextField(strings.coursePlaceholder, text: $course)
                         .textFieldStyle(.roundedBorder)
@@ -1335,7 +2011,7 @@ struct SpogMacApp: App {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(strings.taskField)
-                        .font(.caption)
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                     TextField(strings.taskPlaceholder, text: $title)
                         .textFieldStyle(.roundedBorder)
@@ -1343,24 +2019,23 @@ struct SpogMacApp: App {
                 }
             }
 
-            HStack(alignment: .bottom, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(strings.typePicker)
-                        .font(.caption)
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    Picker(strings.typePicker, selection: $kind) {
-                        ForEach(AssessmentKind.allCases, id: \.self) { item in
-                            Text(item.displayTitle(for: language)).tag(item)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 280)
+                    PillSegmentedControl(
+                        options: AssessmentKind.allCases.map { item in
+                            PillSegment(value: item, title: item.displayTitle(for: language))
+                        },
+                        selection: $kind,
+                        tint: accentColor
+                    )
                 }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(strings.dueLabel)
-                        .font(.caption)
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                     DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: [.date, .hourAndMinute])
                         .labelsHidden()
@@ -1372,10 +2047,11 @@ struct SpogMacApp: App {
                 Button(action: addTask) {
                     Label(strings.addButton, systemImage: "plus")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
                 .disabled(!canSaveToStorage)
             }
         }
+        .glassCard(padding: 16, radius: 16)
     }
 
     private func emptyState(icon: String, title: String, subtitle: String) -> some View {
@@ -1410,37 +2086,46 @@ struct SpogMacApp: App {
 
     private var focusView: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 18) {
                 pageHeader(strings.focusTitle, subtitle: strings.focusSubtitle)
 
-                HStack(alignment: .center, spacing: 28) {
-                    VStack(spacing: 14) {
+                if let message = focusMessage {
+                    statusBanner(message, isError: false)
+                        .glassCard(padding: 10, radius: 12)
+                }
+
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(spacing: 16) {
                         ZStack {
                             Circle()
-                                .stroke(Color.primary.opacity(0.08), lineWidth: 10)
+                                .stroke(Color.primary.opacity(0.07), lineWidth: 12)
                             Circle()
-                                .trim(from: 0, to: focusSession.progress)
-                                .stroke(accentColor, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                                .trim(from: 0, to: max(focusSession.progress, 0.004))
+                                .stroke(
+                                    AngularGradient(
+                                        colors: [accentColor, accentColor.opacity(0.55), accentColor],
+                                        center: .center
+                                    ),
+                                    style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                                )
                                 .rotationEffect(.degrees(-90))
                                 .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
-                            VStack(spacing: 4) {
+                            VStack(spacing: 5) {
+                                Text(focusSession.phase.displayTitle(for: language).uppercased())
+                                    .font(.system(size: 10, weight: .bold))
+                                    .tracking(0.9)
+                                    .foregroundStyle(accentColor)
                                 Text(formattedTime(focusSession.remainingSeconds))
-                                    .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
-                                Text(focusSession.phase.displayTitle(for: language))
-                                    .font(.subheadline)
+                                    .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.primary)
+                                Text(strings.focusCycle(focusSession.cycleNumber, of: focusSession.settings.cyclesBeforeLongBreak))
+                                    .font(.system(size: 11.5, weight: .medium))
                                     .foregroundStyle(.secondary)
                             }
                         }
-                        .frame(width: 220, height: 220)
+                        .frame(width: 228, height: 228)
 
-                        Text(strings.focusCycle(focusSession.cycleNumber, of: focusSession.settings.cyclesBeforeLongBreak))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 8) {
                             Button {
                                 if focusSession.isRunning {
                                     focusSession.pause()
@@ -1452,27 +2137,93 @@ struct SpogMacApp: App {
                                     focusSession.isRunning ? strings.focusPause : (focusSession.remainingSeconds < focusSession.totalSeconds ? strings.focusResume : strings.focusStart),
                                     systemImage: focusSession.isRunning ? "pause.fill" : "play.fill"
                                 )
-                                .frame(minWidth: 110)
+                                .frame(minWidth: 92)
                             }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
 
-                            Button(strings.focusReset) {
+                            Button {
                                 focusSession.reset()
+                            } label: {
+                                Label(strings.focusReset, systemImage: "arrow.counterclockwise")
+                                    .labelStyle(.iconOnly)
                             }
+                            .buttonStyle(SoftPillButtonStyle())
+                            .help(strings.focusReset)
 
-                            Button(strings.focusSkip) {
+                            Button {
                                 focusSession.skip()
+                            } label: {
+                                Label(strings.focusSkip, systemImage: "forward.end.fill")
+                                    .labelStyle(.iconOnly)
+                            }
+                            .buttonStyle(SoftPillButtonStyle())
+                            .help(strings.focusSkip)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 22)
+                    .glassCard(padding: 20, radius: 20)
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "target")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(accentColor)
+                                Text(strings.focusFocusOn.uppercased())
+                                    .font(.system(size: 10, weight: .bold))
+                                    .tracking(0.8)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if activeFocusTasks.isEmpty {
+                                Text(strings.focusNoTask)
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Picker("", selection: $focusTaskID) {
+                                    Text(strings.focusNoTask).tag(UUID?.none)
+                                    ForEach(activeFocusTasks) { task in
+                                        Text("\(task.course) — \(task.title)").tag(UUID?.some(task.id))
+                                    }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if let task = selectedFocusTask {
+                                HStack(spacing: 8) {
+                                    TagChip(text: task.kind.displayTitle(for: language), color: task.kind.tint)
+                                    TagChip(
+                                        text: duePhrase(for: task.dueDate, now: now, strings: strings).text,
+                                        color: duePhrase(for: task.dueDate, now: now, strings: strings).color
+                                    )
+                                    Spacer(minLength: 0)
+                                    Button(strings.focusMarkDone) {
+                                        planner.setStatus(taskID: task.id, status: .done)
+                                        savePlanner()
+                                        focusTaskID = nil
+                                        focusMessage = strings.focusTaskDone
+                                    }
+                                    .buttonStyle(SoftPillButtonStyle())
+                                }
                             }
                         }
 
-                        Text(strings.focusCompleted(completedFocusSessions))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        Divider()
+
+                        HStack(spacing: 7) {
+                            Image(systemName: "checkmark.seal.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.green)
+                            Text(strings.focusCompleted(completedFocusSessions))
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
 
                         Divider()
 
                         Text(strings.focusTitle)
-                            .font(.headline)
+                            .font(.system(size: 14, weight: .semibold))
 
                         focusSettingRow(strings.focusWorkMinutes, value: Binding(
                             get: { settings.focus.workMinutes },
@@ -1495,25 +2246,18 @@ struct SpogMacApp: App {
                         ), range: 2...8)
 
                         Text(strings.focusHint)
-                            .font(.caption)
+                            .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.tertiary)
                     }
-                    .frame(maxWidth: 380, alignment: .leading)
+                    .frame(maxWidth: 400, alignment: .leading)
+                    .glassCard(padding: 18, radius: 20)
                 }
-                .padding(24)
-                .background(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-                )
             }
-            .padding(28)
+            .padding(.horizontal, 28)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 1040, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private func focusSettingRow(_ title: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
@@ -1562,11 +2306,12 @@ struct SpogMacApp: App {
     }
 
     private var notesView: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                HStack(spacing: 10) {
+                    IconTile(systemImage: "note.text", tint: .purple, size: 30, cornerRadius: 9)
                     Text(strings.moduleNotes)
-                        .font(.headline)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                     Spacer()
                     Button {
                         createNote()
@@ -1574,34 +2319,35 @@ struct SpogMacApp: App {
                         Label(strings.notesNew, systemImage: "plus")
                             .labelStyle(.iconOnly)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(SoftPillButtonStyle())
                     .help(strings.notesNew)
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
+                .padding(.horizontal, 14)
+                .padding(.top, 46)
+                .padding(.bottom, 12)
 
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.secondary)
                     TextField(strings.notesSearch, text: $noteSearch)
                         .textFieldStyle(.plain)
+                        .font(.system(size: 12.5))
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.05), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.05), lineWidth: 1))
+                .padding(.horizontal, 12)
                 .padding(.bottom, 8)
 
                 if notes.notes.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "note.text")
-                            .font(.system(size: 24))
-                            .foregroundStyle(.tertiary)
+                    VStack(spacing: 10) {
+                        IconTile(systemImage: "note.text", tint: .purple, size: 44, cornerRadius: 13)
                         Text(strings.notesEmptyTitle)
-                            .font(.subheadline.weight(.medium))
+                            .font(.system(size: 14, weight: .semibold))
                         Text(strings.notesEmptySubtitle)
-                            .font(.caption)
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
@@ -1609,49 +2355,43 @@ struct SpogMacApp: App {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if filteredNotes.isEmpty {
                     Text(strings.notesNoResults)
-                        .font(.subheadline)
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(selection: $selectedNoteID) {
-                        ForEach(filteredNotes) { note in
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                Text(note.body)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                Text(note.updatedAt, style: .date)
-                                    .font(.caption2)
-                                    .foregroundStyle(.tertiary)
+                    ScrollView {
+                        LazyVStack(spacing: 6) {
+                            ForEach(filteredNotes) { note in
+                                noteListRow(note)
                             }
-                            .padding(.vertical, 3)
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    notePendingDeletion = note
-                                } label: {
-                                    Label(strings.deleteButton, systemImage: "trash")
-                                }
-                            }
-                            .tag(note.id)
                         }
-                    }
-                    .listStyle(.sidebar)
-                    .onChange(of: selectedNoteID) { newID in
-                        loadSelectedNote(newID)
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 12)
                     }
                 }
             }
-            .frame(minWidth: 200, idealWidth: 230, maxWidth: 280)
+            .frame(width: 250)
+            .background {
+                ZStack {
+                    VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
+                    LinearGradient(
+                        colors: [Color.purple.opacity(colorScheme == .dark ? 0.16 : 0.08), Color.clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.06))
+                .frame(width: 1)
 
             VStack(alignment: .leading, spacing: 0) {
                 if let noteID = selectedNoteID, notes.notes.contains(where: { $0.id == noteID }) {
-                    HStack {
+                    HStack(spacing: 10) {
                         TextField(strings.notesTitlePlaceholder, text: $noteTitle)
                             .textFieldStyle(.plain)
-                            .font(.title3.weight(.semibold))
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
                             .onChange(of: noteTitle) { _ in saveCurrentNote() }
                         Button {
                             if let note = notes.notes.first(where: { $0.id == noteID }) {
@@ -1659,46 +2399,117 @@ struct SpogMacApp: App {
                             }
                         } label: {
                             Image(systemName: "trash")
+                                .foregroundStyle(.secondary)
                         }
                         .buttonStyle(.borderless)
                         .help(strings.deleteButton)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.top, 18)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 48)
+                    .padding(.bottom, 8)
+
+                    HStack(spacing: 8) {
+                        if let note = notes.notes.first(where: { $0.id == noteID }) {
+                            TagChip(text: strings.notesCharacters(note.body.count), systemImage: "text.alignleft", color: .purple)
+                            TagChip(text: "\(strings.notesEdited) \(SpogFormat.dateTime(note.updatedAt))", systemImage: "clock", color: .secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 12)
 
                     if let message = noteMessage {
                         statusBanner(message, isError: noteIsError)
-                            .padding(.horizontal, 22)
-                            .padding(.bottom, 6)
+                            .padding(.horizontal, 28)
+                            .padding(.bottom, 8)
                     }
 
                     Divider()
 
-                    TextEditor(text: $noteBody)
-                        .font(.body)
-                        .scrollContentBackground(.hidden)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .onChange(of: noteBody) { _ in saveCurrentNote() }
+                    ZStack(alignment: .topLeading) {
+                        if noteBody.isEmpty {
+                            Text(strings.notesBodyPlaceholder)
+                                .font(.system(size: 14))
+                                .foregroundStyle(.tertiary)
+                                .padding(.horizontal, 32)
+                                .padding(.vertical, 20)
+                                .allowsHitTesting(false)
+                        }
+                        TextEditor(text: $noteBody)
+                            .font(.system(size: 14))
+                            .lineSpacing(5)
+                            .scrollContentBackground(.hidden)
+                            .padding(.horizontal, 24)
+                            .padding(.vertical, 14)
+                            .onChange(of: noteBody) { _ in saveCurrentNote() }
+                    }
                 } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 28))
-                            .foregroundStyle(.tertiary)
+                    VStack(spacing: 12) {
+                        IconTile(systemImage: "square.and.pencil", tint: .purple, size: 50, cornerRadius: 15)
                         Text(strings.notesEmptySelection)
-                            .font(.subheadline)
+                            .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(.secondary)
                         Button(strings.notesNew) {
                             createNote()
                         }
+                        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+        .ignoresSafeArea()
+    }
+
+    private func noteListRow(_ note: Note) -> some View {
+        let isSelected = selectedNoteID == note.id
+        return Button {
+            selectedNoteID = note.id
+            loadSelectedNote(note.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                Text(note.body.isEmpty ? strings.notesBodyPlaceholder : note.body)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.82) : Color.secondary)
+                    .lineLimit(1)
+                Text(note.updatedAt, style: .date)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color.white.opacity(0.7) : Color.secondary.opacity(0.8))
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [accentColor, accentColor.opacity(0.78)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: accentColor.opacity(0.28), radius: 6, x: 0, y: 3)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button(role: .destructive) {
+                notePendingDeletion = note
+            } label: {
+                Label(strings.deleteButton, systemImage: "trash")
+            }
+        }
     }
 
     private func loadSelectedNote(_ id: UUID?) {
@@ -1713,27 +2524,17 @@ struct SpogMacApp: App {
 
     private func createNote() {
         do {
-            let note = try notes.addValidated(title: "", body: "", date: Date())
-            _ = note
+            let created = try notes.addValidated(title: strings.notesUntitled, body: "", date: Date())
+            selectedNoteID = created.id
+            noteTitle = created.title
+            noteBody = ""
+            noteIsError = false
+            noteMessage = nil
+            saveNotes()
         } catch {
-            // Empty notes are not allowed; create with a placeholder title instead.
-            do {
-                let created = try notes.addValidated(title: strings.notesUntitled, body: "", date: Date())
-                selectedNoteID = created.id
-                noteTitle = created.title
-                noteBody = ""
-                noteIsError = false
-                noteMessage = nil
-                saveNotes()
-            } catch {
-                noteIsError = true
-                noteMessage = strings.genericError(error.localizedDescription)
-            }
-            return
+            noteIsError = true
+            noteMessage = strings.genericError(error.localizedDescription)
         }
-        selectedNoteID = notes.notes.first?.id
-        loadSelectedNote(selectedNoteID)
-        saveNotes()
     }
 
     private func saveCurrentNote() {
@@ -1794,11 +2595,12 @@ struct SpogMacApp: App {
     }
 
     private var materialsView: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
+                HStack(spacing: 10) {
+                    IconTile(systemImage: "folder.fill", tint: .orange, size: 30, cornerRadius: 9)
                     Text(strings.moduleMaterials)
-                        .font(.headline)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                     Spacer()
                     Button {
                         addMaterialFolder()
@@ -1806,106 +2608,79 @@ struct SpogMacApp: App {
                         Label(strings.materialsAddFolder, systemImage: "folder.badge.plus")
                             .labelStyle(.iconOnly)
                     }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(SoftPillButtonStyle())
                     .help(strings.materialsAddFolder)
                 }
-                .padding(.horizontal, 12)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
+                .padding(.horizontal, 14)
+                .padding(.top, 46)
+                .padding(.bottom, 12)
 
                 if materials.folders.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "folder")
-                            .font(.system(size: 24))
-                            .foregroundStyle(.tertiary)
+                    VStack(spacing: 10) {
+                        IconTile(systemImage: "folder", tint: .orange, size: 44, cornerRadius: 13)
                         Text(strings.materialsEmptyTitle)
-                            .font(.subheadline.weight(.medium))
+                            .font(.system(size: 14, weight: .semibold))
                         Text(strings.materialsEmptySubtitle)
-                            .font(.caption)
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                         Button(strings.materialsAddFolder) {
                             addMaterialFolder()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
                         .padding(.top, 4)
                     }
                     .padding(18)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(selection: $selectedMaterialID) {
-                        ForEach(materials.folders) { folder in
-                            HStack(spacing: 8) {
-                                Image(systemName: folder.category.iconName)
-                                    .foregroundStyle(folder.category.tint(accent: accentColor))
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(folder.name)
-                                        .font(.subheadline.weight(.medium))
-                                        .lineLimit(1)
-                                    Text(strings.materialsCategoryBadge(folder.category))
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                            .padding(.vertical, 3)
-                            .tag(folder.id)
-                            .contextMenu {
-                                Button {
-                                    openInFinder(path: folder.path)
-                                } label: {
-                                    Label(strings.materialsOpenInFinder, systemImage: "arrow.up.forward.app")
-                                }
-                                Button {
-                                    renameMaterialID = folder.id
-                                    renameMaterialName = folder.name
-                                } label: {
-                                    Label(strings.materialsRename, systemImage: "pencil")
-                                }
-                                Button {
-                                    copyPath(folder.path)
-                                } label: {
-                                    Label(strings.materialsCopyPath, systemImage: "doc.on.doc")
-                                }
-                                Button(role: .destructive) {
-                                    materialPendingRemoval = folder
-                                } label: {
-                                    Label(strings.materialsRemove, systemImage: "trash")
-                                }
+                    ScrollView {
+                        LazyVStack(spacing: 6) {
+                            ForEach(materials.folders) { folder in
+                                materialFolderRow(folder)
                             }
                         }
-                    }
-                    .listStyle(.sidebar)
-                    .onChange(of: selectedMaterialID) { newID in
-                        loadMaterialEntries(newID)
+                        .padding(.horizontal, 10)
+                        .padding(.bottom, 12)
                     }
                 }
             }
-            .frame(minWidth: 210, idealWidth: 240, maxWidth: 300)
+            .frame(width: 250)
+            .background {
+                ZStack {
+                    VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
+                    LinearGradient(
+                        colors: [Color.orange.opacity(colorScheme == .dark ? 0.14 : 0.07), Color.clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                }
+            }
+
+            Rectangle()
+                .fill(Color.primary.opacity(0.06))
+                .frame(width: 1)
 
             VStack(alignment: .leading, spacing: 0) {
                 pageHeader(strings.materialsTitle, subtitle: strings.materialsSubtitle)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 18)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 42)
+                    .padding(.bottom, 12)
 
                 if let message = materialMessage {
                     statusBanner(message, isError: materialIsError)
-                        .padding(.horizontal, 22)
+                        .padding(.horizontal, 28)
                         .padding(.bottom, 8)
                 }
 
-                Divider()
-
                 if let folder = selectedMaterialFolder {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 10) {
-                            Image(systemName: folder.category.iconName)
-                                .foregroundStyle(folder.category.tint(accent: accentColor))
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 12) {
+                            IconTile(systemImage: folder.category.iconName, tint: folder.category.tint(accent: accentColor), size: 40, cornerRadius: 12)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(folder.name)
-                                    .font(.headline)
+                                    .font(.system(size: 17, weight: .bold, design: .rounded))
                                 Text(folder.path)
-                                    .font(.caption)
+                                    .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
@@ -1916,6 +2691,7 @@ struct SpogMacApp: App {
                             } label: {
                                 Label(strings.materialsOpenInFinder, systemImage: "arrow.up.forward.app")
                             }
+                            .buttonStyle(SoftPillButtonStyle())
                             Button {
                                 renameMaterialID = folder.id
                                 renameMaterialName = folder.name
@@ -1923,6 +2699,7 @@ struct SpogMacApp: App {
                                 Label(strings.materialsRename, systemImage: "pencil")
                                     .labelStyle(.iconOnly)
                             }
+                            .buttonStyle(SoftPillButtonStyle())
                             .help(strings.materialsRename)
                             Button {
                                 materialPendingRemoval = folder
@@ -1930,72 +2707,57 @@ struct SpogMacApp: App {
                                 Label(strings.materialsRemove, systemImage: "trash")
                                     .labelStyle(.iconOnly)
                             }
+                            .buttonStyle(SoftPillButtonStyle())
                             .help(strings.materialsRemove)
                         }
 
-                        Picker(strings.materialsCategoryLabel, selection: Binding(
-                            get: { folder.category },
-                            set: { newCategory in setMaterialCategory(folderID: folder.id, category: newCategory) }
-                        )) {
-                            ForEach(MaterialCategory.allCases, id: \.self) { category in
-                                Text(category.displayTitle(for: language)).tag(category)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(maxWidth: 420)
+                        PillSegmentedControl(
+                            options: MaterialCategory.allCases.map { category in
+                                PillSegment(value: category, title: category.displayTitle(for: language), icon: category == .submission ? "tray.and.arrow.up" : "book")
+                            },
+                            selection: Binding(
+                                get: { folder.category },
+                                set: { newCategory in setMaterialCategory(folderID: folder.id, category: newCategory) }
+                            ),
+                            tint: accentColor
+                        )
+                        .fixedSize()
 
                         if let error = materialEntriesError {
                             Text(error)
-                                .font(.callout)
+                                .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(.red)
                         } else if materialEntries.isEmpty {
-                            VStack(spacing: 8) {
-                                Image(systemName: "folder")
-                                    .font(.system(size: 24))
-                                    .foregroundStyle(.tertiary)
+                            VStack(spacing: 12) {
+                                IconTile(systemImage: "folder", tint: accentColor, size: 48, cornerRadius: 14)
                                 Text(FileManager.default.fileExists(atPath: folder.path) ? strings.materialsEmptyFolder : strings.materialsMissingFolder)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 14, weight: .semibold))
+                                if FileManager.default.fileExists(atPath: folder.path) {
+                                    Text(strings.materialsEmptyFolderSub)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(.secondary)
+                                }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         } else {
-                            HStack {
+                            HStack(spacing: 8) {
                                 Text(strings.materialsItemsCount(materialEntries.count))
-                                    .font(.caption.monospacedDigit())
+                                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(.secondary)
                                 Spacer()
                             }
-                            List(materialEntries) { entry in
-                                HStack(spacing: 8) {
-                                    Image(systemName: entry.isDirectory ? "folder.fill" : "doc")
-                                        .foregroundStyle(entry.isDirectory ? accentColor : Color.secondary)
-                                    Text(entry.name)
-                                        .font(.subheadline)
-                                        .lineLimit(1)
-                                    Spacer()
-                                }
-                                .contentShape(Rectangle())
-                                .onTapGesture(count: 2) {
-                                    openMaterialEntry(entry)
-                                }
-                                .contextMenu {
-                                    Button {
-                                        openMaterialEntry(entry)
-                                    } label: {
-                                        Label(strings.materialsOpenInFinder, systemImage: "arrow.up.forward.app")
-                                    }
-                                    Button {
-                                        copyPath(entry.url.path)
-                                    } label: {
-                                        Label(strings.materialsCopyPath, systemImage: "doc.on.doc")
+                            ScrollView {
+                                LazyVStack(spacing: 8) {
+                                    ForEach(materialEntries) { entry in
+                                        materialEntryRow(entry)
                                     }
                                 }
+                                .padding(.bottom, 18)
                             }
-                            .listStyle(.plain)
                         }
                     }
-                    .padding(22)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 4)
                 } else {
                     emptyState(
                         icon: "folder",
@@ -2006,9 +2768,144 @@ struct SpogMacApp: App {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             loadMaterialEntries(selectedMaterialID)
+        }
+    }
+
+    private func materialFolderRow(_ folder: MaterialFolder) -> some View {
+        let isSelected = selectedMaterialID == folder.id
+        return Button {
+            selectedMaterialID = folder.id
+            loadMaterialEntries(folder.id)
+        } label: {
+            HStack(spacing: 9) {
+                Image(systemName: folder.category.iconName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 20)
+                    .foregroundStyle(isSelected ? Color.white : folder.category.tint(accent: accentColor))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(folder.name)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .lineLimit(1)
+                    Text(strings.materialsCategoryBadge(folder.category))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(isSelected ? Color.white.opacity(0.8) : Color.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [accentColor, accentColor.opacity(0.78)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                        .shadow(color: accentColor.opacity(0.28), radius: 6, x: 0, y: 3)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button {
+                openInFinder(path: folder.path)
+            } label: {
+                Label(strings.materialsOpenInFinder, systemImage: "arrow.up.forward.app")
+            }
+            Button {
+                renameMaterialID = folder.id
+                renameMaterialName = folder.name
+            } label: {
+                Label(strings.materialsRename, systemImage: "pencil")
+            }
+            Button {
+                copyPath(folder.path)
+            } label: {
+                Label(strings.materialsCopyPath, systemImage: "doc.on.doc")
+            }
+            Button(role: .destructive) {
+                materialPendingRemoval = folder
+            } label: {
+                Label(strings.materialsRemove, systemImage: "trash")
+            }
+        }
+    }
+
+    private func materialEntryRow(_ entry: MaterialEntry) -> some View {
+        var parts: [String] = []
+        if entry.isDirectory {
+            parts.append(strings.moduleMaterials)
+        } else if let size = entry.size {
+            parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))
+        }
+        if let modified = entry.modified {
+            parts.append(SpogFormat.dateTime(modified))
+        }
+        let description = parts.joined(separator: " · ")
+        let icon: String = {
+            if entry.isDirectory { return "folder.fill" }
+            let ext = entry.url.pathExtension.lowercased()
+            switch ext {
+            case "pdf": return "doc.richtext.fill"
+            case "png", "jpg", "jpeg", "heic", "gif", "webp": return "photo.fill"
+            case "mp4", "mov", "m4v": return "video.fill"
+            case "key", "pptx", "ppt": return "rectangle.on.rectangle.angled"
+            case "doc", "docx", "txt", "md", "rtf": return "doc.text.fill"
+            case "xls", "xlsx", "csv", "numbers": return "tablecells.fill"
+            case "zip", "rar", "7z": return "archivebox.fill"
+            default: return "doc.fill"
+            }
+        }()
+        return HStack(spacing: 11) {
+            IconTile(systemImage: icon, tint: entry.isDirectory ? accentColor : .secondary, size: 34, cornerRadius: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.name)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .lineLimit(1)
+                Text(description)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Button {
+                openMaterialEntry(entry)
+            } label: {
+                Image(systemName: "arrow.up.forward.app")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .background(Color.primary.opacity(0.05), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .help(strings.materialsOpenInFinder)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .glassCard(padding: 0, radius: 13)
+        .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .onTapGesture(count: 2) {
+            openMaterialEntry(entry)
+        }
+        .contextMenu {
+            Button {
+                openMaterialEntry(entry)
+            } label: {
+                Label(strings.materialsOpenInFinder, systemImage: "arrow.up.forward.app")
+            }
+            Button {
+                copyPath(entry.url.path)
+            } label: {
+                Label(strings.materialsCopyPath, systemImage: "doc.on.doc")
+            }
         }
     }
 
@@ -2112,12 +3009,17 @@ struct SpogMacApp: App {
         do {
             let urls = try FileManager.default.contentsOfDirectory(
                 at: url,
-                includingPropertiesForKeys: [.isDirectoryKey],
+                includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey],
                 options: [.skipsHiddenFiles]
             )
             let entries = try urls.map { child -> MaterialEntry in
-                let values = try child.resourceValues(forKeys: [.isDirectoryKey])
-                return MaterialEntry(url: child, isDirectory: values.isDirectory ?? false)
+                let values = try child.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
+                return MaterialEntry(
+                    url: child,
+                    isDirectory: values.isDirectory ?? false,
+                    size: values.fileSize.map { Int64($0) },
+                    modified: values.contentModificationDate
+                )
             }
             materialEntries = entries.sorted { lhs, rhs in
                 if lhs.isDirectory != rhs.isDirectory { return lhs.isDirectory }
@@ -2242,21 +3144,37 @@ struct SpogMacApp: App {
                 }
 
                 settingsCard(title: strings.guideTips) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label(strings.guideTip1, systemImage: "keyboard")
-                        Label(strings.guideTip2, systemImage: "folder.badge.plus")
-                        Label(strings.guideTip3, systemImage: "clock")
-                        Label(strings.guideTip4, systemImage: "power")
+                    VStack(alignment: .leading, spacing: 10) {
+                        guideTipRow(strings.guideTip1, icon: "keyboard", tint: accentColor)
+                        guideTipRow(strings.guideTip2, icon: "folder.badge.plus", tint: .orange)
+                        guideTipRow(strings.guideTip3, icon: "clock", tint: .green)
+                        guideTipRow(strings.guideTip4, icon: "power", tint: .purple)
                     }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
                 }
             }
-            .padding(28)
-            .frame(maxWidth: 760, alignment: .leading)
+            .padding(.horizontal, 28)
+            .padding(.top, 42)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 780, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private func appearanceIcon(_ mode: AppearanceMode) -> String {
+        switch mode {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max.fill"
+        case .dark: return "moon.fill"
+        }
+    }
+
+    private func guideTipRow(_ text: String, icon: String, tint: Color) -> some View {
+        HStack(spacing: 10) {
+            IconTile(systemImage: icon, tint: tint, size: 28, cornerRadius: 8)
+            Text(text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
     }
 
     private var settingsView: some View {
@@ -2290,37 +3208,53 @@ struct SpogMacApp: App {
                 }
 
                 settingsCard(title: strings.settingsAppearance) {
-                    Picker(strings.settingsAppearance, selection: Binding(
-                        get: { settings.appearance },
-                        set: { settings.appearance = $0; saveSettings() }
-                    )) {
-                        ForEach(AppearanceMode.allCases, id: \.self) { mode in
-                            Text(mode.displayTitle(for: language)).tag(mode)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    PillSegmentedControl(
+                        options: AppearanceMode.allCases.map { mode in
+                            PillSegment(value: mode, title: mode.displayTitle(for: language), icon: appearanceIcon(mode))
+                        },
+                        selection: Binding(
+                            get: { settings.appearance },
+                            set: { settings.appearance = $0; saveSettings() }
+                        ),
+                        tint: accentColor
+                    )
+                    .fixedSize()
                 }
 
                 settingsCard(title: strings.settingsPalette) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         ForEach(AccentPalette.allCases, id: \.self) { palette in
+                            let isSelected = settings.accentPalette == palette
                             Button {
                                 settings.accentPalette = palette
                                 saveSettings()
                             } label: {
-                                VStack(spacing: 6) {
-                                    Circle()
-                                        .fill(palette.color)
-                                        .frame(width: 26, height: 26)
-                                        .overlay(
-                                            Circle()
-                                                .strokeBorder(Color.primary.opacity(settings.accentPalette == palette ? 0.8 : 0), lineWidth: 2)
-                                                .padding(-3)
-                                        )
+                                VStack(spacing: 7) {
+                                    ZStack {
+                                        Circle()
+                                            .fill(
+                                                LinearGradient(
+                                                    colors: [palette.color, palette.color.opacity(0.72)],
+                                                    startPoint: .topLeading,
+                                                    endPoint: .bottomTrailing
+                                                )
+                                            )
+                                            .frame(width: 30, height: 30)
+                                            .shadow(color: palette.color.opacity(0.35), radius: 5, x: 0, y: 2)
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 11, weight: .heavy))
+                                                .foregroundStyle(.white)
+                                        }
+                                    }
+                                    .padding(3)
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(palette.color.opacity(isSelected ? 0.8 : 0), lineWidth: 2)
+                                    )
                                     Text(palette.displayTitle(for: language))
-                                        .font(.caption2)
-                                        .foregroundStyle(settings.accentPalette == palette ? .primary : .secondary)
+                                        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                                        .foregroundStyle(isSelected ? .primary : .secondary)
                                 }
                                 .frame(maxWidth: .infinity)
                             }
@@ -2380,53 +3314,51 @@ struct SpogMacApp: App {
 
                 settingsCard(title: strings.settingsData) {
                     Text(strings.settingsDataHint)
-                        .font(.subheadline)
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         Button(strings.settingsExport) {
                             exportPlanner()
                         }
+                        .buttonStyle(SoftPillButtonStyle())
                         Button(strings.settingsExportBackup) {
                             exportBackup()
                         }
+                        .buttonStyle(SoftPillButtonStyle())
                         Button(strings.settingsImportBackup) {
                             chooseImportBackup()
                         }
+                        .buttonStyle(SoftPillButtonStyle())
                         Button(strings.settingsOpenFolder) {
                             openDataFolder()
                         }
+                        .buttonStyle(SoftPillButtonStyle())
                         Spacer()
                         Button(role: .destructive) {
                             confirmDeleteAll = true
                         } label: {
                             Text(strings.settingsDeleteAll)
                         }
+                        .buttonStyle(SoftPillButtonStyle())
                     }
                 }
             }
-            .padding(28)
-            .frame(maxWidth: 720, alignment: .leading)
+            .padding(.horizontal, 28)
+            .padding(.top, 42)
+            .padding(.bottom, 30)
+            .frame(maxWidth: 760, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private func settingsCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(.headline)
+                .font(.system(size: 15, weight: .bold, design: .rounded))
             content()
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
-        )
+        .glassCard(padding: 18, radius: 18)
     }
 
     private func setModule(_ module: AppModule, enabled: Bool) {
@@ -2664,38 +3596,66 @@ private struct TaskRow: View {
     let language: AppLanguage
     let strings: PlannerStrings
     let canEdit: Bool
+    let accent: Color
+    let now: Date
     let onStatusChange: (TaskStatus) -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
     @State private var isHovering = false
 
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: task.kind.iconName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(task.kind.tint)
-                .frame(width: 28, height: 28)
-                .background(task.kind.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    private var isDone: Bool { task.status == .done }
 
-            VStack(alignment: .leading, spacing: 2) {
+    var body: some View {
+        let phrase = duePhrase(for: task.dueDate, now: now, strings: strings)
+        HStack(alignment: .center, spacing: 12) {
+            Button {
+                onStatusChange(isDone ? .pending : .done)
+            } label: {
+                Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(isDone ? Color.green : Color.secondary.opacity(isHovering ? 0.9 : 0.55))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canEdit)
+            .help(isDone ? task.status.displayTitle(for: language) : strings.focusMarkDone)
+
+            IconTile(systemImage: task.kind.iconName, tint: task.kind.tint, size: 34, cornerRadius: 10)
+
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(task.course)
-                        .font(.body.weight(.medium))
+                        .font(.system(size: 14, weight: .semibold))
+                        .strikethrough(isDone, color: .secondary)
+                        .foregroundStyle(isDone ? .secondary : .primary)
                         .lineLimit(1)
-                    Text(task.kind.displayTitle(for: language))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    TagChip(
+                        text: task.kind.displayTitle(for: language),
+                        color: task.kind.tint
+                    )
                 }
                 Text(task.title)
-                    .font(.subheadline)
+                    .font(.system(size: 12.5, weight: .medium))
                     .foregroundStyle(.secondary)
+                    .strikethrough(isDone, color: .secondary)
                     .lineLimit(1)
-                Text(SpogFormat.dateTime(task.dueDate))
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
             }
 
             Spacer(minLength: 8)
+
+            if !isDone {
+                TagChip(
+                    text: phrase.text,
+                    systemImage: task.status == .inProgress ? "circle.lefthalf.filled" : (task.dueDate < now ? "exclamationmark" : "clock"),
+                    color: phrase.color
+                )
+            } else {
+                TagChip(text: strings.dueDone, systemImage: "checkmark", color: .green)
+            }
+
+            Text(SpogFormat.dateTime(task.dueDate))
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
 
             Menu {
                 ForEach(TaskStatus.allCases, id: \.self) { status in
@@ -2707,7 +3667,7 @@ private struct TaskRow: View {
                 }
             } label: {
                 Label(task.status.displayTitle(for: language), systemImage: task.status.iconName)
-                    .font(.caption.weight(.medium))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(task.status.tint)
             }
             .menuStyle(.borderlessButton)
@@ -2736,13 +3696,10 @@ private struct TaskRow: View {
             .opacity(canEdit ? (isHovering ? 1 : 0) : 0.25)
             .animation(.easeInOut(duration: 0.15), value: isHovering)
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 8)
-        .contentShape(Rectangle())
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isHovering ? Color.primary.opacity(0.045) : Color.clear)
-        )
+        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .glassCardBackground(isHovering: isHovering, isDone: isDone, accent: accent)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onHover { hovering in
             isHovering = hovering
         }
@@ -2754,6 +3711,51 @@ private struct TaskRow: View {
                 Label(strings.deleteButton, systemImage: "trash")
             }
         }
+    }
+}
+
+private extension View {
+    func glassCardBackground(isHovering: Bool, isDone: Bool, accent: Color) -> some View {
+        modifier(TaskCardBackgroundModifier(isHovering: isHovering, isDone: isDone, accent: accent))
+    }
+}
+
+private struct TaskCardBackgroundModifier: ViewModifier {
+    let isHovering: Bool
+    let isDone: Bool
+    let accent: Color
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.045 : 0.34),
+                                        Color.white.opacity(0),
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                    }
+                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05), radius: isHovering ? 12 : 6, x: 0, y: isHovering ? 5 : 2)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        isHovering ? accent.opacity(0.35) : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06),
+                        lineWidth: isHovering ? 1.2 : 1
+                    )
+            }
+            .opacity(isDone ? 0.62 : 1)
+            .offset(y: isHovering ? -1 : 0)
+            .animation(.easeOut(duration: 0.15), value: isHovering)
     }
 }
 
@@ -3060,6 +4062,63 @@ private extension MaterialCategory {
         case .submission: return accent
         case .theory: return .purple
         case .other: return .secondary
+        }
+    }
+}
+
+private struct MenuBarFocusView: View {
+    @Binding var focusSession: FocusSession
+    let focusTask: StudyTask?
+    let strings: PlannerStrings
+    let language: AppLanguage
+    let onOpen: () -> Void
+    let onOpenFocus: () -> Void
+
+    private func formattedTime(_ seconds: Int) -> String {
+        let clamped = max(seconds, 0)
+        return String(format: "%02d:%02d", clamped / 60, clamped % 60)
+    }
+
+    var body: some View {
+        Text("\(focusSession.phase.displayTitle(for: language)) · \(formattedTime(focusSession.remainingSeconds))")
+        if let focusTask {
+            Text("\(strings.focusFocusOn): \(focusTask.course) — \(focusTask.title)")
+        } else {
+            Text(strings.focusNoTask)
+        }
+        Divider()
+        Button {
+            if focusSession.isRunning {
+                focusSession.pause()
+            } else {
+                focusSession.start()
+            }
+        } label: {
+            Label(
+                focusSession.isRunning ? strings.focusPause : strings.focusStart,
+                systemImage: focusSession.isRunning ? "pause.fill" : "play.fill"
+            )
+        }
+        Button {
+            focusSession.reset()
+        } label: {
+            Label(strings.focusReset, systemImage: "arrow.counterclockwise")
+        }
+        Button {
+            focusSession.skip()
+        } label: {
+            Label(strings.focusSkip, systemImage: "forward.end.fill")
+        }
+        Divider()
+        Button {
+            onOpenFocus()
+        } label: {
+            Label(strings.moduleFocus, systemImage: "timer")
+        }
+        Button {
+            onOpen()
+        } label: {
+            Label(strings.menuOpen, systemImage: "macwindow")
         }
     }
 }

@@ -246,6 +246,40 @@ public enum Localization {
         "planner.tab.tasks": "Tasks",
         "planner.tab.schedule": "Timetable",
         "home.today": "Today's plan",
+        "home.quick.task": "New task",
+        "home.quick.note": "New note",
+        "home.quick.focus": "Focus",
+        "home.stat.today": "Today",
+        "home.stat.todaySub": "tasks due",
+        "home.stat.overdue": "Overdue",
+        "home.stat.overdueSub": "needs attention",
+        "home.stat.overdueClear": "all clear",
+        "home.stat.week": "This week",
+        "home.stat.weekSub": "deadlines",
+        "home.stat.progress": "Progress",
+        "home.timeline.now": "Now",
+        "home.timeline.inMinutes": "In %d min",
+        "home.timeline.allDay": "All day",
+        "home.timeline.freeTitle": "A free day",
+        "home.timeline.freeSub": "No classes or deadlines today.",
+        "home.seeAll": "See all",
+        "sidebar.workspace": "Workspace",
+        "sidebar.more": "More",
+        "sidebar.tagline": "Study, calmly",
+        "sidebar.focus": "Focus",
+        "due.today": "Today",
+        "due.tomorrow": "Tomorrow",
+        "due.inMinutes": "In %d min",
+        "due.inDays": "In %d d",
+        "due.overdue": "Overdue",
+        "due.overdueDays": "%d d overdue",
+        "due.done": "Done",
+        "notes.characters": "Characters: %d",
+        "notes.edited": "Edited",
+        "focus.focusOn": "Working on",
+        "materials.emptyFolderSub": "Files you put here will show up.",
+        "menu.open": "Open Spog",
+        "schedule.inProgress": "In progress",
         "home.week": "Deadlines this week",
         "home.noToday": "Nothing scheduled for today.",
         "home.classesToday": "Classes today",
@@ -550,6 +584,40 @@ public enum Localization {
         "planner.tab.tasks": "Задания",
         "planner.tab.schedule": "Расписание",
         "home.today": "План на сегодня",
+        "home.quick.task": "Новое задание",
+        "home.quick.note": "Новая заметка",
+        "home.quick.focus": "Фокус",
+        "home.stat.today": "Сегодня",
+        "home.stat.todaySub": "заданий к сроку",
+        "home.stat.overdue": "Просрочено",
+        "home.stat.overdueSub": "требует внимания",
+        "home.stat.overdueClear": "всё в порядке",
+        "home.stat.week": "На неделе",
+        "home.stat.weekSub": "дедлайнов",
+        "home.stat.progress": "Прогресс",
+        "home.timeline.now": "Сейчас",
+        "home.timeline.inMinutes": "Через %d мин",
+        "home.timeline.allDay": "Весь день",
+        "home.timeline.freeTitle": "Свободный день",
+        "home.timeline.freeSub": "На сегодня нет пар и дедлайнов.",
+        "home.seeAll": "Все задания",
+        "sidebar.workspace": "Рабочее пространство",
+        "sidebar.more": "Ещё",
+        "sidebar.tagline": "Учёба без хаоса",
+        "sidebar.focus": "Фокус",
+        "due.today": "Сегодня",
+        "due.tomorrow": "Завтра",
+        "due.inMinutes": "Через %d мин",
+        "due.inDays": "Через %d дн.",
+        "due.overdue": "Просрочено",
+        "due.overdueDays": "Просрочено на %d дн.",
+        "due.done": "Готово",
+        "notes.characters": "Символов: %d",
+        "notes.edited": "Изменено",
+        "focus.focusOn": "Работаю над",
+        "materials.emptyFolderSub": "Файлы, которые вы сюда положите, появятся здесь.",
+        "menu.open": "Открыть Spog",
+        "schedule.inProgress": "Сейчас идёт",
         "home.week": "Дедлайны на неделю",
         "home.noToday": "На сегодня ничего не запланировано.",
         "home.classesToday": "Пары сегодня",
@@ -933,6 +1001,40 @@ public struct PlannerStrings: Equatable {
     public var plannerTabTasks: String { text("planner.tab.tasks") }
     public var plannerTabSchedule: String { text("planner.tab.schedule") }
     public var homeToday: String { text("home.today") }
+    public var homeQuickTask: String { text("home.quick.task") }
+    public var homeQuickNote: String { text("home.quick.note") }
+    public var homeQuickFocus: String { text("home.quick.focus") }
+    public var homeStatToday: String { text("home.stat.today") }
+    public var homeStatTodaySub: String { text("home.stat.todaySub") }
+    public var homeStatOverdue: String { text("home.stat.overdue") }
+    public var homeStatOverdueSub: String { text("home.stat.overdueSub") }
+    public var homeStatOverdueClear: String { text("home.stat.overdueClear") }
+    public var homeStatWeek: String { text("home.stat.week") }
+    public var homeStatWeekSub: String { text("home.stat.weekSub") }
+    public var homeStatProgress: String { text("home.stat.progress") }
+    public var homeTimelineNow: String { text("home.timeline.now") }
+    public func homeTimelineInMinutes(_ minutes: Int) -> String { format("home.timeline.inMinutes", String(minutes)) }
+    public var homeTimelineAllDay: String { text("home.timeline.allDay") }
+    public var homeTimelineFreeTitle: String { text("home.timeline.freeTitle") }
+    public var homeTimelineFreeSub: String { text("home.timeline.freeSub") }
+    public var homeSeeAll: String { text("home.seeAll") }
+    public var sidebarWorkspace: String { text("sidebar.workspace") }
+    public var sidebarMore: String { text("sidebar.more") }
+    public var sidebarTagline: String { text("sidebar.tagline") }
+    public var sidebarFocus: String { text("sidebar.focus") }
+    public var dueToday: String { text("due.today") }
+    public var dueTomorrow: String { text("due.tomorrow") }
+    public func dueInMinutes(_ minutes: Int) -> String { format("due.inMinutes", String(minutes)) }
+    public func dueInDays(_ days: Int) -> String { format("due.inDays", String(days)) }
+    public var dueOverdue: String { text("due.overdue") }
+    public func dueOverdueDays(_ days: Int) -> String { format("due.overdueDays", String(days)) }
+    public var dueDone: String { text("due.done") }
+    public func notesCharacters(_ count: Int) -> String { format("notes.characters", String(count)) }
+    public var notesEdited: String { text("notes.edited") }
+    public var focusFocusOn: String { text("focus.focusOn") }
+    public var materialsEmptyFolderSub: String { text("materials.emptyFolderSub") }
+    public var menuOpen: String { text("menu.open") }
+    public var scheduleInProgress: String { text("schedule.inProgress") }
     public var homeWeek: String { text("home.week") }
     public var homeNoToday: String { text("home.noToday") }
     public var homeClassesToday: String { text("home.classesToday") }
