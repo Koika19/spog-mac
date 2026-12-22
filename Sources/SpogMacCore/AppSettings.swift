@@ -107,19 +107,22 @@ public struct AppSettings: Codable, Equatable {
     public var appearance: AppearanceMode
     public var accentPalette: AccentPalette
     public var shortcuts: ShortcutSettings
+    public var breakReminder: BreakReminderSettings
 
     public init(
         enabledModules: [AppModule] = AppModule.allCases,
         focus: FocusSettings = FocusSettings(),
         appearance: AppearanceMode = .system,
         accentPalette: AccentPalette = .blue,
-        shortcuts: ShortcutSettings = ShortcutSettings()
+        shortcuts: ShortcutSettings = ShortcutSettings(),
+        breakReminder: BreakReminderSettings = BreakReminderSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
         self.appearance = appearance
         self.accentPalette = accentPalette
         self.shortcuts = shortcuts
+        self.breakReminder = breakReminder.clamped()
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -142,7 +145,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder
     }
 
     public init(from decoder: Decoder) throws {
@@ -152,12 +155,14 @@ public struct AppSettings: Codable, Equatable {
         let appearance = try container.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? .system
         let palette = try container.decodeIfPresent(AccentPalette.self, forKey: .accentPalette) ?? .blue
         let shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? ShortcutSettings()
+        let breakReminder = try container.decodeIfPresent(BreakReminderSettings.self, forKey: .breakReminder) ?? BreakReminderSettings()
         self.init(
             enabledModules: modules,
             focus: focus,
             appearance: appearance,
             accentPalette: palette,
-            shortcuts: shortcuts
+            shortcuts: shortcuts,
+            breakReminder: breakReminder
         )
     }
 }

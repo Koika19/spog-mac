@@ -25,6 +25,12 @@ private enum PlannerTab: Hashable {
     case schedule
 }
 
+private enum FocusTab: Hashable {
+    case focus
+    case timer
+    case eyeRest
+}
+
 private enum SpogFormat {
     static func time(_ minutes: Int) -> String {
         let clamped = min(max(minutes, 0), 24 * 60)
@@ -81,6 +87,11 @@ struct SpogMacApp: App {
     @State private var completedFocusSessions: Int
     @State private var focusTaskID: UUID?
     @State private var focusMessage: String?
+    @State private var focusTab: FocusTab = .focus
+    @State private var countdown: CountdownTimer
+    @State private var countdownMinutes: Int = 25
+    @State private var countdownMessage: String?
+    @State private var breakReminder: BreakReminder
     @State private var selectedSection: AppSection = .home
 
     // Planner form state
@@ -188,6 +199,11 @@ struct SpogMacApp: App {
         let loadedSettings = AppSettingsStore.load(from: dir.appendingPathComponent("settings.json"))
         _settings = State(initialValue: loadedSettings)
         _focusSession = State(initialValue: FocusSession(settings: loadedSettings.focus))
+        _breakReminder = State(initialValue: BreakReminder(settings: loadedSettings.breakReminder))
+        let savedCountdownMinutes = UserDefaults.standard.integer(forKey: "spog.countdownMinutes")
+        let countdownMinutes = savedCountdownMinutes > 0 ? min(max(savedCountdownMinutes, 1), 180) : 25
+        _countdownMinutes = State(initialValue: countdownMinutes)
+        _countdown = State(initialValue: CountdownTimer(totalSeconds: countdownMinutes * 60))
 
         let loadedNotes = NotesStore.load(from: dir.appendingPathComponent("notes.json"))
         _notes = State(initialValue: loadedNotes)
@@ -415,6 +431,7 @@ struct SpogMacApp: App {
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
                 now = Date()
                 tickFocusTimer()
+                tickTimers()
             }
         }
         .windowStyle(.hiddenTitleBar)
@@ -446,6 +463,9 @@ struct SpogMacApp: App {
             MenuBarFocusView(
                 focusSession: $focusSession,
                 focusTask: selectedFocusTask,
+                countdown: $countdown,
+                breakReminder: $breakReminder,
+                eyeRestEnabled: settings.isEnabled(.focus) && settings.breakReminder.isEnabled,
                 strings: strings,
                 language: language,
                 onOpen: {
@@ -453,15 +473,34 @@ struct SpogMacApp: App {
                 },
                 onOpenFocus: {
                     selectedSection = .focus
+                    focusTab = .focus
+                    openMainWindow()
+                },
+                onOpenTimer: {
+                    selectedSection = .focus
+                    focusTab = .timer
+                    openMainWindow()
+                },
+                onOpenEyeRest: {
+                    selectedSection = .focus
+                    focusTab = .eyeRest
                     openMainWindow()
                 }
             )
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: focusSession.isRunning ? "timer" : "timer.circle")
                 if focusSession.isRunning {
+                    Image(systemName: "timer")
                     Text(formattedTime(focusSession.remainingSeconds))
                         .monospacedDigit()
+                } else if countdown.isRunning {
+                    Image(systemName: "hourglass")
+                    Text(formattedTime(countdown.remainingSeconds))
+                        .monospacedDigit()
+                } else if settings.isEnabled(.focus) && settings.breakReminder.isEnabled && breakReminder.isDue {
+                    Image(systemName: "eye.fill")
+                } else {
+                    Image(systemName: "timer.circle")
                 }
             }
         }
@@ -776,6 +815,56 @@ struct SpogMacApp: App {
 
     @ViewBuilder
     private var detail: some View {
+        ZStack(alignment: .bottom) {
+            detailContent
+            if shouldShowEyeRestBanner {
+                eyeRestDueBanner
+                    .padding(.horizontal, 28)
+                    .padding(.bottom, 18)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: breakReminder.isDue)
+    }
+
+    private var shouldShowEyeRestBanner: Bool {
+        settings.isEnabled(.focus)
+            && settings.breakReminder.isEnabled
+            && breakReminder.isDue
+            && !(selectedSection == .focus && focusTab == .eyeRest)
+    }
+
+    private var eyeRestDueBanner: some View {
+        HStack(spacing: 12) {
+            IconTile(systemImage: "eye.fill", tint: .green, size: 34, cornerRadius: 10)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(strings.eyeRestDueTitle)
+                    .font(.system(size: 13.5, weight: .bold))
+                Text(strings.eyeRestDueSubtitle)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            Button(strings.eyeRestSnoozeButton) {
+                breakReminder.snooze()
+            }
+            .buttonStyle(SoftPillButtonStyle())
+            Button(strings.eyeRestDone) {
+                breakReminder.dismiss()
+            }
+            .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+        }
+        .glassCard(padding: 12, radius: 16)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.green.opacity(0.35), lineWidth: 1)
+        )
+        .shadow(color: Color.black.opacity(0.16), radius: 16, x: 0, y: 7)
+    }
+
+    @ViewBuilder
+    private var detailContent: some View {
         switch selectedSection {
         case .home:
             homeView
@@ -2087,170 +2176,27 @@ struct SpogMacApp: App {
     private var focusView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                pageHeader(strings.focusTitle, subtitle: strings.focusSubtitle)
-
-                if let message = focusMessage {
-                    statusBanner(message, isError: false)
-                        .glassCard(padding: 10, radius: 12)
+                HStack(alignment: .center, spacing: 16) {
+                    pageHeader(strings.focusTitle, subtitle: strings.focusSubtitle)
+                    PillSegmentedControl(
+                        options: [
+                            PillSegment(value: FocusTab.focus, title: strings.focusTabFocus, icon: "timer"),
+                            PillSegment(value: FocusTab.timer, title: strings.focusTabTimer, icon: "hourglass"),
+                            PillSegment(value: FocusTab.eyeRest, title: strings.focusTabEyeRest, icon: "eye.fill"),
+                        ],
+                        selection: $focusTab,
+                        tint: accentColor
+                    )
+                    .fixedSize()
                 }
 
-                HStack(alignment: .top, spacing: 18) {
-                    VStack(spacing: 16) {
-                        ZStack {
-                            Circle()
-                                .stroke(Color.primary.opacity(0.07), lineWidth: 12)
-                            Circle()
-                                .trim(from: 0, to: max(focusSession.progress, 0.004))
-                                .stroke(
-                                    AngularGradient(
-                                        colors: [accentColor, accentColor.opacity(0.55), accentColor],
-                                        center: .center
-                                    ),
-                                    style: StrokeStyle(lineWidth: 12, lineCap: .round)
-                                )
-                                .rotationEffect(.degrees(-90))
-                                .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
-                            VStack(spacing: 5) {
-                                Text(focusSession.phase.displayTitle(for: language).uppercased())
-                                    .font(.system(size: 10, weight: .bold))
-                                    .tracking(0.9)
-                                    .foregroundStyle(accentColor)
-                                Text(formattedTime(focusSession.remainingSeconds))
-                                    .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(.primary)
-                                Text(strings.focusCycle(focusSession.cycleNumber, of: focusSession.settings.cyclesBeforeLongBreak))
-                                    .font(.system(size: 11.5, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(width: 228, height: 228)
-
-                        HStack(spacing: 8) {
-                            Button {
-                                if focusSession.isRunning {
-                                    focusSession.pause()
-                                } else {
-                                    focusSession.start()
-                                }
-                            } label: {
-                                Label(
-                                    focusSession.isRunning ? strings.focusPause : (focusSession.remainingSeconds < focusSession.totalSeconds ? strings.focusResume : strings.focusStart),
-                                    systemImage: focusSession.isRunning ? "pause.fill" : "play.fill"
-                                )
-                                .frame(minWidth: 92)
-                            }
-                            .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
-
-                            Button {
-                                focusSession.reset()
-                            } label: {
-                                Label(strings.focusReset, systemImage: "arrow.counterclockwise")
-                                    .labelStyle(.iconOnly)
-                            }
-                            .buttonStyle(SoftPillButtonStyle())
-                            .help(strings.focusReset)
-
-                            Button {
-                                focusSession.skip()
-                            } label: {
-                                Label(strings.focusSkip, systemImage: "forward.end.fill")
-                                    .labelStyle(.iconOnly)
-                            }
-                            .buttonStyle(SoftPillButtonStyle())
-                            .help(strings.focusSkip)
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 22)
-                    .glassCard(padding: 20, radius: 20)
-
-                    VStack(alignment: .leading, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 7) {
-                                Image(systemName: "target")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(accentColor)
-                                Text(strings.focusFocusOn.uppercased())
-                                    .font(.system(size: 10, weight: .bold))
-                                    .tracking(0.8)
-                                    .foregroundStyle(.secondary)
-                            }
-                            if activeFocusTasks.isEmpty {
-                                Text(strings.focusNoTask)
-                                    .font(.system(size: 13, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                            } else {
-                                Picker("", selection: $focusTaskID) {
-                                    Text(strings.focusNoTask).tag(UUID?.none)
-                                    ForEach(activeFocusTasks) { task in
-                                        Text("\(task.course) — \(task.title)").tag(UUID?.some(task.id))
-                                    }
-                                }
-                                .labelsHidden()
-                                .pickerStyle(.menu)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            if let task = selectedFocusTask {
-                                HStack(spacing: 8) {
-                                    TagChip(text: task.kind.displayTitle(for: language), color: task.kind.tint)
-                                    TagChip(
-                                        text: duePhrase(for: task.dueDate, now: now, strings: strings).text,
-                                        color: duePhrase(for: task.dueDate, now: now, strings: strings).color
-                                    )
-                                    Spacer(minLength: 0)
-                                    Button(strings.focusMarkDone) {
-                                        planner.setStatus(taskID: task.id, status: .done)
-                                        savePlanner()
-                                        focusTaskID = nil
-                                        focusMessage = strings.focusTaskDone
-                                    }
-                                    .buttonStyle(SoftPillButtonStyle())
-                                }
-                            }
-                        }
-
-                        Divider()
-
-                        HStack(spacing: 7) {
-                            Image(systemName: "checkmark.seal.fill")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(.green)
-                            Text(strings.focusCompleted(completedFocusSessions))
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Divider()
-
-                        Text(strings.focusTitle)
-                            .font(.system(size: 14, weight: .semibold))
-
-                        focusSettingRow(strings.focusWorkMinutes, value: Binding(
-                            get: { settings.focus.workMinutes },
-                            set: { settings.focus.workMinutes = min(max($0, 1), 180); applyFocusSettings() }
-                        ), range: 1...180)
-
-                        focusSettingRow(strings.focusBreakMinutes, value: Binding(
-                            get: { settings.focus.breakMinutes },
-                            set: { settings.focus.breakMinutes = min(max($0, 1), 60); applyFocusSettings() }
-                        ), range: 1...60)
-
-                        focusSettingRow(strings.focusLongBreakMinutes, value: Binding(
-                            get: { settings.focus.longBreakMinutes },
-                            set: { settings.focus.longBreakMinutes = min(max($0, 1), 120); applyFocusSettings() }
-                        ), range: 1...120)
-
-                        focusSettingRow(strings.focusCycles, value: Binding(
-                            get: { settings.focus.cyclesBeforeLongBreak },
-                            set: { settings.focus.cyclesBeforeLongBreak = min(max($0, 2), 8); applyFocusSettings() }
-                        ), range: 2...8)
-
-                        Text(strings.focusHint)
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .frame(maxWidth: 400, alignment: .leading)
-                    .glassCard(padding: 18, radius: 20)
+                switch focusTab {
+                case .focus:
+                    focusTimerPane
+                case .timer:
+                    countdownPane
+                case .eyeRest:
+                    eyeRestPane
                 }
             }
             .padding(.horizontal, 28)
@@ -2258,6 +2204,570 @@ struct SpogMacApp: App {
             .frame(maxWidth: 1040, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var focusTimerPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if let message = focusMessage {
+                statusBanner(message, isError: false)
+                    .glassCard(padding: 10, radius: 12)
+            }
+
+            HStack(alignment: .top, spacing: 18) {
+                VStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.primary.opacity(0.07), lineWidth: 12)
+                        Circle()
+                            .trim(from: 0, to: max(focusSession.progress, 0.004))
+                            .stroke(
+                                AngularGradient(
+                                    colors: [accentColor, accentColor.opacity(0.55), accentColor],
+                                    center: .center
+                                ),
+                                style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                            )
+                            .rotationEffect(.degrees(-90))
+                            .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
+                        VStack(spacing: 5) {
+                            Text(focusSession.phase.displayTitle(for: language).uppercased())
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(0.9)
+                                .foregroundStyle(accentColor)
+                            Text(formattedTime(focusSession.remainingSeconds))
+                                .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(.primary)
+                            Text(strings.focusCycle(focusSession.cycleNumber, of: focusSession.settings.cyclesBeforeLongBreak))
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(width: 228, height: 228)
+
+                    HStack(spacing: 8) {
+                        Button {
+                            if focusSession.isRunning {
+                                focusSession.pause()
+                            } else {
+                                focusSession.start()
+                            }
+                        } label: {
+                            Label(
+                                focusSession.isRunning ? strings.focusPause : (focusSession.remainingSeconds < focusSession.totalSeconds ? strings.focusResume : strings.focusStart),
+                                systemImage: focusSession.isRunning ? "pause.fill" : "play.fill"
+                            )
+                            .frame(minWidth: 92)
+                        }
+                        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+
+                        Button {
+                            focusSession.reset()
+                        } label: {
+                            Label(strings.focusReset, systemImage: "arrow.counterclockwise")
+                                .labelStyle(.iconOnly)
+                        }
+                        .buttonStyle(SoftPillButtonStyle())
+                        .help(strings.focusReset)
+
+                        Button {
+                            focusSession.skip()
+                        } label: {
+                            Label(strings.focusSkip, systemImage: "forward.end.fill")
+                                .labelStyle(.iconOnly)
+                        }
+                        .buttonStyle(SoftPillButtonStyle())
+                        .help(strings.focusSkip)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 22)
+                .glassCard(padding: 20, radius: 20)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 7) {
+                            Image(systemName: "target")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(accentColor)
+                            Text(strings.focusFocusOn.uppercased())
+                                .font(.system(size: 10, weight: .bold))
+                                .tracking(0.8)
+                                .foregroundStyle(.secondary)
+                        }
+                        if activeFocusTasks.isEmpty {
+                            Text(strings.focusNoTask)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Picker("", selection: $focusTaskID) {
+                                Text(strings.focusNoTask).tag(UUID?.none)
+                                ForEach(activeFocusTasks) { task in
+                                    Text("\(task.course) — \(task.title)").tag(UUID?.some(task.id))
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if let task = selectedFocusTask {
+                            HStack(spacing: 8) {
+                                TagChip(text: task.kind.displayTitle(for: language), color: task.kind.tint)
+                                TagChip(
+                                    text: duePhrase(for: task.dueDate, now: now, strings: strings).text,
+                                    color: duePhrase(for: task.dueDate, now: now, strings: strings).color
+                                )
+                                Spacer(minLength: 0)
+                                Button(strings.focusMarkDone) {
+                                    planner.setStatus(taskID: task.id, status: .done)
+                                    savePlanner()
+                                    focusTaskID = nil
+                                    focusMessage = strings.focusTaskDone
+                                }
+                                .buttonStyle(SoftPillButtonStyle())
+                            }
+                        }
+                    }
+
+                    Divider()
+
+                    HStack(spacing: 7) {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.green)
+                        Text(strings.focusCompleted(completedFocusSessions))
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Divider()
+
+                    Text(strings.focusTitle)
+                        .font(.system(size: 14, weight: .semibold))
+
+                    focusSettingRow(strings.focusWorkMinutes, value: Binding(
+                        get: { settings.focus.workMinutes },
+                        set: { settings.focus.workMinutes = min(max($0, 1), 180); applyFocusSettings() }
+                    ), range: 1...180)
+
+                    focusSettingRow(strings.focusBreakMinutes, value: Binding(
+                        get: { settings.focus.breakMinutes },
+                        set: { settings.focus.breakMinutes = min(max($0, 1), 60); applyFocusSettings() }
+                    ), range: 1...60)
+
+                    focusSettingRow(strings.focusLongBreakMinutes, value: Binding(
+                        get: { settings.focus.longBreakMinutes },
+                        set: { settings.focus.longBreakMinutes = min(max($0, 1), 120); applyFocusSettings() }
+                    ), range: 1...120)
+
+                    focusSettingRow(strings.focusCycles, value: Binding(
+                        get: { settings.focus.cyclesBeforeLongBreak },
+                        set: { settings.focus.cyclesBeforeLongBreak = min(max($0, 2), 8); applyFocusSettings() }
+                    ), range: 2...8)
+
+                    Text(strings.focusHint)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: 400, alignment: .leading)
+                .glassCard(padding: 18, radius: 20)
+            }
+        }
+    }
+
+    private var countdownPane: some View {
+        let isFinished = countdown.hasFinished
+        let ringColor: Color = isFinished ? .green : accentColor
+        return HStack(alignment: .top, spacing: 18) {
+            VStack(spacing: 16) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.primary.opacity(0.07), lineWidth: 12)
+                    Circle()
+                        .trim(from: 0, to: max(countdown.progress, 0.004))
+                        .stroke(
+                            AngularGradient(
+                                colors: [ringColor, ringColor.opacity(0.55), ringColor],
+                                center: .center
+                            ),
+                            style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                        .animation(reduceMotion ? nil : .linear(duration: 0.25), value: countdown.progress)
+                    VStack(spacing: 5) {
+                        Text(isFinished ? strings.timerFinished.uppercased() : strings.timerLabel.uppercased())
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(0.9)
+                            .foregroundStyle(ringColor)
+                        Text(formattedTime(countdown.remainingSeconds))
+                            .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(.primary)
+                        Text("\(countdown.totalMinutes) min")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: 228, height: 228)
+
+                HStack(spacing: 8) {
+                    Button {
+                        countdownMessage = nil
+                        if countdown.isRunning {
+                            countdown.pause()
+                        } else {
+                            countdown.start()
+                        }
+                    } label: {
+                        Label(
+                            countdown.isRunning ? strings.focusPause : (countdown.remainingSeconds < countdown.totalSeconds && !isFinished ? strings.focusResume : strings.focusStart),
+                            systemImage: countdown.isRunning ? "pause.fill" : "play.fill"
+                        )
+                        .frame(minWidth: 92)
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+
+                    Button {
+                        countdown.reset()
+                        countdownMessage = nil
+                    } label: {
+                        Label(strings.focusReset, systemImage: "arrow.counterclockwise")
+                            .labelStyle(.iconOnly)
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .help(strings.focusReset)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 22)
+            .glassCard(padding: 20, radius: 20)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 9) {
+                    IconTile(systemImage: "hourglass", tint: accentColor, size: 30, cornerRadius: 9)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(strings.focusTabTimer)
+                            .font(.system(size: 15, weight: .semibold))
+                        Text(strings.timerSubtitle)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+
+                if let message = countdownMessage {
+                    statusBanner(message, isError: false)
+                }
+
+                Text(strings.timerDuration.uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach([1, 5, 10, 15, 25, 45, 60], id: \.self) { minutes in
+                        countdownPresetButton(minutes)
+                    }
+                }
+
+                focusSettingRow(strings.timerDuration, value: Binding(
+                    get: { countdownMinutes },
+                    set: { setCountdownMinutes($0) }
+                ), range: 1...180)
+
+                Divider()
+
+                HStack(spacing: 8) {
+                    Button {
+                        setCountdownMinutes(max(countdownMinutes - 1, 1))
+                    } label: {
+                        Image(systemName: "minus")
+                            .font(.system(size: 11, weight: .bold))
+                            .frame(width: 14, height: 14)
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .disabled(countdownMinutes <= 1)
+
+                    Text("\(countdownMinutes) min")
+                        .font(.system(size: 15, weight: .bold, design: .rounded).monospacedDigit())
+                        .frame(minWidth: 68)
+
+                    Button {
+                        setCountdownMinutes(min(countdownMinutes + 1, 180))
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11, weight: .bold))
+                            .frame(width: 14, height: 14)
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .disabled(countdownMinutes >= 180)
+
+                    Spacer()
+                }
+
+                Text(strings.timerHint)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: 400, alignment: .leading)
+            .glassCard(padding: 18, radius: 20)
+        }
+    }
+
+    private func countdownPresetButton(_ minutes: Int) -> some View {
+        let isSelected = countdownMinutes == minutes
+        return Button {
+            setCountdownMinutes(minutes)
+        } label: {
+            Text("\(minutes)")
+                .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(isSelected ? Color.white : Color.primary.opacity(0.8))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+                .background {
+                    if isSelected {
+                        Capsule().fill(
+                            LinearGradient(
+                                colors: [accentColor, accentColor.opacity(0.78)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .shadow(color: accentColor.opacity(0.3), radius: 5, x: 0, y: 2)
+                    } else {
+                        Capsule().fill(Color.primary.opacity(0.06))
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("\(minutes) min")
+    }
+
+    private var eyeRestPane: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !settings.breakReminder.isEnabled {
+                HStack(alignment: .center, spacing: 16) {
+                    IconTile(systemImage: "eye.fill", tint: .green, size: 50, cornerRadius: 15)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(strings.eyeRestTitle)
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                        Text(strings.eyeRestSubtitle)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Button(strings.eyeRestEnable) {
+                        var updated = settings.breakReminder
+                        updated.isEnabled = true
+                        updateBreakReminder(updated)
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+                }
+                .glassCard(padding: 20, radius: 20)
+
+                Text(strings.eyeRestDisclaimer)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, 4)
+            } else {
+                HStack(alignment: .top, spacing: 18) {
+                    eyeRestStatusCard
+                        .frame(maxWidth: .infinity)
+                    eyeRestSettingsCard
+                        .frame(maxWidth: 400, alignment: .leading)
+                }
+            }
+        }
+    }
+
+    private var eyeRestStatusCard: some View {
+        let inQuiet = breakReminder.isInQuietHours(at: now)
+        let isDue = breakReminder.isDue
+        let ringColor: Color = isDue ? .green : accentColor
+        let statusTitle: String = {
+            if isDue { return strings.eyeRestDueTitle }
+            if breakReminder.isPaused { return strings.eyeRestPaused }
+            if inQuiet { return strings.eyeRestQuietActive }
+            return strings.eyeRestNext
+        }()
+        return VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .stroke(Color.primary.opacity(0.07), lineWidth: 12)
+                Circle()
+                    .trim(from: 0, to: max(breakReminder.progress, 0.004))
+                    .stroke(
+                        AngularGradient(
+                            colors: [ringColor, ringColor.opacity(0.55), ringColor],
+                            center: .center
+                        ),
+                        style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .linear(duration: 0.25), value: breakReminder.progress)
+                VStack(spacing: 6) {
+                    Image(systemName: isDue ? "eye.fill" : "eye")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(ringColor)
+                    Text(isDue ? formattedTime(0) : formattedTime(breakReminder.remainingSeconds))
+                        .font(.system(size: isDue ? 40 : 42, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.primary)
+                }
+            }
+            .frame(width: 220, height: 220)
+
+            Text(statusTitle)
+                .font(.system(size: 14, weight: .bold))
+                .multilineTextAlignment(.center)
+
+            if isDue {
+                Text(strings.eyeRestDueSubtitle)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                HStack(spacing: 8) {
+                    Button(strings.eyeRestSnoozeButton) {
+                        breakReminder.snooze()
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    Button(strings.eyeRestDone) {
+                        breakReminder.dismiss()
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Button {
+                        if breakReminder.isPaused {
+                            breakReminder.resume()
+                        } else {
+                            breakReminder.pause()
+                        }
+                    } label: {
+                        Label(
+                            breakReminder.isPaused ? strings.focusResume : strings.focusPause,
+                            systemImage: breakReminder.isPaused ? "play.fill" : "pause.fill"
+                        )
+                        .frame(minWidth: 82)
+                    }
+                    .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+
+                    Button(strings.eyeRestSnoozeButton) {
+                        breakReminder.snooze()
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                }
+            }
+        }
+        .padding(.vertical, 22)
+        .glassCard(padding: 20, radius: 20)
+    }
+
+    private var eyeRestSettingsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Toggle(isOn: Binding(
+                get: { settings.breakReminder.isEnabled },
+                set: { enabled in
+                    var updated = settings.breakReminder
+                    updated.isEnabled = enabled
+                    updateBreakReminder(updated)
+                }
+            )) {
+                HStack(spacing: 9) {
+                    IconTile(systemImage: "eye.fill", tint: .green, size: 30, cornerRadius: 9)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(strings.eyeRestTitle)
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(strings.eyeRestSubtitle)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .toggleStyle(.switch)
+
+            Divider()
+
+            focusSettingRow(strings.eyeRestInterval, value: Binding(
+                get: { settings.breakReminder.intervalMinutes },
+                set: { minutes in
+                    var updated = settings.breakReminder
+                    updated.intervalMinutes = minutes
+                    updateBreakReminder(updated)
+                }
+            ), range: 1...180)
+
+            focusSettingRow(strings.eyeRestSnooze, value: Binding(
+                get: { settings.breakReminder.snoozeMinutes },
+                set: { minutes in
+                    var updated = settings.breakReminder
+                    updated.snoozeMinutes = minutes
+                    updateBreakReminder(updated)
+                }
+            ), range: 1...60)
+
+            Divider()
+
+            Toggle(strings.eyeRestQuiet, isOn: Binding(
+                get: { settings.breakReminder.quietHoursEnabled },
+                set: { enabled in
+                    var updated = settings.breakReminder
+                    updated.quietHoursEnabled = enabled
+                    updateBreakReminder(updated)
+                }
+            ))
+            .toggleStyle(.switch)
+
+            if settings.breakReminder.quietHoursEnabled {
+                HStack(spacing: 12) {
+                    HStack(spacing: 6) {
+                        Text(strings.eyeRestQuietFrom)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Picker(strings.eyeRestQuietFrom, selection: Binding(
+                            get: { settings.breakReminder.quietStartHour },
+                            set: { hour in
+                                var updated = settings.breakReminder
+                                updated.quietStartHour = hour
+                                updateBreakReminder(updated)
+                            }
+                        )) {
+                            ForEach(0..<24, id: \.self) { hour in
+                                Text(String(format: "%02d:00", hour)).tag(hour)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 88)
+                    }
+                    Spacer(minLength: 0)
+                    HStack(spacing: 6) {
+                        Text(strings.eyeRestQuietTo)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                        Picker(strings.eyeRestQuietTo, selection: Binding(
+                            get: { settings.breakReminder.quietEndHour },
+                            set: { hour in
+                                var updated = settings.breakReminder
+                                updated.quietEndHour = hour
+                                updateBreakReminder(updated)
+                            }
+                        )) {
+                            ForEach(0..<24, id: \.self) { hour in
+                                Text(String(format: "%02d:00", hour)).tag(hour)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .frame(width: 88)
+                    }
+                }
+            }
+
+            Text(strings.eyeRestDisclaimer)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.tertiary)
+        }
+        .glassCard(padding: 18, radius: 20)
     }
 
     private func focusSettingRow(_ title: String, value: Binding<Int>, range: ClosedRange<Int>) -> some View {
@@ -2296,6 +2806,42 @@ struct SpogMacApp: App {
         saveSettings()
         if !focusSession.isRunning {
             focusSession = FocusSession(settings: settings.focus)
+        }
+    }
+
+    private func setCountdownMinutes(_ minutes: Int) {
+        let clamped = min(max(minutes, 1), 180)
+        countdownMinutes = clamped
+        countdown.setDuration(minutes: clamped)
+        countdownMessage = nil
+        UserDefaults.standard.set(clamped, forKey: "spog.countdownMinutes")
+    }
+
+    private func updateBreakReminder(_ newSettings: BreakReminderSettings) {
+        let clamped = newSettings.clamped()
+        settings.breakReminder = clamped
+        breakReminder.apply(settings: clamped)
+        saveSettings()
+    }
+
+    private func tickTimers() {
+        guard settings.isEnabled(.focus) else { return }
+        if countdown.isRunning {
+            if countdown.tick() {
+                countdownMessage = strings.timerFinishedHint
+                playGentleChime()
+            }
+        }
+        if settings.breakReminder.isEnabled && breakReminder.tick(at: now) {
+            playGentleChime()
+        }
+    }
+
+    private func playGentleChime() {
+        if let sound = NSSound(named: NSSound.Name("Glass")) {
+            _ = sound.play()
+        } else {
+            NSSound.beep()
         }
     }
 
@@ -4069,10 +4615,15 @@ private extension MaterialCategory {
 private struct MenuBarFocusView: View {
     @Binding var focusSession: FocusSession
     let focusTask: StudyTask?
+    @Binding var countdown: CountdownTimer
+    @Binding var breakReminder: BreakReminder
+    let eyeRestEnabled: Bool
     let strings: PlannerStrings
     let language: AppLanguage
     let onOpen: () -> Void
     let onOpenFocus: () -> Void
+    let onOpenTimer: () -> Void
+    let onOpenEyeRest: () -> Void
 
     private func formattedTime(_ seconds: Int) -> String {
         let clamped = max(seconds, 0)
@@ -4109,11 +4660,56 @@ private struct MenuBarFocusView: View {
         } label: {
             Label(strings.focusSkip, systemImage: "forward.end.fill")
         }
+        if countdown.isRunning || countdown.remainingSeconds < countdown.totalSeconds {
+            Divider()
+            Text("\(strings.timerLabel) · \(formattedTime(countdown.remainingSeconds))")
+            Button {
+                if countdown.isRunning {
+                    countdown.pause()
+                } else {
+                    countdown.start()
+                }
+            } label: {
+                Label(
+                    countdown.isRunning ? strings.focusPause : strings.focusStart,
+                    systemImage: countdown.isRunning ? "pause.fill" : "play.fill"
+                )
+            }
+            Button {
+                countdown.reset()
+            } label: {
+                Label(strings.focusReset, systemImage: "arrow.counterclockwise")
+            }
+        }
+        if eyeRestEnabled && breakReminder.isDue {
+            Divider()
+            Text(strings.eyeRestDueTitle)
+            Button {
+                breakReminder.dismiss()
+            } label: {
+                Label(strings.eyeRestDone, systemImage: "checkmark")
+            }
+            Button {
+                breakReminder.snooze()
+            } label: {
+                Label(strings.eyeRestSnoozeButton, systemImage: "clock.arrow.circlepath")
+            }
+        }
         Divider()
         Button {
             onOpenFocus()
         } label: {
             Label(strings.moduleFocus, systemImage: "timer")
+        }
+        Button {
+            onOpenTimer()
+        } label: {
+            Label(strings.focusTabTimer, systemImage: "hourglass")
+        }
+        Button {
+            onOpenEyeRest()
+        } label: {
+            Label(strings.focusTabEyeRest, systemImage: "eye")
         }
         Button {
             onOpen()

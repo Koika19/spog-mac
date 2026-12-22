@@ -437,6 +437,207 @@ final class ModulesTests: XCTestCase {
         XCTAssertEqual(PlannerStrings(language: .en).settingsShortcutsReset, "Reset to defaults")
     }
 
+
+    // MARK: - Countdown timer and eye-rest reminder
+
+    func testCountdownTimerStartPauseResetAndFinish() {
+        var timer = CountdownTimer(totalSeconds: 120)
+        XCTAssertEqual(timer.remainingSeconds, 120)
+        XCTAssertFalse(timer.isRunning)
+        XCTAssertFalse(timer.tick())
+
+        timer.start()
+        XCTAssertTrue(timer.isRunning)
+        XCTAssertFalse(timer.tick())
+        XCTAssertEqual(timer.remainingSeconds, 119)
+        XCTAssertEqual(timer.progress, 1.0 / 120.0, accuracy: 0.0001)
+
+        timer.pause()
+        XCTAssertFalse(timer.tick())
+        XCTAssertEqual(timer.remainingSeconds, 119)
+
+        timer.start()
+        for _ in 0..<118 {
+            XCTAssertFalse(timer.tick())
+        }
+        XCTAssertEqual(timer.remainingSeconds, 1)
+        XCTAssertTrue(timer.tick())
+        XCTAssertEqual(timer.remainingSeconds, 0)
+        XCTAssertTrue(timer.hasFinished)
+        XCTAssertFalse(timer.isRunning)
+        XCTAssertFalse(timer.tick())
+
+        timer.start()
+        XCTAssertTrue(timer.isRunning)
+        XCTAssertFalse(timer.hasFinished)
+        XCTAssertEqual(timer.remainingSeconds, 120)
+
+        timer.setDuration(minutes: 5)
+        XCTAssertEqual(timer.totalSeconds, 300)
+        XCTAssertEqual(timer.remainingSeconds, 300)
+        XCTAssertFalse(timer.isRunning)
+        XCTAssertFalse(timer.hasFinished)
+
+        timer.setDuration(minutes: 0)
+        XCTAssertEqual(timer.totalSeconds, 1)
+        timer.setDuration(minutes: 9999)
+        XCTAssertEqual(timer.totalSeconds, 24 * 60 * 60)
+    }
+
+    func testBreakReminderTicksSnoozesDismissesAndPauses() {
+        var reminder = BreakReminder(settings: BreakReminderSettings(
+            isEnabled: true,
+            intervalMinutes: 1,
+            snoozeMinutes: 2
+        ))
+        XCTAssertEqual(reminder.remainingSeconds, 60)
+        for _ in 0..<59 {
+            XCTAssertFalse(reminder.tick())
+        }
+        XCTAssertEqual(reminder.remainingSeconds, 1)
+        XCTAssertTrue(reminder.tick())
+        XCTAssertTrue(reminder.isDue)
+        XCTAssertEqual(reminder.remainingSeconds, 0)
+        XCTAssertFalse(reminder.tick())
+
+        reminder.snooze()
+        XCTAssertFalse(reminder.isDue)
+        XCTAssertEqual(reminder.remainingSeconds, 120)
+
+        reminder.dismiss()
+        XCTAssertFalse(reminder.isDue)
+        XCTAssertEqual(reminder.remainingSeconds, 60)
+
+        reminder.pause()
+        XCTAssertTrue(reminder.isPaused)
+        XCTAssertFalse(reminder.tick())
+        XCTAssertEqual(reminder.remainingSeconds, 60)
+
+        reminder.resume()
+        XCTAssertFalse(reminder.isPaused)
+        XCTAssertFalse(reminder.tick())
+        XCTAssertEqual(reminder.remainingSeconds, 59)
+
+        reminder.reset()
+        XCTAssertEqual(reminder.remainingSeconds, 60)
+        XCTAssertFalse(reminder.isDue)
+        XCTAssertFalse(reminder.isPaused)
+    }
+
+    func testBreakReminderQuietHoursIncludingOvernightRange() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func date(hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: hour))!
+        }
+
+        let overnight = BreakReminderSettings(
+            isEnabled: true,
+            intervalMinutes: 20,
+            snoozeMinutes: 5,
+            quietHoursEnabled: true,
+            quietStartHour: 22,
+            quietEndHour: 8
+        )
+        var reminder = BreakReminder(settings: overnight)
+        XCTAssertTrue(reminder.isInQuietHours(at: date(hour: 23), calendar: calendar))
+        XCTAssertTrue(reminder.isInQuietHours(at: date(hour: 7), calendar: calendar))
+        XCTAssertFalse(reminder.isInQuietHours(at: date(hour: 8), calendar: calendar))
+        XCTAssertFalse(reminder.isInQuietHours(at: date(hour: 14), calendar: calendar))
+        XCTAssertFalse(reminder.tick(at: date(hour: 23), calendar: calendar))
+        XCTAssertEqual(reminder.remainingSeconds, 1200)
+        XCTAssertFalse(reminder.tick(at: date(hour: 9), calendar: calendar))
+        XCTAssertEqual(reminder.remainingSeconds, 1199)
+        XCTAssertFalse(reminder.isDue)
+
+        let noQuietWhenOff = BreakReminderSettings(
+            isEnabled: true,
+            intervalMinutes: 20,
+            snoozeMinutes: 5,
+            quietHoursEnabled: false,
+            quietStartHour: 22,
+            quietEndHour: 8
+        )
+        XCTAssertFalse(BreakReminder(settings: noQuietWhenOff).isInQuietHours(at: date(hour: 23), calendar: calendar))
+
+        let sameHour = BreakReminderSettings(
+            isEnabled: true,
+            intervalMinutes: 20,
+            snoozeMinutes: 5,
+            quietHoursEnabled: true,
+            quietStartHour: 9,
+            quietEndHour: 9
+        )
+        XCTAssertFalse(BreakReminder(settings: sameHour).isInQuietHours(at: date(hour: 9), calendar: calendar))
+
+        var disabled = BreakReminder(settings: BreakReminderSettings(isEnabled: false, intervalMinutes: 1))
+        XCTAssertFalse(disabled.tick())
+        XCTAssertEqual(disabled.remainingSeconds, 60)
+    }
+
+    func testBreakReminderApplySettingsAndClamping() {
+        let clamped = BreakReminderSettings(
+            isEnabled: true,
+            intervalMinutes: 0,
+            snoozeMinutes: 999,
+            quietHoursEnabled: true,
+            quietStartHour: -3,
+            quietEndHour: 42
+        ).clamped()
+        XCTAssertEqual(clamped.intervalMinutes, 1)
+        XCTAssertEqual(clamped.snoozeMinutes, 60)
+        XCTAssertEqual(clamped.quietStartHour, 0)
+        XCTAssertEqual(clamped.quietEndHour, 23)
+
+        var reminder = BreakReminder(settings: BreakReminderSettings(isEnabled: true, intervalMinutes: 10, snoozeMinutes: 3))
+        XCTAssertEqual(reminder.remainingSeconds, 600)
+
+        reminder.apply(settings: BreakReminderSettings(isEnabled: true, intervalMinutes: 30, snoozeMinutes: 5))
+        XCTAssertEqual(reminder.remainingSeconds, 1800)
+        XCTAssertEqual(reminder.settings.snoozeMinutes, 5)
+
+        reminder.apply(settings: BreakReminderSettings(isEnabled: true, intervalMinutes: 30, snoozeMinutes: 5))
+        XCTAssertEqual(reminder.remainingSeconds, 1800)
+
+        reminder.apply(settings: BreakReminderSettings(isEnabled: false, intervalMinutes: 30, snoozeMinutes: 5))
+        XCTAssertFalse(reminder.isDue)
+        XCTAssertFalse(reminder.isPaused)
+    }
+
+    func testAppSettingsDecodesWithoutBreakReminderKey() throws {
+        var settings = AppSettings()
+        settings.breakReminder = BreakReminderSettings(
+            isEnabled: true,
+            intervalMinutes: 30,
+            snoozeMinutes: 10,
+            quietHoursEnabled: true,
+            quietStartHour: 23,
+            quietEndHour: 7
+        )
+
+        let data = try JSONEncoder().encode(settings)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertNotNil(object["breakReminder"])
+        object.removeValue(forKey: "breakReminder")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacyData)
+        XCTAssertEqual(decoded.breakReminder, BreakReminderSettings())
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spog-settings-break-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try AppSettingsStore.save(settings, to: url)
+        XCTAssertEqual(AppSettingsStore.load(from: url).breakReminder, settings.breakReminder)
+
+        let ru = PlannerStrings(language: .ru)
+        let en = PlannerStrings(language: .en)
+        XCTAssertEqual(ru.focusTabTimer, "Таймер")
+        XCTAssertEqual(en.focusTabEyeRest, "Eye rest")
+        XCTAssertEqual(ru.timerFinished, "Время вышло!")
+        XCTAssertEqual(en.eyeRestSnoozeButton, "Snooze")
+        XCTAssertEqual(ru.eyeRestDueTitle, "Пора немного отдохнуть глазами")
+    }
+
     func testLocalizationForNewModules() {
         let ru = PlannerStrings(language: .ru)
         let en = PlannerStrings(language: .en)

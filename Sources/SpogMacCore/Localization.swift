@@ -277,6 +277,32 @@ public enum Localization {
         "notes.characters": "Characters: %d",
         "notes.edited": "Edited",
         "focus.focusOn": "Working on",
+        "focus.tab.focus": "Focus",
+        "focus.tab.timer": "Timer",
+        "focus.tab.eyeRest": "Eye rest",
+        "timer.subtitle": "A simple countdown for anything.",
+        "timer.label": "Timer",
+        "timer.finished": "Time is up!",
+        "timer.duration": "Duration, min",
+        "timer.hint": "Runs locally. When the time is up, Spog plays a sound.",
+        "timer.finishedHint": "The countdown has finished.",
+        "eyeRest.title": "Eye-rest reminder",
+        "eyeRest.subtitle": "A gentle reminder to look away from the screen for a moment.",
+        "eyeRest.enable": "Enable reminders",
+        "eyeRest.interval": "Remind every, min",
+        "eyeRest.snooze": "Snooze, min",
+        "eyeRest.quiet": "Quiet hours",
+        "eyeRest.quietFrom": "From",
+        "eyeRest.quietTo": "To",
+        "eyeRest.next": "Next reminder in",
+        "eyeRest.paused": "Paused",
+        "eyeRest.dueTitle": "Time for a short eye rest",
+        "eyeRest.dueSubtitle": "Look into the distance for a little while, then come back.",
+        "eyeRest.done": "Done",
+        "eyeRest.snoozeButton": "Snooze",
+        "eyeRest.quietActive": "Quiet hours — reminders are paused",
+        "eyeRest.disclaimer": "A neutral break reminder. It is not medical advice and does not promise to improve vision.",
+        "eyeRest.bannerAction": "Open eye rest",
         "materials.emptyFolderSub": "Files you put here will show up.",
         "menu.open": "Open Spog",
         "schedule.inProgress": "In progress",
@@ -615,6 +641,32 @@ public enum Localization {
         "notes.characters": "Символов: %d",
         "notes.edited": "Изменено",
         "focus.focusOn": "Работаю над",
+        "focus.tab.focus": "Фокус",
+        "focus.tab.timer": "Таймер",
+        "focus.tab.eyeRest": "Отдых для глаз",
+        "timer.subtitle": "Простой таймер обратного отсчёта для любых дел.",
+        "timer.label": "Таймер",
+        "timer.finished": "Время вышло!",
+        "timer.duration": "Длительность, мин",
+        "timer.hint": "Работает локально. Когда время выйдет, Spog подаст звук.",
+        "timer.finishedHint": "Обратный отсчёт завершён.",
+        "eyeRest.title": "Отдых для глаз",
+        "eyeRest.subtitle": "Мягкое напоминание на секунду отвести взгляд от экрана.",
+        "eyeRest.enable": "Включить напоминания",
+        "eyeRest.interval": "Напоминать каждые, мин",
+        "eyeRest.snooze": "Отложить, мин",
+        "eyeRest.quiet": "Тихие часы",
+        "eyeRest.quietFrom": "С",
+        "eyeRest.quietTo": "До",
+        "eyeRest.next": "Следующее напоминание через",
+        "eyeRest.paused": "На паузе",
+        "eyeRest.dueTitle": "Пора немного отдохнуть глазами",
+        "eyeRest.dueSubtitle": "Немного посмотрите вдаль, затем возвращайтесь.",
+        "eyeRest.done": "Готово",
+        "eyeRest.snoozeButton": "Отложить",
+        "eyeRest.quietActive": "Тихие часы — напоминания на паузе",
+        "eyeRest.disclaimer": "Нейтральное напоминание о перерыве. Это не медицинская рекомендация и не обещание улучшить зрение.",
+        "eyeRest.bannerAction": "Открыть отдых для глаз",
         "materials.emptyFolderSub": "Файлы, которые вы сюда положите, появятся здесь.",
         "menu.open": "Открыть Spog",
         "schedule.inProgress": "Сейчас идёт",
@@ -1032,6 +1084,32 @@ public struct PlannerStrings: Equatable {
     public func notesCharacters(_ count: Int) -> String { format("notes.characters", String(count)) }
     public var notesEdited: String { text("notes.edited") }
     public var focusFocusOn: String { text("focus.focusOn") }
+    public var focusTabFocus: String { text("focus.tab.focus") }
+    public var focusTabTimer: String { text("focus.tab.timer") }
+    public var focusTabEyeRest: String { text("focus.tab.eyeRest") }
+    public var timerSubtitle: String { text("timer.subtitle") }
+    public var timerLabel: String { text("timer.label") }
+    public var timerFinished: String { text("timer.finished") }
+    public var timerDuration: String { text("timer.duration") }
+    public var timerHint: String { text("timer.hint") }
+    public var timerFinishedHint: String { text("timer.finishedHint") }
+    public var eyeRestTitle: String { text("eyeRest.title") }
+    public var eyeRestSubtitle: String { text("eyeRest.subtitle") }
+    public var eyeRestEnable: String { text("eyeRest.enable") }
+    public var eyeRestInterval: String { text("eyeRest.interval") }
+    public var eyeRestSnooze: String { text("eyeRest.snooze") }
+    public var eyeRestQuiet: String { text("eyeRest.quiet") }
+    public var eyeRestQuietFrom: String { text("eyeRest.quietFrom") }
+    public var eyeRestQuietTo: String { text("eyeRest.quietTo") }
+    public var eyeRestNext: String { text("eyeRest.next") }
+    public var eyeRestPaused: String { text("eyeRest.paused") }
+    public var eyeRestDueTitle: String { text("eyeRest.dueTitle") }
+    public var eyeRestDueSubtitle: String { text("eyeRest.dueSubtitle") }
+    public var eyeRestDone: String { text("eyeRest.done") }
+    public var eyeRestSnoozeButton: String { text("eyeRest.snoozeButton") }
+    public var eyeRestQuietActive: String { text("eyeRest.quietActive") }
+    public var eyeRestDisclaimer: String { text("eyeRest.disclaimer") }
+    public var eyeRestBannerAction: String { text("eyeRest.bannerAction") }
     public var materialsEmptyFolderSub: String { text("materials.emptyFolderSub") }
     public var menuOpen: String { text("menu.open") }
     public var scheduleInProgress: String { text("schedule.inProgress") }
