@@ -197,6 +197,56 @@ public enum Localization {
         "settings.deleteFailed": "Delete failed: %@",
         "settings.language": "Language",
         "settings.languageHint": "Follows the system language (Русский / English).",
+        "section.menu": "Sections",
+        "planner.search": "Search tasks",
+        "planner.tab.tasks": "Tasks",
+        "planner.tab.schedule": "Timetable",
+        "home.today": "Today's plan",
+        "home.week": "Deadlines this week",
+        "home.noToday": "Nothing scheduled for today.",
+        "home.classesToday": "Classes today",
+        "home.tasksToday": "Due today",
+        "home.viewSchedule": "Open timetable",
+        "schedule.title": "Class timetable",
+        "schedule.subtitle": "Regular classes for the week.",
+        "schedule.add": "Add class",
+        "schedule.field.course": "Subject",
+        "schedule.field.room": "Room",
+        "schedule.field.weekday": "Day",
+        "schedule.field.start": "Starts",
+        "schedule.field.end": "Ends",
+        "schedule.field.note": "Note",
+        "schedule.placeholder.course": "e.g. Calculus",
+        "schedule.placeholder.room": "e.g. 301",
+        "schedule.placeholder.note": "Optional",
+        "schedule.emptyTitle": "No classes yet",
+        "schedule.emptySubtitle": "Add your weekly classes to see them on Home.",
+        "schedule.added": "Class added: %@",
+        "schedule.updated": "Class updated: %@",
+        "schedule.deleted": "Class deleted: %@",
+        "schedule.deleteConfirmTitle": "Delete class?",
+        "schedule.deleteConfirmMessage": "“%@” will be removed from the timetable.",
+        "schedule.error.emptyCourse": "Enter a subject name.",
+        "schedule.error.invalidTime": "End time must be later than start time.",
+        "schedule.error.duplicate": "This class already exists.",
+        "schedule.error.notFound": "Class not found.",
+        "schedule.timeRange": "%@–%@",
+        "weekday.monday": "Monday",
+        "weekday.tuesday": "Tuesday",
+        "weekday.wednesday": "Wednesday",
+        "weekday.thursday": "Thursday",
+        "weekday.friday": "Friday",
+        "weekday.saturday": "Saturday",
+        "weekday.sunday": "Sunday",
+        "home.overdue": "Overdue: %d",
+        "focus.task": "Working on",
+        "focus.noTask": "No task",
+        "focus.markDone": "Mark done",
+        "focus.taskDone": "Task marked done.",
+        "materials.dropHint": "Drop folders here to link them.",
+        "materials.copyPath": "Copy path",
+        "materials.copied": "Path copied.",
+        "settings.openFolder": "Show data folder",
         "settings.appearance": "Appearance",
         "settings.palette": "Color palette",
         "settings.appearance.system": "System",
@@ -381,6 +431,56 @@ public enum Localization {
         "settings.deleteFailed": "Не удалось удалить: %@",
         "settings.language": "Язык",
         "settings.languageHint": "Следует за языком системы (Русский / English).",
+        "section.menu": "Разделы",
+        "planner.search": "Поиск по заданиям",
+        "planner.tab.tasks": "Задания",
+        "planner.tab.schedule": "Расписание",
+        "home.today": "План на сегодня",
+        "home.week": "Дедлайны на неделю",
+        "home.noToday": "На сегодня ничего не запланировано.",
+        "home.classesToday": "Пары сегодня",
+        "home.tasksToday": "Сдать сегодня",
+        "home.viewSchedule": "Открыть расписание",
+        "schedule.title": "Расписание пар",
+        "schedule.subtitle": "Постоянные пары на неделю.",
+        "schedule.add": "Добавить пару",
+        "schedule.field.course": "Предмет",
+        "schedule.field.room": "Аудитория",
+        "schedule.field.weekday": "День",
+        "schedule.field.start": "Начало",
+        "schedule.field.end": "Конец",
+        "schedule.field.note": "Заметка",
+        "schedule.placeholder.course": "Например, матанализ",
+        "schedule.placeholder.room": "Например, 301",
+        "schedule.placeholder.note": "Необязательно",
+        "schedule.emptyTitle": "Пар пока нет",
+        "schedule.emptySubtitle": "Добавьте пары на неделю, чтобы видеть их на главной.",
+        "schedule.added": "Пара добавлена: %@",
+        "schedule.updated": "Пара обновлена: %@",
+        "schedule.deleted": "Пара удалена: %@",
+        "schedule.deleteConfirmTitle": "Удалить пару?",
+        "schedule.deleteConfirmMessage": "«%@» будет удалена из расписания.",
+        "schedule.error.emptyCourse": "Укажите название предмета.",
+        "schedule.error.invalidTime": "Время окончания должно быть позже начала.",
+        "schedule.error.duplicate": "Такая пара уже есть.",
+        "schedule.error.notFound": "Пара не найдена.",
+        "schedule.timeRange": "%@–%@",
+        "weekday.monday": "Понедельник",
+        "weekday.tuesday": "Вторник",
+        "weekday.wednesday": "Среда",
+        "weekday.thursday": "Четверг",
+        "weekday.friday": "Пятница",
+        "weekday.saturday": "Суббота",
+        "weekday.sunday": "Воскресенье",
+        "home.overdue": "Просрочено: %d",
+        "focus.task": "Задача",
+        "focus.noTask": "Без задания",
+        "focus.markDone": "Отметить готовым",
+        "focus.taskDone": "Задание отмечено готовым.",
+        "materials.dropHint": "Перетащите сюда папки, чтобы подключить.",
+        "materials.copyPath": "Скопировать путь",
+        "materials.copied": "Путь скопирован.",
+        "settings.openFolder": "Показать папку данных",
         "settings.appearance": "Оформление",
         "settings.palette": "Цветовая гамма",
         "settings.appearance.system": "Как в системе",
@@ -642,6 +742,62 @@ public struct PlannerStrings: Equatable {
     public func settingsDeleteFailed(_ detail: String) -> String { format("settings.deleteFailed", detail) }
     public var settingsLanguage: String { text("settings.language") }
     public var settingsLanguageHint: String { text("settings.languageHint") }
+    public var sectionMenu: String { text("section.menu") }
+    public var plannerSearch: String { text("planner.search") }
+    public var plannerTabTasks: String { text("planner.tab.tasks") }
+    public var plannerTabSchedule: String { text("planner.tab.schedule") }
+    public var homeToday: String { text("home.today") }
+    public var homeWeek: String { text("home.week") }
+    public var homeNoToday: String { text("home.noToday") }
+    public var homeClassesToday: String { text("home.classesToday") }
+    public var homeTasksToday: String { text("home.tasksToday") }
+    public var homeViewSchedule: String { text("home.viewSchedule") }
+    public var scheduleTitle: String { text("schedule.title") }
+    public var scheduleSubtitle: String { text("schedule.subtitle") }
+    public var scheduleAdd: String { text("schedule.add") }
+    public var scheduleCourseField: String { text("schedule.field.course") }
+    public var scheduleRoomField: String { text("schedule.field.room") }
+    public var scheduleWeekdayField: String { text("schedule.field.weekday") }
+    public var scheduleStartField: String { text("schedule.field.start") }
+    public var scheduleEndField: String { text("schedule.field.end") }
+    public var scheduleNoteField: String { text("schedule.field.note") }
+    public var scheduleCoursePlaceholder: String { text("schedule.placeholder.course") }
+    public var scheduleRoomPlaceholder: String { text("schedule.placeholder.room") }
+    public var scheduleNotePlaceholder: String { text("schedule.placeholder.note") }
+    public var scheduleEmptyTitle: String { text("schedule.emptyTitle") }
+    public var scheduleEmptySubtitle: String { text("schedule.emptySubtitle") }
+    public func scheduleAdded(_ title: String) -> String { format("schedule.added", title) }
+    public func scheduleUpdated(_ title: String) -> String { format("schedule.updated", title) }
+    public func scheduleDeleted(_ title: String) -> String { format("schedule.deleted", title) }
+    public var scheduleDeleteConfirmTitle: String { text("schedule.deleteConfirmTitle") }
+    public func scheduleDeleteConfirmMessage(_ title: String) -> String {
+        format("schedule.deleteConfirmMessage", title)
+    }
+    public var scheduleEmptyCourseError: String { text("schedule.error.emptyCourse") }
+    public var scheduleInvalidTimeError: String { text("schedule.error.invalidTime") }
+    public var scheduleDuplicateError: String { text("schedule.error.duplicate") }
+    public var scheduleNotFoundError: String { text("schedule.error.notFound") }
+    public func scheduleTimeRange(_ start: String, _ end: String) -> String {
+        format("schedule.timeRange", start, end)
+    }
+    public var weekdayMonday: String { text("weekday.monday") }
+    public var weekdayTuesday: String { text("weekday.tuesday") }
+    public var weekdayWednesday: String { text("weekday.wednesday") }
+    public var weekdayThursday: String { text("weekday.thursday") }
+    public var weekdayFriday: String { text("weekday.friday") }
+    public var weekdaySaturday: String { text("weekday.saturday") }
+    public var weekdaySunday: String { text("weekday.sunday") }
+    public func homeOverdue(_ count: Int) -> String {
+        String(format: text("home.overdue"), count)
+    }
+    public var focusTask: String { text("focus.task") }
+    public var focusNoTask: String { text("focus.noTask") }
+    public var focusMarkDone: String { text("focus.markDone") }
+    public var focusTaskDone: String { text("focus.taskDone") }
+    public var materialsDropHint: String { text("materials.dropHint") }
+    public var materialsCopyPath: String { text("materials.copyPath") }
+    public var materialsCopied: String { text("materials.copied") }
+    public var settingsOpenFolder: String { text("settings.openFolder") }
     public var settingsAppearance: String { text("settings.appearance") }
     public var settingsPalette: String { text("settings.palette") }
     public var appearanceSystem: String { text("settings.appearance.system") }

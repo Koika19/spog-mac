@@ -188,6 +188,23 @@ public struct SemesterPlanner: Codable, Equatable {
         setStatus(taskID: taskID, status: .done)
     }
 
+    /// Active tasks due on the given calendar day, sorted by due time.
+    public func tasks(on date: Date, calendar: Calendar = .current) -> [StudyTask] {
+        let startOfDay = calendar.startOfDay(for: date)
+        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: startOfDay) else { return [] }
+        return tasks
+            .filter { $0.status != .done && $0.dueDate >= startOfDay && $0.dueDate < nextDay }
+            .sorted { $0.dueDate < $1.dueDate }
+    }
+
+    /// Active tasks that are overdue relative to the start of the reference day.
+    public func overdueTasks(from referenceDate: Date, calendar: Calendar = .current) -> [StudyTask] {
+        let startOfDay = calendar.startOfDay(for: referenceDate)
+        return tasks
+            .filter { $0.status != .done && $0.dueDate < startOfDay }
+            .sorted { $0.dueDate < $1.dueDate }
+    }
+
     public func priorityTasks(from referenceDate: Date, daysAhead: Int = 7, calendar: Calendar = .current) -> [StudyTask] {
         let startOfDay = calendar.startOfDay(for: referenceDate)
         guard let endExclusive = calendar.date(byAdding: .day, value: daysAhead + 1, to: startOfDay) else {

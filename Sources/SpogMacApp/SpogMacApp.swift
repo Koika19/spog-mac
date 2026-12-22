@@ -19,6 +19,27 @@ private enum AppSection: Hashable {
     case settings
 }
 
+private enum PlannerTab: Hashable {
+    case tasks
+    case schedule
+}
+
+private enum SpogFormat {
+    static func time(_ minutes: Int) -> String {
+        let clamped = min(max(minutes, 0), 24 * 60)
+        return String(format: "%02d:%02d", clamped / 60, clamped % 60)
+    }
+
+    static func dateTime(_ date: Date, calendar: Calendar = .current) -> String {
+        let components = calendar.dateComponents([.hour, .minute], from: date)
+        let hasTime = (components.hour ?? 0) != 0 || (components.minute ?? 0) != 0
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = hasTime ? .short : .none
+        return formatter.string(from: date)
+    }
+}
+
 private struct MaterialEntry: Identifiable, Hashable {
     let url: URL
     let isDirectory: Bool
@@ -34,6 +55,8 @@ struct SpogMacApp: App {
     @State private var materials: MaterialsLibrary
     @State private var focusSession: FocusSession
     @State private var completedFocusSessions: Int
+    @State private var focusTaskID: UUID?
+    @State private var focusMessage: String?
     @State private var selectedSection: AppSection = .home
 
     // Planner form state
@@ -47,6 +70,21 @@ struct SpogMacApp: App {
     @State private var plannerMessage: String?
     @State private var plannerIsError = false
     @State private var plannerSaveBlocked = false
+    @State private var plannerSearch = ""
+    @State private var plannerTab: PlannerTab = .tasks
+
+    // Schedule state
+    @State private var schedule: ClassSchedule
+    @State private var classCourse = ""
+    @State private var classRoom = ""
+    @State private var classNote = ""
+    @State private var classWeekday: Weekday = Weekday.today()
+    @State private var classStartDate: Date
+    @State private var classEndDate: Date
+    @State private var editingClass: ClassMeeting?
+    @State private var classPendingDeletion: ClassMeeting?
+    @State private var scheduleMessage: String?
+    @State private var scheduleIsError = false
 
     // Notes state
     @State private var selectedNoteID: UUID?
@@ -65,6 +103,8 @@ struct SpogMacApp: App {
     @State private var materialIsError = false
     @State private var renameMaterialID: UUID?
     @State private var renameMaterialName = ""
+    @State private var materialFilter: MaterialCategory?
+    @State private var isDroppingMaterials = false
 
     // Settings state
     @State private var settingsMessage: String?
@@ -80,6 +120,7 @@ struct SpogMacApp: App {
     private let settingsURL: URL
     private let notesURL: URL
     private let materialsURL: URL
+    private let scheduleURL: URL
 
     private var listAnimation: Animation? {
         reduceMotion ? nil : .easeInOut(duration: 0.2)
@@ -98,6 +139,16 @@ struct SpogMacApp: App {
         self.settingsURL = dir.appendingPathComponent("settings.json")
         self.notesURL = dir.appendingPathComponent("notes.json")
         self.materialsURL = dir.appendingPathComponent("materials.json")
+        self.scheduleURL = dir.appendingPathComponent("schedule.json")
+
+        let loadedSchedule = ScheduleStore.load(from: dir.appendingPathComponent("schedule.json"))
+        _schedule = State(initialValue: loadedSchedule)
+
+        let calendar = Calendar.current
+        let defaultStart = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
+        let defaultEnd = calendar.date(bySettingHour: 10, minute: 30, second: 0, of: Date()) ?? Date()
+        _classStartDate = State(initialValue: defaultStart)
+        _classEndDate = State(initialValue: defaultEnd)
 
         let loadedPlanner = SemesterPlannerStore.loadResult(from: dir.appendingPathComponent("planner.json"), locale: Locale.current)
         _planner = State(initialValue: loadedPlanner.planner)
@@ -131,6 +182,11 @@ struct SpogMacApp: App {
 
     private var doneCount: Int {
         planner.tasks.filter { $0.status == .done }.count
+    }
+
+    private var overdueCount: Int {
+        let today = Calendar.current.startOfDay(for: Date())
+        return planner.tasks.filter { $0.status != .done && $0.dueDate < today }.count
     }
 
     private var progress: Double {
@@ -238,6 +294,24 @@ struct SpogMacApp: App {
                 Text(strings.materialsRemoveConfirmMessage(folder.name))
             }
             .alert(
+                strings.scheduleDeleteConfirmTitle,
+                isPresented: Binding(
+                    get: { classPendingDeletion != nil },
+                    set: { if !$0 { classPendingDeletion = nil } }
+                ),
+                presenting: classPendingDeletion
+            ) { meeting in
+                Button(strings.deleteButton, role: .destructive) {
+                    classPendingDeletion = nil
+                    deleteClass(meeting)
+                }
+                Button(strings.cancelButton, role: .cancel) {
+                    classPendingDeletion = nil
+                }
+            } message: { meeting in
+                Text(strings.scheduleDeleteConfirmMessage(meeting.course))
+            }
+            .alert(
                 strings.settingsDeleteConfirmTitle,
                 isPresented: $confirmDeleteAll
             ) {
@@ -255,6 +329,25 @@ struct SpogMacApp: App {
         .defaultSize(width: 1080, height: 700)
         .defaultPosition(.center)
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandMenu(strings.sectionMenu) {
+                sectionCommand(.home, title: strings.moduleHome, key: "1")
+                sectionCommand(.planner, title: strings.modulePlanner, key: "2", module: .planner)
+                sectionCommand(.focus, title: strings.moduleFocus, key: "3", module: .focus)
+                sectionCommand(.notes, title: strings.moduleNotes, key: "4", module: .notes)
+                sectionCommand(.materials, title: strings.moduleMaterials, key: "5", module: .materials)
+                Divider()
+                sectionCommand(.settings, title: strings.moduleSettings, key: ",")
+            }
+        }
+    }
+
+    private func sectionCommand(_ section: AppSection, title: String, key: KeyEquivalent, module: AppModule? = nil) -> some View {
+        Button(title) {
+            selectedSection = section
+        }
+        .keyboardShortcut(key, modifiers: .command)
+        .disabled(module.map { !settings.isEnabled($0) } ?? false)
     }
 
     @State private var materialPendingRemoval: MaterialFolder?
@@ -391,6 +484,9 @@ struct SpogMacApp: App {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
                 } else {
+                    if settings.isEnabled(.planner) {
+                        todayPlanSection
+                    }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 290), spacing: 16)], alignment: .leading, spacing: 16) {
                         if settings.isEnabled(.planner) {
                             plannerSummaryCard
@@ -411,6 +507,127 @@ struct SpogMacApp: App {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var todayPlanSection: some View {
+        let now = Date()
+        let todayTasks = planner.tasks(on: now)
+        let todayClasses = schedule.meetings(on: now)
+        let weekTasks = priorityTasks
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(strings.homeToday)
+                    .font(.headline)
+                Spacer()
+                Button(strings.homeViewSchedule) {
+                    plannerTab = .schedule
+                    selectedSection = .planner
+                }
+                .buttonStyle(.link)
+            }
+
+            if todayTasks.isEmpty && todayClasses.isEmpty {
+                Text(strings.homeNoToday)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .top, spacing: 26) {
+                    if !todayTasks.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(strings.homeTasksToday.uppercased())
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(todayTasks) { task in
+                                HStack(spacing: 8) {
+                                    Image(systemName: task.kind.iconName)
+                                        .font(.caption)
+                                        .foregroundStyle(task.kind.tint)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text("\(task.course) — \(task.title)")
+                                            .font(.subheadline)
+                                            .lineLimit(1)
+                                        Text(SpogFormat.dateTime(task.dueDate))
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    if !todayClasses.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(strings.homeClassesToday.uppercased())
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ForEach(todayClasses) { meeting in
+                                HStack(spacing: 8) {
+                                    Text(SpogFormat.time(meeting.startMinutes))
+                                        .font(.subheadline.monospacedDigit().weight(.medium))
+                                        .foregroundStyle(accentColor)
+                                        .frame(width: 44, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(meeting.course)
+                                            .font(.subheadline)
+                                            .lineLimit(1)
+                                        if !meeting.room.isEmpty {
+                                            Text(meeting.room)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+
+            Divider()
+
+            Text(strings.homeWeek)
+                .font(.subheadline.weight(.medium))
+
+            if weekTasks.isEmpty {
+                Text(strings.homeNoUpcoming)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(weekTasks.prefix(8)) { task in
+                        HStack(spacing: 8) {
+                            Image(systemName: task.kind.iconName)
+                                .font(.caption)
+                                .foregroundStyle(task.kind.tint)
+                            Text("\(task.course) — \(task.title)")
+                                .font(.subheadline)
+                                .lineLimit(1)
+                            Text(task.kind.displayTitle(for: language))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Text(SpogFormat.dateTime(task.dueDate))
+                                .font(.caption)
+                                .foregroundStyle(task.dueDate < Date() ? .red : .secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+        )
     }
 
     private func summaryCard<Content: View>(
@@ -464,10 +681,15 @@ struct SpogMacApp: App {
                     }
                 }
             }
-            HStack {
+            HStack(spacing: 8) {
                 Text("\(doneCount) / \(planner.tasks.count) · \(Int((progress * 100).rounded()))%")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
+                if overdueCount > 0 {
+                    Text(strings.homeOverdue(overdueCount))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.red)
+                }
                 Spacer()
                 Button(strings.homeOpenPlanner) {
                     selectedSection = .planner
@@ -557,6 +779,33 @@ struct SpogMacApp: App {
     // MARK: - Planner
 
     private var plannerView: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .center, spacing: 16) {
+                pageHeader(strings.modulePlanner, subtitle: strings.appTagline)
+                Picker("", selection: $plannerTab) {
+                    Text(strings.plannerTabTasks).tag(PlannerTab.tasks)
+                    Text(strings.plannerTabSchedule).tag(PlannerTab.schedule)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 250)
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, 18)
+            .padding(.bottom, 12)
+
+            Divider()
+
+            if plannerTab == .tasks {
+                plannerTasksView
+            } else {
+                scheduleView
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var plannerTasksView: some View {
         HSplitView {
             VStack(alignment: .leading, spacing: 12) {
                 List(selection: $selectedFilter) {
@@ -605,13 +854,6 @@ struct SpogMacApp: App {
             .frame(minWidth: 190, idealWidth: 210, maxWidth: 250)
 
             VStack(alignment: .leading, spacing: 0) {
-                pageHeader(strings.modulePlanner, subtitle: strings.appTagline)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 18)
-                    .padding(.bottom, 12)
-
-                Divider()
-
                 addTaskForm
                     .padding(.horizontal, 22)
                     .padding(.vertical, 14)
@@ -624,7 +866,7 @@ struct SpogMacApp: App {
 
                 Divider()
 
-                HStack {
+                HStack(spacing: 10) {
                     Text(selectedFilter == .all ? strings.allTasksHeading : strings.nextSevenDaysHeading)
                         .font(.headline)
                     Text("\(visibleTasks.count)")
@@ -634,6 +876,25 @@ struct SpogMacApp: App {
                         .padding(.vertical, 2)
                         .background(.quaternary, in: Capsule())
                     Spacer()
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(.secondary)
+                        TextField(strings.plannerSearch, text: $plannerSearch)
+                            .textFieldStyle(.plain)
+                            .frame(width: 180)
+                        if !plannerSearch.isEmpty {
+                            Button {
+                                plannerSearch = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 12)
@@ -641,9 +902,9 @@ struct SpogMacApp: App {
 
                 if visibleTasks.isEmpty {
                     emptyState(
-                        icon: selectedFilter == .all ? "tray" : "checklist",
-                        title: selectedFilter == .all ? strings.emptyAllTitle : strings.emptyTitle,
-                        subtitle: selectedFilter == .all ? strings.emptyAllSubtitle : strings.emptySubtitle
+                        icon: !plannerSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "magnifyingglass" : (selectedFilter == .all ? "tray" : "checklist"),
+                        title: !plannerSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? strings.notesNoResults : (selectedFilter == .all ? strings.emptyAllTitle : strings.emptyTitle),
+                        subtitle: !plannerSearch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? strings.plannerSearch : (selectedFilter == .all ? strings.emptyAllSubtitle : strings.emptySubtitle)
                     )
                 } else {
                     List(visibleTasks) { task in
@@ -668,7 +929,289 @@ struct SpogMacApp: App {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    // MARK: - Schedule
+
+    private var scheduleView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                pageHeader(strings.scheduleTitle, subtitle: strings.scheduleSubtitle)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(editingClass == nil ? strings.scheduleAdd : strings.editButton)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+
+                    HStack(alignment: .bottom, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(strings.scheduleCourseField)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField(strings.scheduleCoursePlaceholder, text: $classCourse)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(minWidth: 150)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(strings.scheduleRoomField)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField(strings.scheduleRoomPlaceholder, text: $classRoom)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 100)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(strings.scheduleWeekdayField)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Picker(strings.scheduleWeekdayField, selection: $classWeekday) {
+                                ForEach(Weekday.mondayFirstOrder, id: \.self) { day in
+                                    Text(day.displayTitle(for: language)).tag(day)
+                                }
+                            }
+                            .labelsHidden()
+                            .pickerStyle(.menu)
+                            .frame(width: 150)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(strings.scheduleStartField)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            DatePicker(strings.scheduleStartField, selection: $classStartDate, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                                .datePickerStyle(.field)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(strings.scheduleEndField)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            DatePicker(strings.scheduleEndField, selection: $classEndDate, displayedComponents: .hourAndMinute)
+                                .labelsHidden()
+                                .datePickerStyle(.field)
+                        }
+                    }
+
+                    HStack(alignment: .bottom, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(strings.scheduleNoteField)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            TextField(strings.scheduleNotePlaceholder, text: $classNote)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(maxWidth: 320)
+                        }
+                        Spacer()
+                        if editingClass != nil {
+                            Button(strings.cancelButton) {
+                                resetClassForm()
+                            }
+                        }
+                        Button {
+                            saveClass()
+                        } label: {
+                            Label(editingClass == nil ? strings.scheduleAdd : strings.saveButton, systemImage: editingClass == nil ? "plus" : "checkmark")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                }
+                .padding(16)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+                )
+
+                if let message = scheduleMessage {
+                    statusBanner(message, isError: scheduleIsError)
+                }
+
+                if schedule.meetings.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 28))
+                            .foregroundStyle(.tertiary)
+                        Text(strings.scheduleEmptyTitle)
+                            .font(.headline)
+                        Text(strings.scheduleEmptySubtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 36)
+                } else {
+                    VStack(alignment: .leading, spacing: 14) {
+                        ForEach(Weekday.mondayFirstOrder, id: \.self) { day in
+                            let dayMeetings = schedule.meetings(for: day)
+                            if !dayMeetings.isEmpty {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Text(day.displayTitle(for: language))
+                                            .font(.subheadline.weight(.semibold))
+                                        if day == Weekday.today() {
+                                            Text(strings.homeToday)
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(accentColor)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(accentColor.opacity(0.12), in: Capsule())
+                                        }
+                                    }
+                                    ForEach(dayMeetings) { meeting in
+                                        HStack(spacing: 12) {
+                                            Text(strings.scheduleTimeRange(SpogFormat.time(meeting.startMinutes), SpogFormat.time(meeting.endMinutes)))
+                                                .font(.subheadline.monospacedDigit().weight(.medium))
+                                                .foregroundStyle(accentColor)
+                                                .frame(width: 100, alignment: .leading)
+                                            VStack(alignment: .leading, spacing: 1) {
+                                                Text(meeting.course)
+                                                    .font(.subheadline.weight(.medium))
+                                                HStack(spacing: 6) {
+                                                    if !meeting.room.isEmpty {
+                                                        Text(meeting.room)
+                                                    }
+                                                    if !meeting.note.isEmpty {
+                                                        Text("· \(meeting.note)")
+                                                    }
+                                                }
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                            }
+                                            Spacer()
+                                            HStack(spacing: 2) {
+                                                Button {
+                                                    beginEditingClass(meeting)
+                                                } label: {
+                                                    Image(systemName: "pencil")
+                                                        .frame(width: 24, height: 24)
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .help(strings.editButton)
+                                                Button {
+                                                    classPendingDeletion = meeting
+                                                } label: {
+                                                    Image(systemName: "trash")
+                                                        .frame(width: 24, height: 24)
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .help(strings.deleteButton)
+                                            }
+                                            .foregroundStyle(.secondary)
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                                .fill(Color.primary.opacity(0.035))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(22)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private func beginEditingClass(_ meeting: ClassMeeting) {
+        editingClass = meeting
+        classCourse = meeting.course
+        classRoom = meeting.room
+        classNote = meeting.note
+        classWeekday = meeting.weekday
+        classStartDate = dateForMinutes(meeting.startMinutes)
+        classEndDate = dateForMinutes(meeting.endMinutes)
+    }
+
+    private func resetClassForm() {
+        editingClass = nil
+        classCourse = ""
+        classRoom = ""
+        classNote = ""
+        classStartDate = dateForMinutes(9 * 60)
+        classEndDate = dateForMinutes(10 * 60 + 30)
+    }
+
+    private func dateForMinutes(_ minutes: Int) -> Date {
+        let calendar = Calendar.current
+        let hour = min(max(minutes / 60, 0), 23)
+        let minute = min(max(minutes % 60, 0), 59)
+        return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date()
+    }
+
+    private func minutesForDate(_ date: Date) -> Int {
+        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    }
+
+    private func saveClass() {
+        let start = minutesForDate(classStartDate)
+        let end = minutesForDate(classEndDate)
+        let meeting = ClassMeeting(
+            id: editingClass?.id ?? UUID(),
+            course: classCourse,
+            room: classRoom,
+            weekday: classWeekday,
+            startMinutes: start,
+            endMinutes: end,
+            note: classNote
+        )
+        do {
+            if editingClass == nil {
+                try schedule.addValidated(meeting)
+                scheduleMessage = strings.scheduleAdded(meeting.course)
+            } else {
+                try schedule.updateValidated(meeting)
+                scheduleMessage = strings.scheduleUpdated(meeting.course)
+            }
+            scheduleIsError = false
+            saveSchedule()
+            resetClassForm()
+        } catch ScheduleError.emptyCourse {
+            scheduleIsError = true
+            scheduleMessage = strings.scheduleEmptyCourseError
+        } catch ScheduleError.invalidTime {
+            scheduleIsError = true
+            scheduleMessage = strings.scheduleInvalidTimeError
+        } catch ScheduleError.duplicate {
+            scheduleIsError = true
+            scheduleMessage = strings.scheduleDuplicateError
+        } catch ScheduleError.notFound {
+            scheduleIsError = true
+            scheduleMessage = strings.scheduleNotFoundError
+        } catch {
+            scheduleIsError = true
+            scheduleMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private func deleteClass(_ meeting: ClassMeeting) {
+        guard schedule.remove(id: meeting.id) else {
+            scheduleIsError = true
+            scheduleMessage = strings.scheduleNotFoundError
+            return
+        }
+        if editingClass?.id == meeting.id {
+            resetClassForm()
+        }
+        scheduleIsError = false
+        scheduleMessage = strings.scheduleDeleted(meeting.course)
+        saveSchedule()
+    }
+
+    private func saveSchedule() {
+        do {
+            try ScheduleStore.save(schedule, to: scheduleURL)
+        } catch {
+            scheduleIsError = true
+            scheduleMessage = strings.genericError(error.localizedDescription)
+        }
     }
 
     private var showAllTasks: Bool {
@@ -676,7 +1219,14 @@ struct SpogMacApp: App {
     }
 
     private var visibleTasks: [StudyTask] {
-        showAllTasks ? planner.tasks.sorted { $0.dueDate < $1.dueDate } : priorityTasks
+        let base = showAllTasks ? planner.tasks.sorted { $0.dueDate < $1.dueDate } : priorityTasks
+        let needle = plannerSearch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return base }
+        return base.filter {
+            $0.course.localizedCaseInsensitiveContains(needle) ||
+            $0.title.localizedCaseInsensitiveContains(needle) ||
+            $0.kind.displayTitle(for: language).localizedCaseInsensitiveContains(needle)
+        }
     }
 
     private var addTaskForm: some View {
@@ -724,7 +1274,7 @@ struct SpogMacApp: App {
                     Text(strings.dueLabel)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: .date)
+                    DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: [.date, .hourAndMinute])
                         .labelsHidden()
                         .datePickerStyle(.field)
                 }
@@ -1223,6 +1773,11 @@ struct SpogMacApp: App {
                                 } label: {
                                     Label(strings.materialsRename, systemImage: "pencil")
                                 }
+                                Button {
+                                    copyPath(folder.path)
+                                } label: {
+                                    Label(strings.materialsCopyPath, systemImage: "doc.on.doc")
+                                }
                                 Button(role: .destructive) {
                                     materialPendingRemoval = folder
                                 } label: {
@@ -1334,13 +1889,18 @@ struct SpogMacApp: App {
                                 }
                                 .contentShape(Rectangle())
                                 .onTapGesture(count: 2) {
-                                    openInFinder(path: entry.url.path)
+                                    openMaterialEntry(entry)
                                 }
                                 .contextMenu {
                                     Button {
-                                        openInFinder(path: entry.url.path)
+                                        openMaterialEntry(entry)
                                     } label: {
                                         Label(strings.materialsOpenInFinder, systemImage: "arrow.up.forward.app")
+                                    }
+                                    Button {
+                                        copyPath(entry.url.path)
+                                    } label: {
+                                        Label(strings.materialsCopyPath, systemImage: "doc.on.doc")
                                     }
                                 }
                             }
@@ -1489,6 +2049,24 @@ struct SpogMacApp: App {
         }
     }
 
+    private func openMaterialEntry(_ entry: MaterialEntry) {
+        if entry.isDirectory {
+            openInFinder(path: entry.url.path)
+        } else if FileManager.default.fileExists(atPath: entry.url.path) {
+            NSWorkspace.shared.open(entry.url)
+        } else {
+            materialIsError = true
+            materialMessage = strings.materialsMissingFolder
+        }
+    }
+
+    private func copyPath(_ path: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(path, forType: .string)
+        materialIsError = false
+        materialMessage = strings.materialsCopied
+    }
+
     private func openInFinder(path: String) {
         let url = URL(fileURLWithPath: path)
         if FileManager.default.fileExists(atPath: path) {
@@ -1586,6 +2164,10 @@ struct SpogMacApp: App {
                         Button(strings.settingsExport) {
                             exportPlanner()
                         }
+                        Button(strings.settingsOpenFolder) {
+                            openDataFolder()
+                        }
+                        Spacer()
                         Button(role: .destructive) {
                             confirmDeleteAll = true
                         } label: {
@@ -1641,6 +2223,13 @@ struct SpogMacApp: App {
         }
     }
 
+    private func openDataFolder() {
+        if !FileManager.default.fileExists(atPath: dataDirectory.path) {
+            try? FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([dataDirectory])
+    }
+
     private func exportPlanner() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "spog-planner.json"
@@ -1660,12 +2249,15 @@ struct SpogMacApp: App {
     private func deleteAllData() {
         let manager = FileManager.default
         do {
-            for url in [plannerURL, notesURL, materialsURL, settingsURL] {
+            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL] {
                 if manager.fileExists(atPath: url.path) {
                     try manager.removeItem(at: url)
                 }
             }
             planner = SemesterPlanner(semesterName: strings.defaultSemester)
+            schedule = ClassSchedule()
+            resetClassForm()
+            scheduleMessage = nil
             notes = NotesCollection()
             materials = MaterialsLibrary()
             settings = AppSettings()
@@ -1804,7 +2396,7 @@ private struct TaskRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(task.dueDate, style: .date)
+                Text(SpogFormat.dateTime(task.dueDate))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -1941,7 +2533,7 @@ private struct EditTaskSheet: View {
                 Text(strings.dueLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: .date)
+                DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden()
                     .datePickerStyle(.field)
             }

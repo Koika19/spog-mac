@@ -214,6 +214,104 @@ final class ModulesTests: XCTestCase {
         XCTAssertEqual(decoded.folders.first?.category, .submission)
     }
 
+    // MARK: - Schedule and daily plan
+
+    func testWeekdayMappingAndToday() throws {
+        XCTAssertEqual(Weekday(calendarWeekday: 1), .sunday)
+        XCTAssertEqual(Weekday(calendarWeekday: 2), .monday)
+        XCTAssertEqual(Weekday(calendarWeekday: 7), .saturday)
+        XCTAssertEqual(Weekday.mondayFirstOrder.first, .monday)
+        XCTAssertEqual(Weekday.mondayFirstOrder.last, .sunday)
+        XCTAssertEqual(Weekday.monday.displayTitle(for: .ru), "Понедельник")
+        XCTAssertEqual(Weekday.sunday.displayTitle(for: .en), "Sunday")
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22))! // Tuesday
+        XCTAssertEqual(Weekday.today(calendar: calendar, date: date), .tuesday)
+    }
+
+    func testScheduleCRUDValidationAndQueries() throws {
+        var schedule = ClassSchedule()
+        let monday = ClassMeeting(course: " Матанализ ", room: "301", weekday: .monday, startMinutes: 9 * 60, endMinutes: 10 * 60 + 30)
+        let tuesday = ClassMeeting(course: "Физика", room: "205", weekday: .tuesday, startMinutes: 11 * 60, endMinutes: 12 * 60 + 30)
+        try schedule.addValidated(monday)
+        try schedule.addValidated(tuesday)
+        XCTAssertEqual(schedule.meetings.count, 2)
+        XCTAssertEqual(schedule.meetings.first?.course, "Матанализ")
+        XCTAssertEqual(schedule.meetings(for: .monday).count, 1)
+        XCTAssertEqual(schedule.meetings(for: .sunday).count, 0)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let tuesdayDate = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22))!
+        XCTAssertEqual(schedule.meetings(on: tuesdayDate, calendar: calendar).map(\.course), ["Физика"])
+
+        XCTAssertThrowsError(try schedule.addValidated(ClassMeeting(course: " ", weekday: .monday, startMinutes: 540, endMinutes: 600))) { error in
+            XCTAssertEqual(error as? ScheduleError, .emptyCourse)
+        }
+        XCTAssertThrowsError(try schedule.addValidated(ClassMeeting(course: "Химия", weekday: .monday, startMinutes: 600, endMinutes: 600))) { error in
+            XCTAssertEqual(error as? ScheduleError, .invalidTime)
+        }
+        XCTAssertThrowsError(try schedule.addValidated(ClassMeeting(course: "Матанализ", weekday: .monday, startMinutes: 540, endMinutes: 630))) { error in
+            XCTAssertEqual(error as? ScheduleError, .duplicate)
+        }
+
+        let updated = ClassMeeting(
+            id: schedule.meetings[0].id,
+            course: "Физика",
+            room: "205",
+            weekday: .tuesday,
+            startMinutes: 11 * 60,
+            endMinutes: 12 * 60 + 30
+        )
+        XCTAssertThrowsError(try schedule.updateValidated(updated)) { error in
+            XCTAssertEqual(error as? ScheduleError, .duplicate)
+        }
+
+        var edited = schedule.meetings[0]
+        edited.room = "302"
+        edited.startMinutes = 8 * 60
+        edited.endMinutes = 9 * 60 + 30
+        try schedule.updateValidated(edited)
+        XCTAssertEqual(schedule.meetings(for: .monday).first?.room, "302")
+        XCTAssertEqual(schedule.meetings(for: .monday).first?.startMinutes, 8 * 60)
+
+        let missing = ClassMeeting(course: "Нет", weekday: .friday, startMinutes: 540, endMinutes: 600)
+        XCTAssertThrowsError(try schedule.updateValidated(missing)) { error in
+            XCTAssertEqual(error as? ScheduleError, .notFound)
+        }
+
+        XCTAssertTrue(schedule.remove(id: tuesday.id))
+        XCTAssertFalse(schedule.remove(id: tuesday.id))
+        XCTAssertEqual(schedule.meetings.count, 1)
+    }
+
+    func testScheduleStoreRoundTripAndPlannerDayQueries() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spog-schedule-\(UUID().uuidString)/schedule.json")
+        defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+        var schedule = ClassSchedule()
+        try schedule.addValidated(ClassMeeting(course: "Информатика", room: "А-101", weekday: .wednesday, startMinutes: 13 * 60 + 30, endMinutes: 15 * 60, note: "Практика"))
+        try ScheduleStore.save(schedule, to: url)
+        XCTAssertEqual(ScheduleStore.load(from: url), schedule)
+        XCTAssertTrue(ScheduleStore.load(from: url.appendingPathExtension("missing")).meetings.isEmpty)
+
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let day = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 12))!
+        let todayTask = StudyTask(course: "Физика", title: "Лаба", kind: .test, dueDate: calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 18))!)
+        let tomorrowTask = StudyTask(course: "Физика", title: "Зачёт", kind: .test, dueDate: calendar.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 10))!)
+        let overdueTask = StudyTask(course: "Физика", title: "Отчёт", kind: .coursework, dueDate: calendar.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 10))!)
+        let doneTask = StudyTask(course: "Физика", title: "Готово", kind: .test, dueDate: todayTask.dueDate, status: .done)
+        var planner = SemesterPlanner(semesterName: "Семестр")
+        for task in [todayTask, tomorrowTask, overdueTask, doneTask] {
+            try planner.addTaskValidated(task)
+        }
+        XCTAssertEqual(planner.tasks(on: day, calendar: calendar).map(\.title), ["Лаба"])
+        XCTAssertEqual(planner.overdueTasks(from: day, calendar: calendar).map(\.title), ["Отчёт"])
+    }
+
     func testLocalizationForNewModules() {
         let ru = PlannerStrings(language: .ru)
         let en = PlannerStrings(language: .en)
@@ -227,5 +325,9 @@ final class ModulesTests: XCTestCase {
         XCTAssertEqual(en.focusCycle(2, of: 4), "Session 2 of 4")
         XCTAssertEqual(MaterialCategory.theory.displayTitle(for: .ru), "Подготовка к теории")
         XCTAssertEqual(MaterialCategory.theory.displayTitle(for: .en), "Theory prep")
+        XCTAssertEqual(ru.homeToday, "План на сегодня")
+        XCTAssertEqual(en.scheduleTitle, "Class timetable")
+        XCTAssertEqual(ru.scheduleTimeRange("09:00", "10:30"), "09:00–10:30")
+        XCTAssertEqual(en.sectionMenu, "Sections")
     }
 }
