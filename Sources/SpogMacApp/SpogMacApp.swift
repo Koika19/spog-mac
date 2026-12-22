@@ -16,6 +16,8 @@ private enum AppSection: Hashable {
     case focus
     case notes
     case materials
+    case clipboard
+    case atmosphere
     case settings
     case guide
 }
@@ -93,6 +95,12 @@ struct SpogMacApp: App {
     @State private var countdownMessage: String?
     @State private var breakReminder: BreakReminder
     @State private var selectedSection: AppSection = .home
+    @StateObject private var clipboard = ClipboardSession()
+    @StateObject private var atmosphere = AtmospherePlayer()
+    @AppStorage("spog.showDailyQuote") private var showDailyQuote = true
+    @State private var showStudyOverview = false
+    @State private var quickNoteText = ""
+    @State private var quickNoteMessage: String?
 
     // Planner form state
     @State private var course = ""
@@ -146,6 +154,8 @@ struct SpogMacApp: App {
     @State private var settingsIsError = false
     @State private var confirmDeleteAll = false
     @State private var pendingImportBackup: SpogBackup?
+    @State private var pendingNotesImport: NotesCollection?
+    @State private var pendingScheduleImport: ClassSchedule?
 
     @State private var now = Date()
 
@@ -417,6 +427,28 @@ struct SpogMacApp: App {
             } message: { _ in
                 Text(strings.settingsImportConfirmMessage)
             }
+            .alert(utilityText("Импортировать заметки?", "Import notes?"), isPresented: Binding(
+                get: { pendingNotesImport != nil },
+                set: { if !$0 { pendingNotesImport = nil } }
+            )) {
+                Button(utilityText("Объединить", "Merge")) {
+                    if let incoming = pendingNotesImport { importNotes(incoming) }
+                    pendingNotesImport = nil
+                }
+                Button(strings.cancelButton, role: .cancel) { pendingNotesImport = nil }
+            } message: {
+                Text(utilityText("При совпадении ID сохранится более свежая заметка.", "For matching IDs, the newer note is kept."))
+            }
+            .alert(utilityText("Заменить расписание?", "Replace schedule?"), isPresented: Binding(
+                get: { pendingScheduleImport != nil },
+                set: { if !$0 { pendingScheduleImport = nil } }
+            )) {
+                Button(utilityText("Заменить", "Replace"), role: .destructive) {
+                    if let incoming = pendingScheduleImport { importSchedule(incoming) }
+                    pendingScheduleImport = nil
+                }
+                Button(strings.cancelButton, role: .cancel) { pendingScheduleImport = nil }
+            }
             .alert(
                 strings.settingsDeleteConfirmTitle,
                 isPresented: $confirmDeleteAll
@@ -432,6 +464,8 @@ struct SpogMacApp: App {
                 now = Date()
                 tickFocusTimer()
                 tickTimers()
+                clipboard.tick()
+                atmosphere.tick()
             }
         }
         .windowStyle(.hiddenTitleBar)
@@ -460,6 +494,10 @@ struct SpogMacApp: App {
         }
 
         MenuBarExtra {
+            if atmosphere.playing {
+                Button(utilityText("Остановить фоновые звуки", "Stop background sounds")) { atmosphere.stop() }
+                Divider()
+            }
             MenuBarFocusView(
                 focusSession: $focusSession,
                 focusTask: selectedFocusTask,
@@ -489,6 +527,9 @@ struct SpogMacApp: App {
             )
         } label: {
             HStack(spacing: 5) {
+                if atmosphere.playing {
+                    Image(systemName: "waveform")
+                }
                 if focusSession.isRunning {
                     Image(systemName: "timer")
                     Text(formattedTime(focusSession.remainingSeconds))
@@ -634,6 +675,12 @@ struct SpogMacApp: App {
                             badgeColor: accentColor
                         )
                     }
+
+                    sidebarSectionLabel(utilityText("Инструменты", "Tools"))
+                        .padding(.top, 14)
+                    navButton(.clipboard, title: utilityText("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard")
+                    navButton(.atmosphere, title: utilityText("Атмосфера", "Atmosphere"), icon: "waveform",
+                              badge: atmosphere.playing ? "♪" : nil)
 
                     sidebarSectionLabel(strings.sidebarMore)
                         .padding(.top, 14)
@@ -892,6 +939,10 @@ struct SpogMacApp: App {
             } else {
                 moduleDisabledView(strings.homeMaterialsDisabled)
             }
+        case .clipboard:
+            ClipboardPanel(session: clipboard, language: language)
+        case .atmosphere:
+            AtmospherePanel(player: atmosphere, language: language)
         case .settings:
             settingsView
         case .guide:
@@ -954,6 +1005,40 @@ struct SpogMacApp: App {
                     if settings.isEnabled(.planner) {
                         homeStats
                         todayPlanCard
+                        DisclosureGroup(utilityText("Обзор учёбы", "Study overview"), isExpanded: $showStudyOverview) {
+                            StudyDashboardCards(planner: planner, schedule: schedule, language: language, now: now,
+                                                onMarkDone: { id in
+                                planner.setStatus(taskID: id, status: .done)
+                                savePlanner()
+                            })
+                            .padding(.top, 12)
+                        }
+                        .glassCard(padding: 16)
+                    }
+                    if showDailyQuote {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(utilityText("Цитата дня", "Daily quote"), systemImage: "quote.bubble")
+                                .font(.headline)
+                            Text(SpogQuotes.quote(dayIndex: SpogQuotes.todayIndex(date: now), language: language))
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard(padding: 16)
+                    }
+                    if settings.isEnabled(.notes) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                TextField(utilityText("Быстрая заметка", "Quick note"), text: $quickNoteText)
+                                    .textFieldStyle(.roundedBorder)
+                                Button(utilityText("Сохранить", "Save")) { saveQuickNote() }
+                                    .disabled(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            }
+                            if let quickNoteMessage {
+                                Text(quickNoteMessage).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .glassCard(padding: 12)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], alignment: .leading, spacing: 16) {
                         if settings.isEnabled(.planner) {
@@ -2837,6 +2922,25 @@ struct SpogMacApp: App {
         }
     }
 
+    private func utilityText(_ ru: String, _ en: String) -> String {
+        language == .ru ? ru : en
+    }
+
+    private func saveQuickNote() {
+        let body = quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        do {
+            var updated = notes
+            _ = try updated.addValidated(title: "", body: body)
+            try NotesStore.save(updated, to: notesURL)
+            notes = updated
+            quickNoteText = ""
+            quickNoteMessage = utilityText("Заметка сохранена.", "Note saved.")
+        } catch {
+            quickNoteMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
     private func playGentleChime() {
         if let sound = NSSound(named: NSSound.Name("Glass")) {
             _ = sound.play()
@@ -3753,6 +3857,10 @@ struct SpogMacApp: App {
                     }
                 }
 
+                settingsCard(title: utilityText("Главная", "Home")) {
+                    Toggle(utilityText("Показывать цитату дня", "Show daily quote"), isOn: $showDailyQuote)
+                }
+
                 settingsCard(title: strings.settingsAppearance) {
                     PillSegmentedControl(
                         options: AppearanceMode.allCases.map { mode in
@@ -3856,6 +3964,21 @@ struct SpogMacApp: App {
                     Text(strings.settingsLanguageHint)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                }
+
+                settingsCard(title: utilityText("Заметки и расписание", "Notes and schedule")) {
+                    HStack {
+                        Button(utilityText("Экспорт заметок…", "Export notes…")) { exportUtilityFile(notes, name: "spog-notes.json") }
+                        Button(utilityText("Импорт заметок…", "Import notes…")) {
+                            pendingNotesImport = readUtilityFile(NotesCollection.self)
+                        }
+                    }
+                    HStack {
+                        Button(utilityText("Экспорт расписания…", "Export schedule…")) { exportUtilityFile(schedule, name: "spog-schedule.json") }
+                        Button(utilityText("Импорт расписания…", "Import schedule…")) {
+                            pendingScheduleImport = readUtilityFile(ClassSchedule.self)
+                        }
+                    }
                 }
 
                 settingsCard(title: strings.settingsData) {
@@ -3969,6 +4092,75 @@ struct SpogMacApp: App {
         }
     }
 
+    private func exportUtilityFile<T: Encodable>(_ value: T, name: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(value).write(to: url, options: .atomic)
+            settingsIsError = false
+            settingsMessage = utilityText("Экспорт завершён.", "Export complete.")
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsExportFailed(error.localizedDescription)
+        }
+    }
+
+    private func readUtilityFile<T: Decodable>(_ type: T.Type) -> T? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return nil }
+        do {
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= 10_000_000 else {
+                settingsIsError = true
+                settingsMessage = utilityText("Файл больше 10 МБ.", "File exceeds 10 MB.")
+                return nil
+            }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            return try decoder.decode(type, from: Data(contentsOf: url))
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsImportFailed(error.localizedDescription)
+            return nil
+        }
+    }
+
+    private func importNotes(_ incoming: NotesCollection) {
+        let merged = notes.merged(with: incoming)
+        do {
+            try NotesStore.save(merged, to: notesURL)
+            notes = merged
+            if selectedNoteID == nil { selectedNoteID = notes.notes.first?.id }
+            loadSelectedNote(selectedNoteID)
+            settingsIsError = false
+            settingsMessage = utilityText("Заметки объединены.", "Notes merged.")
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsImportFailed(error.localizedDescription)
+        }
+    }
+
+    private func importSchedule(_ incoming: ClassSchedule) {
+        do {
+            var validated = ClassSchedule()
+            for meeting in incoming.meetings { try validated.addValidated(meeting) }
+            try ScheduleStore.save(validated, to: scheduleURL)
+            schedule = validated
+            settingsIsError = false
+            settingsMessage = utilityText("Расписание импортировано.", "Schedule imported.")
+        } catch {
+            settingsIsError = true
+            settingsMessage = strings.settingsImportFailed(error.localizedDescription)
+        }
+    }
+
     private func exportBackup() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = SpogBackupStore.suggestedFileName()
@@ -4044,6 +4236,11 @@ struct SpogMacApp: App {
             resetClassForm()
             scheduleMessage = nil
             notes = NotesCollection()
+            clipboard.enable(false)
+            atmosphere.stop()
+            quickNoteText = ""
+            quickNoteMessage = nil
+            showDailyQuote = true
             materials = MaterialsLibrary()
             settings = AppSettings()
             focusSession = FocusSession(settings: settings.focus)
