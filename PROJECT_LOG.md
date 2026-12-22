@@ -192,3 +192,8 @@ The user shared macOS Stage Manager settings and clarified they mean moving the 
 Добавляй новую запись сверху с датой, задачей/ответственным агентом, точными изменёнными файлами, источниками, командами/результатами проверок, ограничениями, ссылкой на PR или точным блокером и следующим действием владельца. Не переписывай старые итоги как будто работа была сделана позже.
 
 Add new entries at the top with date, task/agent, exact changed files, sources, commands and check results, limitations, PR link or precise blocker, and next owner action. Preserve older entries as historical facts.
+
+## 2026-12-22 — Заметки в резервной копии / Notes in backup
+
+- Mac экспортирует заметки в формат v2. Импорт объединяет заметки по ID, сохраняя более свежую версию. Копии v1 остаются читаемыми. / Mac exports notes in v2; import merges by ID, keeping the newer version. V1 backups remain readable.
+- `swift test --disable-sandbox`: 36 XCTest, 0 failures on arm64 macOS. GUI import/export and iOS device behavior were not manually verified. / Импорт и экспорт через интерфейс и работа на iPhone вручную не проверялись.

@@ -79,6 +79,20 @@ public struct NotesCollection: Codable, Equatable {
         }
     }
 
+    /// Union with another collection; for equal ids the newer `updatedAt` wins.
+    public func merged(with other: NotesCollection) -> NotesCollection {
+        var byID: [UUID: Note] = [:]
+        for note in notes { byID[note.id] = note }
+        for note in other.notes {
+            if let existing = byID[note.id] {
+                if note.updatedAt > existing.updatedAt { byID[note.id] = note }
+            } else {
+                byID[note.id] = note
+            }
+        }
+        return NotesCollection(notes: Array(byID.values))
+    }
+
     private mutating func sort() {
         notes.sort { $0.updatedAt > $1.updatedAt }
     }
