@@ -6,21 +6,21 @@ import SpogMacCore
 // MARK: - Theme
 
 private enum SpogTheme {
-    static let backgroundTop = Color(red: 0.05, green: 0.055, blue: 0.10)
-    static let backgroundBottom = Color(red: 0.025, green: 0.03, blue: 0.055)
-    static let surface = Color.white.opacity(0.055)
-    static let surfaceStrong = Color.white.opacity(0.085)
-    static let border = Color.white.opacity(0.10)
-    static let borderStrong = Color.white.opacity(0.16)
-    static let text = Color.white.opacity(0.95)
+    static let backgroundTop = Color(red: 0.075, green: 0.078, blue: 0.098)
+    static let backgroundBottom = Color(red: 0.032, green: 0.034, blue: 0.048)
+    static let surface = Color.white.opacity(0.045)
+    static let surfaceStrong = Color.white.opacity(0.075)
+    static let border = Color.white.opacity(0.09)
+    static let borderStrong = Color.white.opacity(0.15)
+    static let text = Color.white.opacity(0.94)
     static let muted = Color.white.opacity(0.56)
-    static let faint = Color.white.opacity(0.36)
+    static let faint = Color.white.opacity(0.34)
 
-    static let violet = Color(red: 0.55, green: 0.36, blue: 1.0)
-    static let cyan = Color(red: 0.24, green: 0.80, blue: 0.96)
-    static let pink = Color(red: 0.98, green: 0.36, blue: 0.64)
-    static let amber = Color(red: 1.0, green: 0.70, blue: 0.28)
-    static let green = Color(red: 0.33, green: 0.90, blue: 0.62)
+    static let violet = Color(red: 0.45, green: 0.42, blue: 1.0)
+    static let cyan = Color(red: 0.30, green: 0.74, blue: 1.0)
+    static let pink = Color(red: 0.92, green: 0.38, blue: 0.62)
+    static let amber = Color(red: 1.0, green: 0.72, blue: 0.34)
+    static let green = Color(red: 0.30, green: 0.86, blue: 0.60)
 
     static let accentGradient = LinearGradient(
         colors: [violet, cyan],
@@ -32,14 +32,19 @@ private enum SpogTheme {
 private extension View {
     func glassCard(cornerRadius: CGFloat = 20) -> some View {
         self
-            .background(
+            .background {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(SpogTheme.surface)
-            )
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(Color.white.opacity(0.035))
+                    )
+            }
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(SpogTheme.border, lineWidth: 1)
             )
+            .shadow(color: .black.opacity(0.18), radius: 18, x: 0, y: 10)
     }
 }
 
@@ -147,6 +152,7 @@ struct SpogMacApp: App {
         .defaultSize(width: 1060, height: 700)
         .defaultPosition(.center)
         .windowResizability(.contentMinSize)
+        .windowStyle(.hiddenTitleBar)
     }
 
     // MARK: Background
@@ -160,22 +166,22 @@ struct SpogMacApp: App {
             )
 
             Circle()
-                .fill(SpogTheme.violet.opacity(0.34))
-                .frame(width: 460, height: 460)
-                .blur(radius: 130)
-                .offset(x: -330, y: -250)
-
-            Circle()
-                .fill(SpogTheme.cyan.opacity(0.22))
-                .frame(width: 420, height: 420)
-                .blur(radius: 140)
-                .offset(x: 420, y: -210)
-
-            Circle()
-                .fill(SpogTheme.pink.opacity(0.14))
-                .frame(width: 380, height: 380)
+                .fill(SpogTheme.violet.opacity(0.24))
+                .frame(width: 520, height: 520)
                 .blur(radius: 150)
-                .offset(x: 260, y: 330)
+                .offset(x: -360, y: -270)
+
+            Circle()
+                .fill(SpogTheme.cyan.opacity(0.15))
+                .frame(width: 460, height: 460)
+                .blur(radius: 150)
+                .offset(x: 390, y: -240)
+
+            Circle()
+                .fill(SpogTheme.pink.opacity(0.09))
+                .frame(width: 400, height: 400)
+                .blur(radius: 160)
+                .offset(x: 280, y: 340)
         }
         .ignoresSafeArea()
     }
@@ -197,17 +203,17 @@ struct SpogMacApp: App {
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Spog")
-                        .font(.system(size: 19, weight: .bold, design: .rounded))
+                        .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(SpogTheme.text)
                     Text("Mac")
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(SpogTheme.muted)
                 }
             }
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(strings.overviewSectionTitle.uppercased())
-                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                    .font(.system(size: 10, weight: .bold))
                     .tracking(1.4)
                     .foregroundStyle(SpogTheme.faint)
 
@@ -216,7 +222,7 @@ struct SpogMacApp: App {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(SpogTheme.cyan)
                     Text(planner.semesterName)
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(SpogTheme.text)
                         .lineLimit(2)
                 }
@@ -250,11 +256,11 @@ struct SpogMacApp: App {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text(strings.progressTitle)
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(SpogTheme.muted)
                     Spacer()
                     Text("\(Int((progress * 100).rounded()))%")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
+                        .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(SpogTheme.text)
                 }
 
@@ -280,15 +286,16 @@ struct SpogMacApp: App {
             .glassCard(cornerRadius: 16)
 
             Text(strings.appTagline)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(SpogTheme.faint)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 24)
-        .frame(width: 242, alignment: .leading)
+        .padding(.top, 44)
+        .padding(.bottom, 22)
+        .frame(width: 246, alignment: .leading)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(Color.black.opacity(0.12))
+        .background(.ultraThinMaterial)
     }
 
     // MARK: Main
@@ -306,10 +313,10 @@ struct SpogMacApp: App {
 
             HStack(alignment: .firstTextBaseline) {
                 Text(showAllTasks ? strings.allTasksHeading : strings.nextSevenDaysHeading)
-                    .font(.system(size: 17, weight: .bold, design: .rounded))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(SpogTheme.text)
                 Text("\(visibleTasks.count)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(SpogTheme.muted)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -317,15 +324,16 @@ struct SpogMacApp: App {
                 Spacer()
                 if !visibleTasks.isEmpty {
                     Text(showAllTasks ? strings.allTasksHeading : strings.nextSevenDaysHeading)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(SpogTheme.faint)
                 }
             }
 
             taskList
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 24)
+        .padding(.horizontal, 30)
+        .padding(.top, 30)
+        .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -333,12 +341,12 @@ struct SpogMacApp: App {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(planner.semesterName)
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.system(size: 30, weight: .bold))
                     .foregroundStyle(SpogTheme.text)
                     .lineLimit(1)
 
                 Text(strings.appTagline)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(SpogTheme.muted)
             }
 
@@ -349,12 +357,12 @@ struct SpogMacApp: App {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(SpogTheme.cyan)
                 Text(Date(), style: .date)
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(SpogTheme.text)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(Capsule().fill(Color.white.opacity(0.06)))
+            .background(.ultraThinMaterial, in: Capsule())
             .overlay(Capsule().strokeBorder(SpogTheme.border, lineWidth: 1))
         }
     }
@@ -366,7 +374,7 @@ struct SpogMacApp: App {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(SpogTheme.cyan)
                 Text(strings.addSectionTitle)
-                    .font(.system(size: 13, weight: .bold, design: .rounded))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(SpogTheme.text)
             }
 
@@ -374,7 +382,7 @@ struct SpogMacApp: App {
                 LabeledField(icon: "book.closed.fill", label: strings.courseField) {
                     TextField(strings.coursePlaceholder, text: $course)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SpogTheme.text)
                         .onSubmit { addTask() }
                 }
@@ -382,7 +390,7 @@ struct SpogMacApp: App {
                 LabeledField(icon: "checklist", label: strings.taskField) {
                     TextField(strings.taskPlaceholder, text: $title)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SpogTheme.text)
                         .onSubmit { addTask() }
                 }
@@ -411,7 +419,7 @@ struct SpogMacApp: App {
                     DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: .date)
                         .labelsHidden()
                         .datePickerStyle(.field)
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .font(.system(size: 12, weight: .medium))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
@@ -423,7 +431,7 @@ struct SpogMacApp: App {
                         Image(systemName: "arrow.up.right")
                             .font(.system(size: 11, weight: .bold))
                         Text(strings.addButton)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(.system(size: 13, weight: .bold))
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -457,11 +465,11 @@ struct SpogMacApp: App {
                     }
 
                     Text(showAllTasks ? strings.emptyAllTitle : strings.emptyTitle)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(SpogTheme.text)
 
                     Text(showAllTasks ? strings.emptyAllSubtitle : strings.emptySubtitle)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SpogTheme.muted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 320)
@@ -592,14 +600,14 @@ private struct SidebarNavButton: View {
                     .frame(width: 18)
 
                 Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .bold : .medium, design: .rounded))
+                    .font(.system(size: 13, weight: isSelected ? .bold : .medium))
                     .foregroundStyle(isSelected ? SpogTheme.text : SpogTheme.muted)
                     .lineLimit(1)
 
                 Spacer(minLength: 4)
 
                 Text("\(count)")
-                    .font(.system(size: 11, weight: .bold, design: .rounded))
+                    .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(isSelected ? SpogTheme.text : SpogTheme.faint)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
@@ -627,10 +635,10 @@ private struct SidebarStat: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(value)")
-                .font(.system(size: 16, weight: .bold, design: .rounded))
+                .font(.system(size: 16, weight: .bold))
                 .foregroundStyle(SpogTheme.text)
             Text(label)
-                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(SpogTheme.faint)
                 .lineLimit(1)
         }
@@ -651,7 +659,7 @@ private struct LabeledField<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label.uppercased())
-                .font(.system(size: 9, weight: .bold, design: .rounded))
+                .font(.system(size: 9, weight: .bold))
                 .tracking(1.1)
                 .foregroundStyle(SpogTheme.faint)
 
@@ -683,7 +691,7 @@ private struct KindButton: View {
                 Image(systemName: icon)
                     .font(.system(size: 10, weight: .semibold))
                 Text(title)
-                    .font(.system(size: 12, weight: isSelected ? .bold : .medium, design: .rounded))
+                    .font(.system(size: 12, weight: isSelected ? .bold : .medium))
             }
             .foregroundStyle(isSelected ? Color.white : SpogTheme.muted)
             .padding(.horizontal, 10)
@@ -708,7 +716,7 @@ private struct StatusBanner: View {
             Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.system(size: 13, weight: .semibold))
             Text(message)
-                .font(.system(size: 12, weight: .medium, design: .rounded))
+                .font(.system(size: 12, weight: .medium))
                 .lineLimit(2)
             Spacer(minLength: 0)
         }
@@ -734,6 +742,7 @@ private struct TaskRow: View {
     let onStatusChange: (TaskStatus) -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
+    @State private var isHovering = false
 
     var body: some View {
         HStack(spacing: 13) {
@@ -749,11 +758,11 @@ private struct TaskRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 7) {
                     Text(task.course)
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
+                        .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(SpogTheme.text)
                         .lineLimit(1)
                     Text(task.kind.displayTitle(for: language))
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(task.kind.tint)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
@@ -761,7 +770,7 @@ private struct TaskRow: View {
                 }
 
                 Text(task.title)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(SpogTheme.muted)
                     .lineLimit(1)
 
@@ -769,7 +778,7 @@ private struct TaskRow: View {
                     Image(systemName: "calendar")
                         .font(.system(size: 10, weight: .semibold))
                     Text(task.dueDate, style: .date)
-                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .font(.system(size: 11, weight: .medium))
                 }
                 .foregroundStyle(SpogTheme.faint)
             }
@@ -789,7 +798,7 @@ private struct TaskRow: View {
                     Image(systemName: task.status.iconName)
                         .font(.system(size: 10, weight: .semibold))
                     Text(task.status.displayTitle(for: language))
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .font(.system(size: 11, weight: .bold))
                 }
                 .foregroundStyle(task.status.tint)
                 .padding(.horizontal, 10)
@@ -825,18 +834,27 @@ private struct TaskRow: View {
                 .help(strings.deleteButton)
             }
             .disabled(!canEdit)
-            .opacity(canEdit ? 1 : 0.5)
+            .opacity(canEdit ? (isHovering ? 1 : 0) : 0.35)
+            .animation(.easeInOut(duration: 0.15), value: isHovering)
         }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(SpogTheme.surface)
+                .fill(.ultraThinMaterial)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(SpogTheme.border, lineWidth: 1)
+                .fill(Color.white.opacity(isHovering ? 0.045 : 0.015))
         )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(isHovering ? SpogTheme.borderStrong : SpogTheme.border, lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(isHovering ? 0.16 : 0.06), radius: 14, x: 0, y: 6)
+        .onHover { hovering in
+            isHovering = hovering
+        }
     }
 }
 
@@ -884,10 +902,10 @@ private struct EditTaskSheet: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(strings.editButton)
-                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(SpogTheme.text)
                     Text(task.course)
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(SpogTheme.muted)
                         .lineLimit(1)
                 }
@@ -897,14 +915,14 @@ private struct EditTaskSheet: View {
                 LabeledField(icon: "book.closed.fill", label: strings.courseField) {
                     TextField(strings.coursePlaceholder, text: $course)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SpogTheme.text)
                 }
 
                 LabeledField(icon: "checklist", label: strings.taskField) {
                     TextField(strings.taskPlaceholder, text: $title)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 13, weight: .medium, design: .rounded))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SpogTheme.text)
                         .onSubmit(save)
                 }
@@ -912,7 +930,7 @@ private struct EditTaskSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(strings.typePicker.uppercased())
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: 9, weight: .bold))
                     .tracking(1.1)
                     .foregroundStyle(SpogTheme.faint)
 
@@ -932,7 +950,7 @@ private struct EditTaskSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(strings.dueLabel.uppercased())
-                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .font(.system(size: 9, weight: .bold))
                     .tracking(1.1)
                     .foregroundStyle(SpogTheme.faint)
 
@@ -955,7 +973,7 @@ private struct EditTaskSheet: View {
                 Spacer()
                 Button(strings.cancelButton, action: onCancel)
                     .buttonStyle(.plain)
-                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(SpogTheme.muted)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
@@ -967,7 +985,7 @@ private struct EditTaskSheet: View {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .bold))
                         Text(strings.saveButton)
-                            .font(.system(size: 13, weight: .bold, design: .rounded))
+                            .font(.system(size: 13, weight: .bold))
                     }
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)

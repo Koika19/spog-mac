@@ -8,6 +8,7 @@
 
 ## Последние изменения / Recent updates (2026-12-22)
 
+- 2026-12-22: дизайн планера приближен к стилистике Apple/OpenCode по просьбе владельца: скрыт заголовок окна, сайдбар и карточки на системном `.ultraThinMaterial`, более сдержанная палитра и типографика SF Pro, карточки заданий с мягким hover-эффектом и скрытыми до наведения кнопками редактирования/удаления; `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh` и `codesign --verify --deep --strict` проходят. / Planner design refined toward Apple/OpenCode style at owner request: hidden title bar, sidebar and cards on system `.ultraThinMaterial`, calmer palette and SF Pro typography, task cards with soft hover effect and edit/delete buttons revealed on hover; `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh`, and `codesign --verify --deep --strict` pass.
 - 2026-12-22: задача 7 — добавлены редактирование и удаление заданий планера (ядро `updateTaskValidated`/`removeTask`, UI-шит редактирования, подтверждение удаления, строки RU/EN); `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh` и `codesign --verify --deep --strict` проходят. / Task 7 — added editing and deletion of planner tasks (core `updateTaskValidated`/`removeTask`, edit sheet UI, delete confirmation, RU/EN strings); `swift build`, `swift test` (11 XCTest), `scripts/build_app.sh`, and `codesign --verify --deep --strict` pass.
 
 ## Последние изменения / Recent updates (2026-12-21)
