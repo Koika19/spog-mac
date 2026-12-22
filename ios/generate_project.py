@@ -16,6 +16,7 @@ PROJECT_DIR = ROOT / "SpogIOS.xcodeproj"
 
 # Stable object identifiers (24 hex characters, as Xcode expects).
 IDS = {
+    "team": "87C3QWJ322",
     "project": "A10000000000000000000001",
     "mainGroup": "A10000000000000000000002",
     "productsGroup": "A10000000000000000000003",
@@ -222,11 +223,9 @@ PROJECT = """// !$*UTF8*$!
 		{targetDebug} /* Debug */ = {{
 			isa = XCBuildConfiguration;
 			buildSettings = {{
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGNING_REQUIRED = NO;
-				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = {team};
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Spog;
@@ -254,11 +253,9 @@ PROJECT = """// !$*UTF8*$!
 		{targetRelease} /* Release */ = {{
 			isa = XCBuildConfiguration;
 			buildSettings = {{
-				CODE_SIGNING_ALLOWED = NO;
-				CODE_SIGNING_REQUIRED = NO;
-				CODE_SIGN_IDENTITY = "";
+				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = {team};
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = Spog;
