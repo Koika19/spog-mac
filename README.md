@@ -82,6 +82,12 @@ open "build/Spog Mac.app"
 
 **Early stage: local planner prototype and first-task validation.** The repository contains Swift prototype sources (`Sources/SpogMacCore`, `Sources/SpogMacApp`): adding courses and tasks (exam, test, coursework), deadlines, statuses, and a 7-day priority list with local storage in `planner.json` under Application Support; planner UI and messages are localized into Russian and English with English fallback (PR #26 merged). On 2026-12-21 `swift build` and `swift test` (9 XCTest) pass on this Mac (macOS 27.3, arm64); `scripts/build_app.sh` builds a local ad-hoc signed `build/Spog Mac.app` (not notarized); App Sandbox/entitlements, runtime verification on actual Intel hardware or macOS 13, and other features/platforms are still absent. Demand and pricing remain unverified; see [TASKS.md](TASKS.md), [PROJECT_LOG.md](PROJECT_LOG.md), and [docs/PLATFORM_MATRIX.md](docs/PLATFORM_MATRIX.md).
 
+## Дополнительные инструменты Mac / Additional Mac tools
+
+- **Буфер** включается вручную в разделе «Буфер обмена». История хранится в памяти приложения, очищается при отключении и ограничена выбранным сроком. Фильтр секретов может ошибаться. Экспорт создаёт JSON с текстом буфера только после подтверждения. / Clipboard history is opt-in, held in memory, cleared when disabled, and limited by the selected retention period. Secret filtering is best effort. Export writes clipboard text to JSON only after confirmation.
+- **Атмосфера** воспроизводит локально сгенерированный шум и дождь, поддерживает громкость, пресеты и таймер остановки. / Atmosphere plays locally generated noise and rain with volume, presets and a stop timer.
+- **Главная** содержит раскрываемый обзор учёбы, быструю заметку и отключаемую цитату дня. В настройках можно отдельно переносить заметки и расписание файлами JSON. / Home includes an expandable study overview, quick notes and an optional daily quote. Settings also supports separate JSON transfers for notes and schedules.
+
 ## Лицензия / License
 
 Исходный код и документация Spog Mac распространяются по лицензии **MIT** — можно использовать, изменять, публиковать и распространять, в том числе в закрытых проектах, при сохранении уведомления об авторских правах и текста лицензии. Полный текст: [LICENSE](LICENSE). Сторонние компоненты и их лицензии перечислены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

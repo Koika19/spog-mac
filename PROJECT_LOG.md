@@ -6,6 +6,11 @@
 
 **Next chat:** start here, then read the linked project files. Do not treat wishes or unrun checks as completed work.
 
+## 2026-12-22 — Буфер, атмосфера и обзор / Clipboard, atmosphere and study overview
+
+- Реализованы опциональная история буфера в памяти с паузой, очисткой, сроком хранения и сборкой текста, ручной JSON-импорт/экспорт, локальные звуки с таймером, цитата дня, быстрая заметка и раскрываемый обзор учёбы. Добавлен отдельный перенос заметок и расписания. / Added opt-in in-memory clipboard history, pause, clearing, retention, text collection, manual JSON import/export, local sounds with a timer, daily quotes, quick notes and an expandable study overview. Notes and schedules can be transferred separately.
+- Проверки: `swift test --disable-sandbox` — 52 XCTest, 0 ошибок. Фильтр секретов эвристический. Интерфейс, системный буфер и звук вручную не проверялись. / 52 XCTest passed. Secret filtering is best effort. UI, system clipboard and audio were not manually verified.
+
 ## Последние изменения / Recent updates (2026-12-22)
 
 - 2026-12-22: задача 13 — обычный таймер и напоминания об отдыхе для глаз: `Sources/SpogMacCore/Timers.swift` (`CountdownTimer`, `BreakReminderSettings`, `BreakReminder`), поле `breakReminder` в `AppSettings` (с обратной совместимостью декодирования), вкладки «Фокус / Таймер / Отдых для глаз» в модуле «Фокус», пресеты и своя длительность таймера, старт/пауза/сброс, звуковой сигнал, отображение таймера в строке меню, настраиваемое напоминание об отдыхе для глаз (интервал, отложить, тихие часы через полночь, пауза, баннер при срабатывании, нейтральный текст без медицинских обещаний), строки RU/EN, 5 новых XCTest. Проверки: `swift build`, `swift test` (33 XCTest), 66 тестов раннера, `py_compile`, `bash -n`, `git diff --check`, `scripts/build_app.sh`, `plutil -lint`, `codesign --verify --deep --strict`; приложение пересобрано и запущено. / Task 13 — countdown timer and opt-in eye-rest reminder with Focus tabs, menu bar display, RU/EN strings and 5 new unit tests; all checks pass, app rebuilt and launched.
