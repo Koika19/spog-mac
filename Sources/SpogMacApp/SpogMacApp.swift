@@ -145,6 +145,8 @@ struct SpogMacApp: App {
     @State private var notePendingDeletion: Note?
     @State private var noteMessage: String?
     @State private var noteIsError = false
+    @State private var noteTagFilter: String?
+    @State private var noteTagDraft = ""
 
     // Materials state
     @State private var selectedMaterialID: UUID?
@@ -3241,7 +3243,7 @@ struct SpogMacApp: App {
     // MARK: - Notes
 
     private var filteredNotes: [Note] {
-        notes.filtered(query: noteSearch)
+        notes.filtered(query: noteSearch, tag: noteTagFilter)
     }
 
     private var notesView: some View {
@@ -3278,7 +3280,30 @@ struct SpogMacApp: App {
                 .background(Color.primary.opacity(0.05), in: Capsule())
                 .overlay(Capsule().strokeBorder(Color.primary.opacity(0.05), lineWidth: 1))
                 .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+                .padding(.bottom, notes.allTags.isEmpty ? 8 : 6)
+
+                if !notes.allTags.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            noteFilterChip(
+                                title: utilityText("Все", "All"),
+                                selected: noteTagFilter == nil
+                            ) {
+                                noteTagFilter = nil
+                            }
+                            ForEach(notes.allTags, id: \.self) { tag in
+                                noteFilterChip(
+                                    title: "#\(tag)",
+                                    selected: noteTagFilter?.caseInsensitiveCompare(tag) == .orderedSame
+                                ) {
+                                    noteTagFilter = noteTagFilter?.caseInsensitiveCompare(tag) == .orderedSame ? nil : tag
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                    }
+                    .padding(.bottom, 8)
+                }
 
                 if notes.notes.isEmpty {
                     VStack(spacing: 10) {
@@ -3325,16 +3350,40 @@ struct SpogMacApp: App {
                             .textFieldStyle(.plain)
                             .font(.system(size: 22, weight: .bold))
                             .onChange(of: noteTitle) { _ in saveCurrentNote() }
-                        Button {
-                            if let note = notes.notes.first(where: { $0.id == noteID }) {
-                                notePendingDeletion = note
+                        if let note = notes.notes.first(where: { $0.id == noteID }) {
+                            Button {
+                                togglePinNote(note.id)
+                            } label: {
+                                Image(systemName: note.isPinned ? "pin.fill" : "pin")
+                                    .foregroundStyle(note.isPinned ? accentColor : Color.secondary)
                             }
-                        } label: {
-                            Image(systemName: "trash")
-                                .foregroundStyle(.secondary)
+                            .buttonStyle(.borderless)
+                            .help(note.isPinned ? utilityText("Открепить", "Unpin") : utilityText("Закрепить", "Pin"))
+                            Button {
+                                duplicateNote(note.id)
+                            } label: {
+                                Image(systemName: "plus.square.on.square")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help(utilityText("Дублировать", "Duplicate"))
+                            Button {
+                                exportCurrentNote()
+                            } label: {
+                                Image(systemName: "square.and.arrow.up")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help(utilityText("Экспортировать заметку", "Export note"))
+                            Button {
+                                notePendingDeletion = note
+                            } label: {
+                                Image(systemName: "trash")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help(strings.deleteButton)
                         }
-                        .buttonStyle(.borderless)
-                        .help(strings.deleteButton)
                     }
                     .padding(.horizontal, 28)
                     .padding(.top, 48)
@@ -3342,13 +3391,52 @@ struct SpogMacApp: App {
 
                     HStack(spacing: 8) {
                         if let note = notes.notes.first(where: { $0.id == noteID }) {
+                            if note.isPinned {
+                                TagChip(text: utilityText("Закреплено", "Pinned"), systemImage: "pin.fill", color: accentColor)
+                            }
                             TagChip(text: strings.notesCharacters(note.body.count), systemImage: "text.alignleft", color: .purple)
+                            TagChip(text: "\(note.wordCount) \(utilityText("слов", "words"))", systemImage: "text.word.spacing", color: .secondary)
                             TagChip(text: "\(strings.notesEdited) \(SpogFormat.dateTime(note.updatedAt))", systemImage: "clock", color: .secondary)
                         }
                         Spacer()
                     }
                     .padding(.horizontal, 28)
-                    .padding(.bottom, 12)
+                    .padding(.bottom, 8)
+
+                    if let note = notes.notes.first(where: { $0.id == noteID }) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "tag")
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            ForEach(note.tags, id: \.self) { tag in
+                                HStack(spacing: 3) {
+                                    Text("#\(tag)")
+                                        .font(.system(size: 11, weight: .medium))
+                                    Button {
+                                        removeTagFromCurrentNote(tag)
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 8, weight: .bold))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .foregroundStyle(accentColor)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(accentColor.opacity(0.11), in: Capsule())
+                            }
+                            TextField(utilityText("Добавить тег…", "Add tag…"), text: $noteTagDraft)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 11.5))
+                                .frame(width: 112)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.primary.opacity(0.05), in: Capsule())
+                                .onSubmit { addTagToCurrentNote() }
+                        }
+                        .padding(.horizontal, 28)
+                        .padding(.bottom, 10)
+                    }
 
                     if let message = noteMessage {
                         statusBanner(message, isError: noteIsError)
@@ -3394,6 +3482,21 @@ struct SpogMacApp: App {
         .ignoresSafeArea()
     }
 
+    private func noteFilterChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? accentColor : Color.secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(selected ? accentColor.opacity(0.14) : Color.primary.opacity(0.05))
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
     private func noteListRow(_ note: Note) -> some View {
         let isSelected = selectedNoteID == note.id
         return Button {
@@ -3401,36 +3504,72 @@ struct SpogMacApp: App {
             loadSelectedNote(note.id)
         } label: {
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
+                    if note.isPinned {
+                        Image(systemName: "pin.fill")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(isSelected ? accentColor : Color.secondary)
+                    }
                     Text(note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle)
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(isSelected ? Color.white : Color.primary)
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
                 Text(note.body.isEmpty ? strings.notesBodyPlaceholder : note.body)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(isSelected ? Color.white.opacity(0.82) : Color.secondary)
+                    .font(.system(size: 11.5, weight: .regular))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(note.updatedAt, style: .date)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(isSelected ? Color.white.opacity(0.7) : Color.secondary.opacity(0.8))
+                HStack(spacing: 5) {
+                    Text(note.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary.opacity(0.85))
+                    if let firstTag = note.tags.first {
+                        Text("#\(firstTag)")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(accentColor.opacity(0.9))
+                            .lineLimit(1)
+                    }
+                }
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isSelected ? accentColor.opacity(0.14) : Color.clear)
+            }
+            .overlay {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(
-                            accentColor
-                        )
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(accentColor.opacity(0.28), lineWidth: 0.75)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
         .contextMenu {
+            Button {
+                togglePinNote(note.id)
+            } label: {
+                Label(
+                    note.isPinned ? utilityText("Открепить", "Unpin") : utilityText("Закрепить", "Pin"),
+                    systemImage: note.isPinned ? "pin.slash" : "pin"
+                )
+            }
+            Button {
+                duplicateNote(note.id)
+            } label: {
+                Label(utilityText("Дублировать", "Duplicate"), systemImage: "plus.square.on.square")
+            }
+            Button {
+                selectedNoteID = note.id
+                loadSelectedNote(note.id)
+                exportCurrentNote()
+            } label: {
+                Label(utilityText("Экспортировать…", "Export…"), systemImage: "square.and.arrow.up")
+            }
+            Divider()
             Button(role: .destructive) {
                 notePendingDeletion = note
             } label: {
@@ -3440,6 +3579,7 @@ struct SpogMacApp: App {
     }
 
     private func loadSelectedNote(_ id: UUID?) {
+        noteTagDraft = ""
         guard let id, let note = notes.notes.first(where: { $0.id == id }) else {
             noteTitle = ""
             noteBody = ""
@@ -3457,6 +3597,7 @@ struct SpogMacApp: App {
             noteBody = ""
             noteIsError = false
             noteMessage = nil
+            noteTagDraft = ""
             saveNotes()
         } catch {
             noteIsError = true
@@ -3498,10 +3639,98 @@ struct SpogMacApp: App {
             }
             noteIsError = false
             noteMessage = strings.notesDeleted
+            normalizeTagFilter()
             saveNotes()
         } else {
             noteIsError = true
             noteMessage = strings.genericError(strings.notFoundError)
+        }
+    }
+
+    private func togglePinNote(_ id: UUID) {
+        guard let note = notes.notes.first(where: { $0.id == id }) else { return }
+        if notes.setPinned(id: id, pinned: !note.isPinned) {
+            noteIsError = false
+            noteMessage = nil
+            saveNotes()
+        }
+    }
+
+    private func duplicateNote(_ id: UUID) {
+        guard let copy = notes.duplicate(id: id) else { return }
+        selectedNoteID = copy.id
+        loadSelectedNote(copy.id)
+        noteIsError = false
+        noteMessage = utilityText("Заметка скопирована.", "Note duplicated.")
+        saveNotes()
+    }
+
+    private func addTagToCurrentNote() {
+        let candidate = noteTagDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !candidate.isEmpty,
+              let id = selectedNoteID,
+              let existing = notes.notes.first(where: { $0.id == id }) else { return }
+        var updated = existing
+        updated.tags = Note.normalizedTags(existing.tags + [candidate])
+        do {
+            try notes.updateValidated(updated)
+            noteTagDraft = ""
+            noteIsError = false
+            noteMessage = nil
+            normalizeTagFilter()
+            saveNotes()
+        } catch {
+            noteIsError = true
+            noteMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private func removeTagFromCurrentNote(_ tag: String) {
+        guard let id = selectedNoteID,
+              let existing = notes.notes.first(where: { $0.id == id }) else { return }
+        var updated = existing
+        updated.tags.removeAll { $0.caseInsensitiveCompare(tag) == .orderedSame }
+        do {
+            try notes.updateValidated(updated)
+            noteIsError = false
+            noteMessage = nil
+            normalizeTagFilter()
+            saveNotes()
+        } catch {
+            noteIsError = true
+            noteMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private func normalizeTagFilter() {
+        if let filter = noteTagFilter,
+           !notes.allTags.contains(where: { $0.caseInsensitiveCompare(filter) == .orderedSame }) {
+            noteTagFilter = nil
+        }
+    }
+
+    private func exportCurrentNote() {
+        guard let id = selectedNoteID,
+              let note = notes.notes.first(where: { $0.id == id }) else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        panel.nameFieldStringValue = "spog-note.md"
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let title = note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle
+        var content = "# \(title)\n\n"
+        if !note.tags.isEmpty {
+            content += note.tags.map { "#\($0)" }.joined(separator: " ") + "\n\n"
+        }
+        content += note.body
+        if !content.hasSuffix("\n") { content += "\n" }
+        do {
+            try content.write(to: url, atomically: true, encoding: .utf8)
+            noteIsError = false
+            noteMessage = utilityText("Заметка экспортирована.", "Note exported.")
+        } catch {
+            noteIsError = true
+            noteMessage = strings.genericError(error.localizedDescription)
         }
     }
 
