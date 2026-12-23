@@ -10,36 +10,18 @@ private struct GlassCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        content
+        let r = min(radius, 10)
+        return content
             .padding(padding)
             .background {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                RoundedRectangle(cornerRadius: r, style: .continuous)
                     .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.05 : 0.42),
-                                        Color.white.opacity(0),
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-                    .shadow(
-                        color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.07),
-                        radius: 16,
-                        x: 0,
-                        y: 7
-                    )
             }
             .overlay {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                RoundedRectangle(cornerRadius: r, style: .continuous)
                     .strokeBorder(
-                        Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06),
-                        lineWidth: 1
+                        Color(nsColor: .separatorColor).opacity(colorScheme == .dark ? 0.55 : 0.5),
+                        lineWidth: 0.75
                     )
             }
     }
@@ -109,33 +91,26 @@ private struct PillButtonBody<Label: View>: View {
 
     var body: some View {
         label
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(kind == .primary ? Color.white : Color.primary.opacity(0.85))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(kind == .primary ? Color.white : Color.primary.opacity(0.88))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 6)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background {
                 switch kind {
                 case .primary:
-                    Capsule()
-                        .fill(
-                            LinearGradient(
-                                colors: [tint, tint.opacity(0.78)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
-                        .shadow(color: tint.opacity(isPressed ? 0.12 : 0.32), radius: isPressed ? 4 : 9, x: 0, y: isPressed ? 2 : 4)
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(tint.opacity(isPressed ? 0.80 : 1))
                 case .soft:
-                    Capsule()
-                        .fill(Color.primary.opacity(isPressed ? 0.13 : 0.07))
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.07), lineWidth: 1))
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.primary.opacity(isPressed ? 0.11 : 0.055))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.75)
+                        )
                 }
             }
-            .opacity(isEnabled ? (isPressed ? 0.86 : 1) : 0.42)
-            .scaleEffect(isPressed ? 0.97 : 1)
-            .animation(.easeOut(duration: 0.12), value: isPressed)
+            .opacity(isEnabled ? 1 : 0.4)
     }
 }
 
@@ -166,18 +141,17 @@ private struct HeroButtonBody<Label: View>: View {
         label
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(kind == .primary ? tint : Color.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8.5)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .background {
                 switch kind {
                 case .primary:
-                    Capsule()
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(Color.white)
-                        .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 3)
                 case .glass:
-                    Capsule()
-                        .fill(Color.white.opacity(isPressed ? 0.28 : 0.17))
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Color.white.opacity(isPressed ? 0.24 : 0.14))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
                 }
             }
             .opacity(isEnabled ? (isPressed ? 0.85 : 1) : 0.45)
@@ -202,50 +176,37 @@ struct PillSegmentedControl<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             ForEach(options) { option in
                 let isSelected = selection == option.value
                 Button {
-                    if reduceMotion {
-                        selection = option.value
-                    } else {
-                        withAnimation(.spring(response: 0.3, dampingFraction: 0.82)) {
-                            selection = option.value
-                        }
-                    }
+                    selection = option.value
                 } label: {
                     HStack(spacing: 5) {
                         if let icon = option.icon {
                             Image(systemName: icon)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 11, weight: .medium))
                         }
                         Text(option.title)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
                     }
-                    .foregroundStyle(isSelected ? Color.white : Color.primary.opacity(0.65))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6.5)
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5)
                     .background {
                         if isSelected {
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [tint, tint.opacity(0.8)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .shadow(color: tint.opacity(0.3), radius: 5, x: 0, y: 2)
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color(nsColor: .controlBackgroundColor))
+                                .shadow(color: Color.black.opacity(0.10), radius: 1.5, x: 0, y: 0.5)
                         }
                     }
-                    .contentShape(Capsule())
+                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(4)
-        .background(Color.primary.opacity(0.055), in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.05), lineWidth: 1))
+        .padding(2.5)
+        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -267,9 +228,9 @@ struct TagChip: View {
                 .lineLimit(1)
         }
         .foregroundStyle(color)
-        .padding(.horizontal, 7.5)
-        .padding(.vertical, 3)
-        .background(color.opacity(0.12), in: Capsule())
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2.5)
+        .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 }
 
@@ -286,17 +247,7 @@ struct IconTile: View {
             .frame(width: size, height: size)
             .background(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [tint.opacity(0.20), tint.opacity(0.10)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .strokeBorder(tint.opacity(0.18), lineWidth: 1)
+                    .fill(tint.opacity(0.12))
             )
     }
 }
@@ -314,37 +265,37 @@ struct StatTile: View {
 
     var body: some View {
         let body = VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                IconTile(systemImage: icon, tint: tint, size: 28, cornerRadius: 8)
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
             Text(value)
-                .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 23, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.primary)
             if let progress {
                 GeometryReader { geometry in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.primary.opacity(0.07))
                         Capsule()
-                            .fill(LinearGradient(colors: [tint, tint.opacity(0.65)], startPoint: .leading, endPoint: .trailing))
+                            .fill(tint)
                             .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
                     }
                 }
-                .frame(height: 5)
+                .frame(height: 4)
             }
             Text(subtitle)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.system(size: 11.5, weight: .regular))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(padding: 14, radius: 16)
-        .offset(y: hovering && action != nil ? -2 : 0)
-        .animation(.easeOut(duration: 0.15), value: hovering)
+        .glassCard(padding: 13, radius: 12)
 
         if let action {
             Button(action: action) { body }
@@ -365,21 +316,10 @@ struct BrandMark: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [tint, tint.opacity(0.62)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .shadow(color: tint.opacity(0.4), radius: 8, x: 0, y: 4)
+                .fill(tint)
             Text("S")
-                .font(.system(size: size * 0.52, weight: .heavy, design: .rounded))
+                .font(.system(size: size * 0.52, weight: .heavy))
                 .foregroundStyle(.white)
-            Image(systemName: "sparkle")
-                .font(.system(size: size * 0.22, weight: .bold))
-                .foregroundStyle(.white.opacity(0.9))
-                .offset(x: size * 0.28, y: -size * 0.28)
         }
         .frame(width: size, height: size)
     }
@@ -429,22 +369,8 @@ struct AppCanvasBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ZStack {
-            Color(nsColor: .windowBackgroundColor)
-            RadialGradient(
-                colors: [accent.opacity(colorScheme == .dark ? 0.16 : 0.12), Color.clear],
-                center: .topLeading,
-                startRadius: 10,
-                endRadius: 560
-            )
-            RadialGradient(
-                colors: [accent.opacity(colorScheme == .dark ? 0.10 : 0.07), Color.clear],
-                center: .bottomTrailing,
-                startRadius: 10,
-                endRadius: 640
-            )
-        }
-        .ignoresSafeArea()
+        Color(nsColor: .windowBackgroundColor)
+            .ignoresSafeArea()
     }
 }
 

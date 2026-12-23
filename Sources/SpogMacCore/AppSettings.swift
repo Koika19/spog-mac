@@ -6,6 +6,13 @@ public enum AppModule: String, Codable, CaseIterable {
     case focus
     case notes
     case materials
+    case work
+    case displays
+
+    /// Modules that are on in a fresh install.
+    public static var defaultEnabled: [AppModule] {
+        allCases
+    }
 
     public func displayTitle(for language: AppLanguage) -> String {
         let strings = PlannerStrings(language: language)
@@ -14,6 +21,8 @@ public enum AppModule: String, Codable, CaseIterable {
         case .focus: return strings.moduleFocus
         case .notes: return strings.moduleNotes
         case .materials: return strings.moduleMaterials
+        case .work: return strings.moduleWork
+        case .displays: return strings.moduleDisplays
         }
     }
 }
@@ -108,14 +117,16 @@ public struct AppSettings: Codable, Equatable {
     public var accentPalette: AccentPalette
     public var shortcuts: ShortcutSettings
     public var breakReminder: BreakReminderSettings
+    public var layout: LayoutSettings
 
     public init(
-        enabledModules: [AppModule] = AppModule.allCases,
+        enabledModules: [AppModule] = AppModule.defaultEnabled,
         focus: FocusSettings = FocusSettings(),
         appearance: AppearanceMode = .system,
         accentPalette: AccentPalette = .blue,
         shortcuts: ShortcutSettings = ShortcutSettings(),
-        breakReminder: BreakReminderSettings = BreakReminderSettings()
+        breakReminder: BreakReminderSettings = BreakReminderSettings(),
+        layout: LayoutSettings = LayoutSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -123,6 +134,7 @@ public struct AppSettings: Codable, Equatable {
         self.accentPalette = accentPalette
         self.shortcuts = shortcuts
         self.breakReminder = breakReminder.clamped()
+        self.layout = layout.clamped()
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -145,24 +157,26 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, layout
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let modules = try container.decodeIfPresent([AppModule].self, forKey: .enabledModules) ?? AppModule.allCases
+        let modules = try container.decodeIfPresent([AppModule].self, forKey: .enabledModules) ?? AppModule.defaultEnabled
         let focus = try container.decodeIfPresent(FocusSettings.self, forKey: .focus) ?? FocusSettings()
         let appearance = try container.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? .system
         let palette = try container.decodeIfPresent(AccentPalette.self, forKey: .accentPalette) ?? .blue
         let shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? ShortcutSettings()
         let breakReminder = try container.decodeIfPresent(BreakReminderSettings.self, forKey: .breakReminder) ?? BreakReminderSettings()
+        let layout = try container.decodeIfPresent(LayoutSettings.self, forKey: .layout) ?? LayoutSettings()
         self.init(
             enabledModules: modules,
             focus: focus,
             appearance: appearance,
             accentPalette: palette,
             shortcuts: shortcuts,
-            breakReminder: breakReminder
+            breakReminder: breakReminder,
+            layout: layout
         )
     }
 }

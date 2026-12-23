@@ -638,6 +638,118 @@ final class ModulesTests: XCTestCase {
         XCTAssertEqual(ru.eyeRestDueTitle, "Пора немного отдохнуть глазами")
     }
 
+
+    // MARK: - Clipboard history
+
+    // MARK: - Work library
+
+    func testWorkLibraryItemsAndComments() throws {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        var library = WorkLibrary()
+        XCTAssertNil(library.addItem(name: "   "))
+        let deadline = base.addingTimeInterval(86_400)
+        let item = try XCTUnwrap(library.addItem(name: "  Client report  ", deadline: deadline))
+        XCTAssertEqual(item.name, "Client report")
+        XCTAssertEqual(library.items.count, 1)
+
+        library.addComment(itemID: item.id, text: "  Send draft first  ")
+        library.addComment(itemID: item.id, text: "   ")
+        library.addComment(itemID: UUID(), text: "orphan")
+        XCTAssertEqual(library.items[0].comments.map(\.text), ["Send draft first"])
+
+        let commentID = library.items[0].comments[0].id
+        library.removeComment(itemID: item.id, commentID: commentID)
+        XCTAssertTrue(library.items[0].comments.isEmpty)
+
+        XCTAssertEqual(library.items(matching: "client").count, 1)
+        XCTAssertEqual(library.items(matching: "nope").count, 0)
+        XCTAssertEqual(library.items(matching: "").count, 1)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spog-work-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try WorkStore.save(library, to: url)
+        XCTAssertEqual(WorkStore.load(from: url), library)
+        XCTAssertEqual(WorkStore.load(from: url.appendingPathExtension("missing")), WorkLibrary())
+
+        library.removeItem(id: item.id)
+        XCTAssertTrue(library.items.isEmpty)
+    }
+
+    // MARK: - Display presets
+
+    func testDisplayPresetLibraryAddRenameRemoveAndStore() throws {
+        let placements = [
+            DisplayPlacement(displayID: 1, originX: 0, originY: 0, name: "Built-in"),
+            DisplayPlacement(displayID: 2, originX: 0, originY: 1080, name: "External"),
+        ]
+        var library = DisplayPresetLibrary()
+        XCTAssertThrowsError(try library.addPreset(name: "  ", placements: placements)) { error in
+            XCTAssertEqual(error as? DisplayPresetError, .emptyName)
+        }
+        XCTAssertThrowsError(try library.addPreset(name: "Below", placements: [])) { error in
+            XCTAssertEqual(error as? DisplayPresetError, .emptyPlacements)
+        }
+        let preset = try library.addPreset(name: "Laptop below", placements: placements)
+        XCTAssertEqual(preset.name, "Laptop below")
+        XCTAssertThrowsError(try library.addPreset(name: " laptop BELOW ", placements: placements)) { error in
+            XCTAssertEqual(error as? DisplayPresetError, .duplicateName)
+        }
+
+        try library.rename(id: preset.id, name: "Laptop bottom")
+        XCTAssertEqual(library.presets[0].name, "Laptop bottom")
+        XCTAssertThrowsError(try library.rename(id: UUID(), name: "X")) { error in
+            XCTAssertEqual(error as? DisplayPresetError, .notFound)
+        }
+        XCTAssertThrowsError(try library.updatePlacements(id: preset.id, placements: [])) { error in
+            XCTAssertEqual(error as? DisplayPresetError, .emptyPlacements)
+        }
+        try library.updatePlacements(id: preset.id, placements: [placements[0]])
+        XCTAssertEqual(library.presets[0].placements.count, 1)
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("spog-displays-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try DisplayPresetStore.save(library, to: url)
+        XCTAssertEqual(DisplayPresetStore.load(from: url), library)
+        XCTAssertEqual(DisplayPresetStore.load(from: url.appendingPathExtension("missing")), DisplayPresetLibrary())
+
+        library.removePreset(id: preset.id)
+        XCTAssertTrue(library.presets.isEmpty)
+    }
+
+    func testDisplayManagerReadsCurrentPlacements() {
+        let placements = DisplayManager.currentPlacements()
+        // In a headless CI there may be no active displays; on a Mac at least one is expected.
+        for placement in placements {
+            XCTAssertFalse(placement.name.isEmpty)
+        }
+    }
+
+    // MARK: - Layout settings
+
+    func testLayoutSettingsDefaultsClampingAndLegacyDecode() throws {
+        XCTAssertEqual(LayoutSettings().sidebarPosition, .sidebarLeft)
+        XCTAssertEqual(LayoutSettings().sidebarWidth, 232)
+        XCTAssertEqual(LayoutSettings(sidebarPosition: .sidebarRight, sidebarWidth: 10).clamped().sidebarWidth, 180)
+        XCTAssertEqual(LayoutSettings(sidebarPosition: .sidebarBottom, sidebarWidth: 999).clamped().sidebarWidth, 400)
+
+        let legacy = Data("{}".utf8)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: legacy)
+        XCTAssertEqual(decoded.layout, LayoutSettings())
+        XCTAssertTrue(decoded.isEnabled(.work))
+        XCTAssertTrue(decoded.isEnabled(.displays))
+
+        let ru = PlannerStrings(language: .ru)
+        let en = PlannerStrings(language: .en)
+        XCTAssertEqual(ru.moduleDisplays, "Дисплеи")
+        XCTAssertEqual(en.moduleWork, "Work")
+        XCTAssertEqual(ru.displaysApply, "Применить")
+        XCTAssertEqual(en.layoutSidebarLeft, "Sidebar left")
+        XCTAssertEqual(ru.layoutSidebarBottom, "Панель снизу")
+        XCTAssertEqual(en.settingsLayout, "Window layout")
+    }
+
     func testLocalizationForNewModules() {
         let ru = PlannerStrings(language: .ru)
         let en = PlannerStrings(language: .en)

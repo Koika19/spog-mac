@@ -136,9 +136,30 @@ public enum Localization {
         "home.focusIdle": "Ready when you are",
         "home.startFocus": "Start focus",
         "home.openPlanner": "Open planner",
+        "home.deadlinesSoon": "Deadlines soon",
+        "home.deadlinesSoonSub": "Tasks that need attention in the next 3 days",
+        "home.deadlinesSoonOverdue": "Overdue tasks need attention too",
+        "work.subtitle": "Projects, deadlines, and comments — not only for study.",
+        "work.add": "Add item",
+        "work.itemName": "Item name",
+        "work.hasDeadline": "Set a deadline",
+        "work.deadline": "Deadline",
+        "work.noItemsTitle": "No work items yet",
+        "work.noItemsSubtitle": "Add a project, task, or event with a deadline to keep it in view.",
+        "work.noDeadline": "No deadline",
+        "work.comments": "Comments",
+        "work.noComments": "No comments yet",
+        "work.addComment": "Add comment",
+        "work.commentPlaceholder": "Write a comment…",
+        "work.deleteItem": "Delete item",
+        "work.deleteComment": "Delete comment",
+        "work.itemsCount": "%d items",
+        "work.commentAdded": "Comment added.",
+
         "home.openNotes": "Open notes",
         "home.openMaterials": "Open materials",
         "home.materialsDisabled": "Materials are turned off in Settings.",
+        "home.workDisabled": "Work projects are turned off in Settings.",
         "home.materialsSummary": "%d folders linked",
         "home.plannerDisabled": "Planner is turned off in Settings.",
         "home.notesDisabled": "Notes are turned off in Settings.",
@@ -229,6 +250,65 @@ public enum Localization {
         "settings.module.focus.desc": "Configurable focus and break timer.",
         "settings.module.notes.desc": "Local notes with search.",
         "settings.module.materials.desc": "Linked folders with lab work, submissions, and theory prep.",
+        "module.clipboard": "Clipboard",
+        "module.work": "Work",
+        "module.displays": "Displays",
+        "settings.module.displays.desc": "Save display arrangements and switch between them with one click.",
+        "home.displaysDisabled": "Display presets are turned off in Settings.",
+        "displays.subtitle": "Save how your displays are arranged and switch presets when you move your laptop.",
+        "displays.saveTitle": "Save current arrangement",
+        "displays.namePlaceholder": "Preset name, e.g. \"Laptop below\"",
+        "displays.save": "Save current",
+        "displays.apply": "Apply",
+        "displays.applied": "Display arrangement applied.",
+        "displays.applyFailed": "Could not change display arrangement: %@",
+        "displays.saved": "Preset saved.",
+        "displays.deleted": "Preset deleted.",
+        "displays.emptyTitle": "No display presets yet",
+        "displays.emptySubtitle": "Arrange displays in System Settings, come back, and save the arrangement as a preset.",
+        "displays.delete": "Delete preset",
+        "displays.current": "Current arrangement",
+        "displays.placements": "%d displays",
+        "displays.nameRequired": "Enter a preset name.",
+        "displays.duplicateName": "A preset with this name already exists.",
+        "displays.noDisplays": "No active displays found.",
+        "displays.applyNoMatch": "None of the saved displays are connected right now.",
+        "displays.hint": "Presets are stored locally in displays.json and applied through the system display configuration.",
+        "settings.module.work.desc": "Projects and deadlines for work and personal projects.",
+        "home.clipboardDisabled": "Clipboard history is turned off in Settings.",
+        "home.clipboardSummary": "%d saved items",
+        "home.openClipboard": "Open clipboard",
+        "home.clipboardOptIn": "Off by default",
+        "clip.subtitle": "Recent copied text, stored only on this Mac.",
+        "clip.optInTitle": "Clipboard history is off",
+        "clip.optInSubtitle": "Turn it on only if you want Spog to remember copied text. It never reads the clipboard while off or paused.",
+        "clip.enable": "Turn on",
+        "clip.paused": "Paused — new copies are not saved",
+        "clip.pause": "Pause",
+        "clip.resume": "Resume",
+        "clip.search": "Search clipboard history",
+        "clip.emptyTitle": "Nothing saved yet",
+        "clip.emptySubtitle": "Copy text in any app and it will appear here.",
+        "clip.noResults": "Nothing found",
+        "clip.pin": "Pin",
+        "clip.unpin": "Unpin",
+        "clip.copy": "Copy",
+        "clip.copied": "Copied to clipboard.",
+        "clip.delete": "Delete",
+        "clip.clearAll": "Clear history",
+        "clip.clearUnpinned": "Clear unpinned",
+        "clip.confirmClear": "Clear all clipboard history?",
+        "clip.confirmClearMessage": "This cannot be undone. Pinned items will also be removed.",
+        "clip.skipSecrets": "Skip passwords and tokens",
+        "clip.maxItems": "Max items",
+        "clip.retention": "Keep for, days",
+        "clip.settings": "History settings",
+        "clip.privacyNote": "Stored locally in clipboard.json. Not included in backups. Cleared with all data.",
+        "clip.pinned": "Pinned",
+        "clip.localOnly": "Only on this Mac",
+        "clip.characters": "%d chars",
+        "sidebar.clipboardPause": "Paused",
+        "sidebar.today": "Today",
         "settings.data": "Data",
         "settings.dataHint": "Everything is stored locally in Application Support/SpogMac.",
         "settings.export": "Export planner…",
@@ -377,6 +457,13 @@ public enum Localization {
         "ios.about": "About",
         "ios.aboutText": "Spog keeps the planner and timetable on this device. No account, no network requests.",
         "ios.focusOnMac": "The focus timer and notes are available in the Mac app.",
+        "layout.default": "Default",
+        "layout.sidebarLeft": "Sidebar left",
+        "layout.sidebarRight": "Sidebar right",
+        "layout.sidebarBottom": "Bottom bar",
+        "settings.layout": "Window layout",
+        "settings.layoutPosition": "Navigation",
+        "settings.layoutWidth": "Sidebar width",
         "settings.appearance": "Appearance",
         "settings.palette": "Color palette",
         "settings.appearance.system": "System",
@@ -500,9 +587,30 @@ public enum Localization {
         "home.focusIdle": "Готово, когда вы готовы",
         "home.startFocus": "Начать фокус",
         "home.openPlanner": "Открыть планер",
+        "home.deadlinesSoon": "Скоро дедлайны",
+        "home.deadlinesSoonSub": "Задания, требующие внимания в ближайшие 3 дня",
+        "home.deadlinesSoonOverdue": "Просроченные задания тоже требуют внимания",
+        "work.subtitle": "Проекты, дедлайны и комментарии — не только для учёбы.",
+        "work.add": "Добавить",
+        "work.itemName": "Название",
+        "work.hasDeadline": "Указать дедлайн",
+        "work.deadline": "Дедлайн",
+        "work.noItemsTitle": "Пока нет рабочих дел",
+        "work.noItemsSubtitle": "Добавьте проект, задачу или событие с дедлайном, чтобы держать их перед глазами.",
+        "work.noDeadline": "Без дедлайна",
+        "work.comments": "Комментарии",
+        "work.noComments": "Комментариев пока нет",
+        "work.addComment": "Добавить комментарий",
+        "work.commentPlaceholder": "Написать комментарий…",
+        "work.deleteItem": "Удалить",
+        "work.deleteComment": "Удалить комментарий",
+        "work.itemsCount": "Элементов: %d",
+        "work.commentAdded": "Комментарий добавлен.",
+
         "home.openNotes": "Открыть заметки",
         "home.openMaterials": "Открыть материалы",
         "home.materialsDisabled": "Материалы выключены в настройках.",
+        "home.workDisabled": "Рабочие проекты выключены в настройках.",
         "home.materialsSummary": "Папок подключено: %d",
         "home.plannerDisabled": "Планер выключен в настройках.",
         "home.notesDisabled": "Заметки выключены в настройках.",
@@ -593,6 +701,64 @@ public enum Localization {
         "settings.module.focus.desc": "Настраиваемый таймер фокуса и перерывов.",
         "settings.module.notes.desc": "Локальные заметки с поиском.",
         "settings.module.materials.desc": "Подключённые папки с лабораторными, работами на сдачу и теорией.",
+        "module.clipboard": "Буфер обмена",
+        "module.work": "Работа",
+        "module.displays": "Дисплеи",
+        "settings.module.displays.desc": "Сохраняйте расстановки дисплеев и переключайте их в один клик.",
+        "home.displaysDisabled": "Пресеты дисплеев выключены в настройках.",
+        "displays.subtitle": "Сохраните расположение дисплеев и переключайте пресеты, когда переставляете ноутбук.",
+        "displays.saveTitle": "Сохранить текущую расстановку",
+        "displays.namePlaceholder": "Название пресета, например «Ноутбук снизу»",
+        "displays.save": "Сохранить текущую",
+        "displays.apply": "Применить",
+        "displays.applied": "Расстановка дисплеев применена.",
+        "displays.applyFailed": "Не удалось изменить расстановку дисплеев: %@",
+        "displays.saved": "Пресет сохранён.",
+        "displays.deleted": "Пресет удалён.",
+        "displays.emptyTitle": "Пресетов дисплеев пока нет",
+        "displays.emptySubtitle": "Расставьте дисплеи в системных настройках, вернитесь сюда и сохраните расстановку как пресет.",
+        "displays.delete": "Удалить пресет",
+        "displays.current": "Текущая расстановка",
+        "displays.placements": "Дисплеев: %d",
+        "displays.nameRequired": "Введите название пресета.",
+        "displays.duplicateName": "Пресет с таким названием уже есть.",
+        "displays.noDisplays": "Активные дисплеи не найдены.",
+        "displays.applyNoMatch": "Ни один из сохранённых дисплеев сейчас не подключён.",
+        "displays.hint": "Пресеты хранятся локально в displays.json и применяются через системную конфигурацию дисплеев.",
+        "settings.module.work.desc": "Проекты и дедлайны для работы и личных проектов.",
+        "home.clipboardDisabled": "История буфера выключена в настройках.",
+        "home.openClipboard": "Открыть буфер",
+        "home.clipboardOptIn": "Выключено по умолчанию",
+        "clip.subtitle": "Недавно скопированный текст — хранится только на этом Mac.",
+        "clip.optInTitle": "История буфера выключена",
+        "clip.optInSubtitle": "Включайте, только если хотите, чтобы Spog запоминал скопированный текст. Выключенный или приостановленный модуль не читает буфер.",
+        "clip.enable": "Включить",
+        "clip.paused": "Пауза — новые копии не сохраняются",
+        "clip.pause": "Пауза",
+        "clip.resume": "Продолжить",
+        "clip.search": "Поиск по истории буфера",
+        "clip.emptyTitle": "Пока ничего нет",
+        "clip.emptySubtitle": "Скопируйте текст в любом приложении — он появится здесь.",
+        "clip.noResults": "Ничего не найдено",
+        "clip.pin": "Закрепить",
+        "clip.unpin": "Открепить",
+        "clip.copy": "Скопировать",
+        "clip.copied": "Скопировано в буфер.",
+        "clip.delete": "Удалить",
+        "clip.clearAll": "Очистить историю",
+        "clip.clearUnpinned": "Удалить незакреплённые",
+        "clip.confirmClear": "Очистить всю историю буфера?",
+        "clip.confirmClearMessage": "Действие необратимо. Закреплённые записи тоже будут удалены.",
+        "clip.skipSecrets": "Пропускать пароли и токены",
+        "clip.maxItems": "Максимум записей",
+        "clip.retention": "Хранить, дней",
+        "clip.settings": "Настройки истории",
+        "clip.privacyNote": "Хранится локально в clipboard.json. Не попадает в резервные копии. Удаляется вместе со всеми данными.",
+        "clip.pinned": "Закреплено",
+        "clip.localOnly": "Только на этом Mac",
+        "clip.characters": "Символов: %d",
+        "sidebar.clipboardPause": "Пауза",
+        "sidebar.today": "Сегодня",
         "settings.data": "Данные",
         "settings.dataHint": "Всё хранится локально в Application Support/SpogMac.",
         "settings.export": "Экспортировать планер…",
@@ -741,6 +907,13 @@ public enum Localization {
         "ios.about": "О приложении",
         "ios.aboutText": "Spog хранит планер и расписание на этом устройстве. Без аккаунта и сетевых запросов.",
         "ios.focusOnMac": "Таймер фокуса и заметки доступны в приложении для Mac.",
+        "layout.default": "По умолчанию",
+        "layout.sidebarLeft": "Сайдбар слева",
+        "layout.sidebarRight": "Сайдбар справа",
+        "layout.sidebarBottom": "Панель снизу",
+        "settings.layout": "Раскладка окна",
+        "settings.layoutPosition": "Навигация",
+        "settings.layoutWidth": "Ширина сайдбара",
         "settings.appearance": "Оформление",
         "settings.palette": "Цветовая гамма",
         "settings.appearance.system": "Как в системе",
@@ -922,9 +1095,31 @@ public struct PlannerStrings: Equatable {
     public var homeFocusIdle: String { text("home.focusIdle") }
     public var homeStartFocus: String { text("home.startFocus") }
     public var homeOpenPlanner: String { text("home.openPlanner") }
+    public var homeDeadlinesSoon: String { text("home.deadlinesSoon") }
+    public var homeDeadlinesSoonSub: String { text("home.deadlinesSoonSub") }
+    public var homeDeadlinesSoonOverdue: String { text("home.deadlinesSoonOverdue") }
+    public var workSubtitle: String { text("work.subtitle") }
+    public var workAdd: String { text("work.add") }
+    public var workItemName: String { text("work.itemName") }
+    public var workHasDeadline: String { text("work.hasDeadline") }
+    public var workDeadline: String { text("work.deadline") }
+    public var workNoItemsTitle: String { text("work.noItemsTitle") }
+    public var workNoItemsSubtitle: String { text("work.noItemsSubtitle") }
+    public var workNoDeadline: String { text("work.noDeadline") }
+    public var workComments: String { text("work.comments") }
+    public var workNoComments: String { text("work.noComments") }
+    public var workAddComment: String { text("work.addComment") }
+    public var workCommentPlaceholder: String { text("work.commentPlaceholder") }
+    public var workDeleteItem: String { text("work.deleteItem") }
+    public var workDeleteComment: String { text("work.deleteComment") }
+    public func workItemsCount(_ count: Int) -> String {
+        String(format: text("work.itemsCount"), String(count))
+    }
+    public var workCommentAdded: String { text("work.commentAdded") }
     public var homeOpenNotes: String { text("home.openNotes") }
     public var homeOpenMaterials: String { text("home.openMaterials") }
     public var homeMaterialsDisabled: String { text("home.materialsDisabled") }
+    public var homeWorkDisabled: String { text("home.workDisabled") }
     public func homeMaterialsSummary(_ count: Int) -> String {
         String(format: text("home.materialsSummary"), count)
     }
@@ -1204,12 +1399,92 @@ public struct PlannerStrings: Equatable {
     public var paletteGreen: String { text("settings.palette.green") }
     public var paletteGraphite: String { text("settings.palette.graphite") }
 
+    public var moduleClipboard: String { text("module.clipboard") }
+    public var settingsClipboardDesc: String { text("settings.module.clipboard.desc") }
+    public var layoutDefault: String { text("layout.default") }
+    public var settingsLayout: String { text("settings.layout") }
+    public var settingsLayoutPosition: String { text("settings.layoutPosition") }
+    public var settingsLayoutWidth: String { text("settings.layoutWidth") }
+    public var layoutSidebarLeft: String { text("layout.sidebarLeft") }
+    public var layoutSidebarRight: String { text("layout.sidebarRight") }
+    public var layoutSidebarBottom: String { text("layout.sidebarBottom") }
+    public var moduleWork: String { text("module.work") }
+    public var settingsWorkDesc: String { text("settings.module.work.desc") }
+    public var moduleDisplays: String { text("module.displays") }
+    public var settingsDisplaysDesc: String { text("settings.module.displays.desc") }
+    public var homeDisplaysDisabled: String { text("home.displaysDisabled") }
+    public var displaysSubtitle: String { text("displays.subtitle") }
+    public var displaysSaveTitle: String { text("displays.saveTitle") }
+    public var displaysNamePlaceholder: String { text("displays.namePlaceholder") }
+    public var displaysSave: String { text("displays.save") }
+    public var displaysApply: String { text("displays.apply") }
+    public var displaysApplied: String { text("displays.applied") }
+    public var displaysSaved: String { text("displays.saved") }
+    public var displaysDeleted: String { text("displays.deleted") }
+    public var displaysEmptyTitle: String { text("displays.emptyTitle") }
+    public var displaysEmptySubtitle: String { text("displays.emptySubtitle") }
+    public var displaysDelete: String { text("displays.delete") }
+    public var displaysCurrent: String { text("displays.current") }
+    public var displaysNameRequired: String { text("displays.nameRequired") }
+    public var displaysDuplicateName: String { text("displays.duplicateName") }
+    public var displaysNoDisplays: String { text("displays.noDisplays") }
+    public var displaysApplyNoMatch: String { text("displays.applyNoMatch") }
+    public var displaysHint: String { text("displays.hint") }
+    public func displaysApplyFailed(_ reason: String) -> String {
+        String(format: text("displays.applyFailed"), reason)
+    }
+    public func displaysPlacements(_ count: Int) -> String {
+        String(format: text("displays.placements"), String(count))
+    }
+    public var homeClipboardDisabled: String { text("home.clipboardDisabled") }
+    public var homeClipboardSummary: String { text("home.clipboardSummary") }
+    public var homeOpenClipboard: String { text("home.openClipboard") }
+    public var homeClipboardOptIn: String { text("home.clipboardOptIn") }
+    public var clipSubtitle: String { text("clip.subtitle") }
+    public var clipOptInTitle: String { text("clip.optInTitle") }
+    public var clipOptInSubtitle: String { text("clip.optInSubtitle") }
+    public var clipEnable: String { text("clip.enable") }
+    public var clipPaused: String { text("clip.paused") }
+    public var clipPause: String { text("clip.pause") }
+    public var clipResume: String { text("clip.resume") }
+    public var clipSearch: String { text("clip.search") }
+    public var clipEmptyTitle: String { text("clip.emptyTitle") }
+    public var clipEmptySubtitle: String { text("clip.emptySubtitle") }
+    public var clipNoResults: String { text("clip.noResults") }
+    public var clipPin: String { text("clip.pin") }
+    public var clipUnpin: String { text("clip.unpin") }
+    public var clipCopy: String { text("clip.copy") }
+    public var clipCopied: String { text("clip.copied") }
+    public var clipDelete: String { text("clip.delete") }
+    public var clipClearAll: String { text("clip.clearAll") }
+    public var clipClearUnpinned: String { text("clip.clearUnpinned") }
+    public var clipConfirmClear: String { text("clip.confirmClear") }
+    public var clipConfirmClearMessage: String { text("clip.confirmClearMessage") }
+    public var clipSkipSecrets: String { text("clip.skipSecrets") }
+    public var clipMaxItems: String { text("clip.maxItems") }
+    public var clipRetention: String { text("clip.retention") }
+    public var clipSettings: String { text("clip.settings") }
+    public var clipPrivacyNote: String { text("clip.privacyNote") }
+    public var clipPinned: String { text("clip.pinned") }
+    public var clipLocalOnly: String { text("clip.localOnly") }
+    public var clipCharacters: String { text("clip.characters") }
+    public var sidebarClipboardPause: String { text("sidebar.clipboardPause") }
+    public var sidebarToday: String { text("sidebar.today") }
+    public func homeClipboardSummary(_ count: Int) -> String {
+        String(format: text("home.clipboardSummary"), String(count))
+    }
+    public func clipCharacters(_ count: Int) -> String {
+        String(format: text("clip.characters"), String(count))
+    }
+
     public func moduleDescription(_ module: AppModule) -> String {
         switch module {
         case .planner: return settingsPlannerDesc
         case .focus: return settingsFocusDesc
         case .notes: return settingsNotesDesc
         case .materials: return settingsMaterialsDesc
+        case .work: return settingsWorkDesc
+        case .displays: return settingsDisplaysDesc
         }
     }
 }
