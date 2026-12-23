@@ -382,47 +382,106 @@
     }
 
     final class AtmospherePlayer: ObservableObject {
-        @Published var kind: NoiseGenerator.Kind = .rain
+        @Published var kind: SoundKind = .rain
         @Published var volume = 0.35 {
             didSet { player?.volume = Float(volume) }
         }
         @Published var sleepMinutes = 0
         @Published private(set) var playing = false
+        @Published private(set) var isLoading = false
         @Published var error = false
         private var player: AVAudioPlayer?
         private var deadline: Date?
+        private var cache: [SoundKind: Data] = [:]
+        private var loadToken = 0
+        private var pendingPlay = false
+        private let renderQueue = DispatchQueue(label: "com.koika19.spog.atmosphere", qos: .userInitiated)
 
         func play() {
+            loadToken += 1
+            let token = loadToken
+            error = false
+            pendingPlay = true
+            if let data = cache[kind] {
+                start(data, token: token)
+                return
+            }
+            isLoading = true
+            let requestedKind = kind
+            renderQueue.async { [weak self] in
+                let data = SoundWAV.make(kind: requestedKind)
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if !data.isEmpty { self.cache[requestedKind] = data }
+                    guard self.loadToken == token, self.pendingPlay else { return }
+                    guard !data.isEmpty else {
+                        self.isLoading = false
+                        self.error = true
+                        return
+                    }
+                    self.start(data, token: token)
+                }
+            }
+        }
+
+        private func start(_ data: Data, token: Int) {
+            guard token == loadToken, pendingPlay else { return }
             do {
-                let data = NoiseWAV.make(kind: kind, seconds: 4)
                 let newPlayer = try AVAudioPlayer(data: data)
                 newPlayer.numberOfLoops = -1
                 newPlayer.volume = Float(volume)
+                newPlayer.prepareToPlay()
                 guard newPlayer.play() else {
-                    error = true
+                    isLoading = false
+                    self.error = true
                     return
                 }
                 player?.stop()
                 player = newPlayer
                 playing = true
+                isLoading = false
                 error = false
                 deadline = sleepMinutes > 0 ? Date().addingTimeInterval(Double(sleepMinutes) * 60) : nil
-            } catch { self.error = true }
+            } catch {
+                isLoading = false
+                self.error = true
+            }
         }
 
         func stop() {
+            loadToken += 1
+            pendingPlay = false
             player?.stop()
             player = nil
             playing = false
+            isLoading = false
             deadline = nil
         }
 
-        func apply(kind: NoiseGenerator.Kind, volume: Double, sleepMinutes: Int) {
-            let wasPlaying = playing
+        func toggle() {
+            if playing || isLoading {
+                stop()
+            } else {
+                play()
+            }
+        }
+
+        func select(kind: SoundKind) {
+            guard self.kind != kind else { return }
+            let wasPlaying = playing || isLoading
+            self.kind = kind
+            error = false
+            if wasPlaying {
+                play()
+            }
+        }
+
+        func apply(kind: SoundKind, volume: Double, sleepMinutes: Int) {
+            let wasActive = playing || isLoading
             self.kind = kind
             self.volume = volume
             self.sleepMinutes = sleepMinutes
-            if wasPlaying { play() }
+            if wasActive { play() }
         }
 
         func updateTimer() {
@@ -444,21 +503,21 @@
             TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || reduceMotion)) { timeline in
                 Canvas { context, size in
                     let time = timeline.date.timeIntervalSinceReferenceDate
-                    let barCount = 24
-                    let gap: CGFloat = 4
+                    let barCount = 28
+                    let gap: CGFloat = 3.5
                     let barWidth = max(2, (size.width - gap * CGFloat(barCount - 1)) / CGFloat(barCount))
                     for index in 0..<barCount {
                         let phase = Double(index) * 0.52
                         let waveA = sin(time * 2.1 + phase) * 0.5 + 0.5
                         let waveB = sin(time * 1.25 + phase * 1.7) * 0.5 + 0.5
                         let energy = waveA * 0.6 + waveB * 0.4
-                        let amplitude = isPlaying ? (0.28 + intensity * 0.72) * (0.55 + energy * 0.45) : 0.22 + energy * 0.1
+                        let amplitude = isPlaying ? (0.22 + intensity * 0.78) * (0.5 + energy * 0.5) : 0.14 + energy * 0.08
                         let height = max(3, size.height * CGFloat(amplitude))
                         let x = CGFloat(index) * (barWidth + gap)
                         let rect = CGRect(x: x, y: (size.height - height) / 2, width: barWidth, height: height)
                         context.fill(
                             Path(roundedRect: rect, cornerRadius: barWidth / 2),
-                            with: .color(tint.opacity(isPlaying ? 0.9 : 0.32))
+                            with: .color(tint.opacity(isPlaying ? 0.88 : 0.28))
                         )
                     }
                 }
@@ -473,34 +532,81 @@
         let language: AppLanguage
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hoveringPreset: String?
-        @State private var hoveringKind: NoiseGenerator.Kind?
+        @State private var hoveringKind: SoundKind?
 
         private func tr(_ ru: String, _ en: String) -> String { localized(language, ru, en) }
 
-        private func title(_ kind: NoiseGenerator.Kind) -> String {
+        private func title(_ kind: SoundKind) -> String {
             switch kind {
             case .white: return tr("Белый шум", "White noise")
             case .pink: return tr("Розовый шум", "Pink noise")
             case .brown: return tr("Коричневый шум", "Brown noise")
             case .rain: return tr("Дождь", "Rain")
+            case .ocean: return tr("Океан", "Ocean")
+            case .wind: return tr("Ветер", "Wind")
+            case .forest: return tr("Лес", "Forest")
+            case .fire: return tr("Костёр", "Fireplace")
+            case .stream: return tr("Ручей", "Stream")
+            case .night: return tr("Ночь", "Night")
+            case .cafe: return tr("Кафе", "Cafe")
+            case .study: return tr("Учёба", "Study")
+            case .coding: return tr("Кодинг", "Coding")
+            case .work: return tr("Работа", "Work")
+            case .cleaning: return tr("Уборка", "Cleaning")
+            case .piano: return tr("Спокойное пианино", "Calm piano")
             }
         }
 
-        private func icon(_ kind: NoiseGenerator.Kind) -> String {
+        private func subtitle(_ kind: SoundKind) -> String {
+            switch kind {
+            case .study: return tr("Тёплые аккорды и арпеджио", "Warm chords and arpeggios")
+            case .coding: return tr("Мягкий lo-fi бит", "Mellow lo-fi beat")
+            case .work: return tr("Ритмичный рабочий пульс", "Focused rhythmic pulse")
+            case .cleaning: return tr("Бодрый энергичный бит", "Upbeat energetic beat")
+            case .piano: return tr("Медленные светлые ноты", "Slow gentle piano notes")
+            default: return ""
+            }
+        }
+
+        private func icon(_ kind: SoundKind) -> String {
             switch kind {
             case .white: return "waveform"
             case .pink: return "waveform.path"
             case .brown: return "waveform.path.ecg"
             case .rain: return "cloud.rain.fill"
+            case .ocean: return "water.waves"
+            case .wind: return "wind"
+            case .forest: return "leaf.fill"
+            case .fire: return "flame.fill"
+            case .stream: return "drop.fill"
+            case .night: return "moon.stars.fill"
+            case .cafe: return "cup.and.saucer.fill"
+            case .study: return "book.fill"
+            case .coding: return "chevron.left.forwardslash.chevron.right"
+            case .work: return "briefcase.fill"
+            case .cleaning: return "sparkles"
+            case .piano: return "pianokeys"
             }
         }
 
-        private func tint(_ kind: NoiseGenerator.Kind) -> Color {
+        private func tint(_ kind: SoundKind) -> Color {
             switch kind {
             case .white: return .gray
             case .pink: return .pink
             case .brown: return .orange
             case .rain: return .blue
+            case .ocean: return .cyan
+            case .wind: return Color(red: 0.45, green: 0.62, blue: 0.72)
+            case .forest: return .green
+            case .fire: return Color(red: 0.95, green: 0.42, blue: 0.18)
+            case .stream: return Color(red: 0.24, green: 0.68, blue: 0.86)
+            case .night: return Color(red: 0.42, green: 0.42, blue: 0.82)
+            case .cafe: return Color(red: 0.68, green: 0.48, blue: 0.32)
+            case .study: return Color(red: 0.36, green: 0.56, blue: 0.86)
+            case .coding: return Color(red: 0.48, green: 0.42, blue: 0.86)
+            case .work: return Color(red: 0.15, green: 0.66, blue: 0.54)
+            case .cleaning: return Color(red: 0.94, green: 0.55, blue: 0.2)
+            case .piano: return Color(red: 0.56, green: 0.5, blue: 0.82)
             }
         }
 
@@ -508,16 +614,19 @@
             let id: String
             let title: String
             let icon: String
-            let kind: NoiseGenerator.Kind
+            let kind: SoundKind
             let volume: Double
             let sleepMinutes: Int
         }
 
         private var presets: [Preset] {
             [
-                Preset(id: "quiet", title: tr("Тихо", "Quiet"), icon: "moon.fill", kind: .brown, volume: 0.2, sleepMinutes: 0),
-                Preset(id: "focus", title: tr("Фокус", "Focus"), icon: "target", kind: .pink, volume: 0.35, sleepMinutes: 30),
-                Preset(id: "rest", title: tr("Отдых", "Rest"), icon: "cup.and.saucer.fill", kind: .rain, volume: 0.3, sleepMinutes: 15),
+                Preset(id: "rain", title: tr("Дождь", "Rain"), icon: "cloud.rain.fill", kind: .rain, volume: 0.35, sleepMinutes: 30),
+                Preset(id: "study", title: tr("Учёба", "Study"), icon: "book.fill", kind: .study, volume: 0.3, sleepMinutes: 0),
+                Preset(id: "coding", title: tr("Кодинг", "Coding"), icon: "chevron.left.forwardslash.chevron.right", kind: .coding, volume: 0.28, sleepMinutes: 30),
+                Preset(id: "work", title: tr("Работа", "Work"), icon: "briefcase.fill", kind: .work, volume: 0.3, sleepMinutes: 0),
+                Preset(id: "clean", title: tr("Уборка", "Cleaning"), icon: "sparkles", kind: .cleaning, volume: 0.35, sleepMinutes: 0),
+                Preset(id: "sleep", title: tr("Сон", "Sleep"), icon: "moon.fill", kind: .ocean, volume: 0.25, sleepMinutes: 60),
             ]
         }
 
@@ -533,14 +642,21 @@
                     VStack(alignment: .leading, spacing: 5) {
                         Text(tr("Атмосфера", "Atmosphere"))
                             .font(.system(size: 25, weight: .bold))
-                        Text(tr("Звуки без сети — для фокуса и отдыха.", "Offline soundscapes for focus and rest."))
+                        Text(tr("Звуки и музыка без сети — для фокуса и отдыха.", "Offline sounds and music for focus and rest."))
                             .font(.system(size: 13.5))
                             .foregroundStyle(.secondary)
                     }
 
                     playerCard
                     presetsRow
-                    soundsGrid
+                    soundSection(
+                        title: tr("Звуки природы", "Ambient soundscapes"),
+                        kinds: SoundKind.ambientKinds
+                    )
+                    soundSection(
+                        title: tr("Музыка для дел", "Music for tasks"),
+                        kinds: SoundKind.musicKinds
+                    )
                     Text(tr("Звук генерируется на этом Mac без подключения к сети.", "Sound is generated on this Mac without a network connection."))
                         .font(.system(size: 11))
                         .foregroundStyle(.tertiary)
@@ -556,6 +672,7 @@
 
         private var playerCard: some View {
             let activeTint = tint(player.kind)
+            let active = player.playing || player.isLoading
             return HStack(alignment: .center, spacing: 22) {
                 AmbientVisualizer(
                     isPlaying: player.playing,
@@ -563,14 +680,18 @@
                     intensity: player.volume,
                     reduceMotion: reduceMotion
                 )
-                .frame(width: 168, height: 110)
+                .frame(width: 178, height: 110)
 
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(player.playing ? activeTint : Color.secondary.opacity(0.5))
+                            .fill(player.playing ? activeTint : (player.isLoading ? Color.orange : Color.secondary.opacity(0.5)))
                             .frame(width: 6, height: 6)
-                        Text(player.playing ? tr("СЕЙЧАС ИГРАЕТ", "NOW PLAYING") : tr("ГОТОВО К ЗАПУСКУ", "READY"))
+                        Text(
+                            player.isLoading
+                                ? tr("ГОТОВИМ ЗВУК", "PREPARING")
+                                : (player.playing ? tr("СЕЙЧАС ИГРАЕТ", "NOW PLAYING") : tr("ГОТОВО К ЗАПУСКУ", "READY"))
+                        )
                             .font(.system(size: 10, weight: .bold))
                             .tracking(0.9)
                             .foregroundStyle(player.playing ? activeTint : Color.secondary)
@@ -581,21 +702,29 @@
 
                     HStack(spacing: 12) {
                         Button {
-                            if player.playing { player.stop() } else { player.play() }
+                            player.toggle()
                         } label: {
-                            Image(systemName: player.playing ? "pause.fill" : "play.fill")
-                                .font(.system(size: 15, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 42, height: 42)
-                                .background(
-                                    Circle()
-                                        .fill(Color.accentColor)
-                                        .shadow(color: Color.accentColor.opacity(player.playing ? 0.45 : 0.18), radius: player.playing ? 10 : 4, x: 0, y: 3)
-                                )
-                                .contentShape(Circle())
+                            ZStack {
+                                if player.isLoading {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .tint(.white)
+                                } else {
+                                    Image(systemName: player.playing ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 15, weight: .bold))
+                                        .foregroundStyle(.white)
+                                }
+                            }
+                            .frame(width: 42, height: 42)
+                            .background(
+                                Circle()
+                                    .fill(Color.accentColor)
+                                    .shadow(color: Color.accentColor.opacity(active ? 0.45 : 0.18), radius: active ? 10 : 4, x: 0, y: 3)
+                            )
+                            .contentShape(Circle())
                         }
                         .buttonStyle(PressScaleButtonStyle())
-                        .help(player.playing ? tr("Остановить", "Stop") : tr("Воспроизвести", "Play"))
+                        .help(active ? tr("Остановить", "Stop") : tr("Воспроизвести", "Play"))
 
                         HStack(spacing: 7) {
                             Image(systemName: "speaker.fill")
@@ -676,13 +805,13 @@
         }
 
         private var presetsRow: some View {
-            HStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 144), spacing: 12)], alignment: .leading, spacing: 12) {
                 ForEach(presets) { preset in
                     let active = isActive(preset)
                     let hovered = hoveringPreset == preset.id
                     Button {
                         player.apply(kind: preset.kind, volume: preset.volume, sleepMinutes: preset.sleepMinutes)
-                        if !player.playing { player.play() }
+                        if !(player.playing || player.isLoading) { player.play() }
                     } label: {
                         HStack(spacing: 10) {
                             IconTile(systemImage: preset.icon, tint: tint(preset.kind), size: 32, cornerRadius: 9)
@@ -690,7 +819,7 @@
                                 Text(preset.title)
                                     .font(.system(size: 13.5, weight: .semibold))
                                     .foregroundStyle(.primary)
-                                Text("\(title(preset.kind)) · \(Int(preset.volume * 100))%")
+                                Text("\(Int(preset.volume * 100))%\(preset.sleepMinutes > 0 ? " · \(preset.sleepMinutes) \(tr("мин", "min"))" : "")")
                                     .font(.system(size: 10.5, weight: .medium))
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -702,7 +831,7 @@
                                     .foregroundStyle(Color.accentColor)
                             }
                         }
-                        .padding(12)
+                        .padding(11)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -724,48 +853,65 @@
             }
         }
 
-        private var soundsGrid: some View {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 12)], alignment: .leading, spacing: 12) {
-                ForEach(NoiseGenerator.Kind.allCases, id: \.self) { kind in
-                    let selected = player.kind == kind
-                    let hovered = hoveringKind == kind
-                    Button {
-                        player.kind = kind
-                        if player.playing { player.play() }
-                    } label: {
-                        HStack(spacing: 10) {
-                            IconTile(systemImage: icon(kind), tint: tint(kind), size: 32, cornerRadius: 9)
-                            Text(title(kind))
-                                .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                            if selected {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundStyle(tint(kind))
-                            }
-                        }
-                        .padding(11)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(selected ? tint(kind).opacity(0.10) : Color(nsColor: .controlBackgroundColor))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(
-                                    selected ? tint(kind).opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.55),
-                                    lineWidth: selected ? 1.2 : 0.75
-                                )
-                        )
-                        .scaleEffect(hovered && !reduceMotion ? 1.02 : 1)
-                        .animation(.easeOut(duration: 0.14), value: hovered)
+        private func soundSection(title sectionTitle: String, kinds: [SoundKind]) -> some View {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(sectionTitle)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 2)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 176), spacing: 12)], alignment: .leading, spacing: 12) {
+                    ForEach(kinds, id: \.self) { kind in
+                        soundCard(kind)
                     }
-                    .buttonStyle(.plain)
-                    .onHover { hoveringKind = $0 ? kind : (hoveringKind == kind ? nil : hoveringKind) }
                 }
             }
+        }
+
+        private func soundCard(_ kind: SoundKind) -> some View {
+            let selected = player.kind == kind
+            let hovered = hoveringKind == kind
+            return Button {
+                player.select(kind: kind)
+            } label: {
+                HStack(spacing: 10) {
+                    IconTile(systemImage: icon(kind), tint: tint(kind), size: 32, cornerRadius: 9)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title(kind))
+                            .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        if !subtitle(kind).isEmpty {
+                            Text(subtitle(kind))
+                                .font(.system(size: 10.5, weight: .regular))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if selected {
+                        Image(systemName: player.playing ? "waveform" : "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(tint(kind))
+                    }
+                }
+                .padding(11)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(selected ? tint(kind).opacity(0.10) : Color(nsColor: .controlBackgroundColor))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(
+                            selected ? tint(kind).opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.55),
+                            lineWidth: selected ? 1.2 : 0.75
+                        )
+                )
+                .scaleEffect(hovered && !reduceMotion ? 1.02 : 1)
+                .animation(.easeOut(duration: 0.14), value: hovered)
+            }
+            .buttonStyle(.plain)
+            .onHover { hoveringKind = $0 ? kind : (hoveringKind == kind ? nil : hoveringKind) }
         }
     }
 #endif

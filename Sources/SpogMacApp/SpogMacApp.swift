@@ -192,8 +192,8 @@ struct SpogMacApp: App {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     private let canSaveToStorage: Bool
-    private let language: AppLanguage
-    private let strings: PlannerStrings
+    @State private var language: AppLanguage
+    private var strings: PlannerStrings { PlannerStrings(language: language) }
     private let dataDirectory: URL
     private let plannerURL: URL
     private let settingsURL: URL
@@ -208,14 +208,11 @@ struct SpogMacApp: App {
     }
 
     init() {
-        let language = AppLanguage.current
-        let strings = PlannerStrings(language: language)
-        self.language = language
-        self.strings = strings
-
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         let dir = appSupport.appendingPathComponent("SpogMac", isDirectory: true)
         self.dataDirectory = dir
+        let loadedSettings = AppSettingsStore.load(from: dir.appendingPathComponent("settings.json"))
+        _language = State(initialValue: loadedSettings.language ?? AppLanguage.current)
         self.plannerURL = dir.appendingPathComponent("planner.json")
         self.settingsURL = dir.appendingPathComponent("settings.json")
         self.notesURL = dir.appendingPathComponent("notes.json")
@@ -240,7 +237,6 @@ struct SpogMacApp: App {
         _plannerSaveBlocked = State(initialValue: !loadedPlanner.canOverwriteStorage)
         self.canSaveToStorage = loadedPlanner.canOverwriteStorage
 
-        let loadedSettings = AppSettingsStore.load(from: dir.appendingPathComponent("settings.json"))
         _settings = State(initialValue: loadedSettings)
         _focusSession = State(initialValue: FocusSession(settings: loadedSettings.focus))
         _breakReminder = State(initialValue: BreakReminder(settings: loadedSettings.breakReminder))
@@ -324,6 +320,45 @@ struct SpogMacApp: App {
     private func newTaskFromHome() {
         plannerTab = .tasks
         selectedSection = .planner
+    }
+
+    private func closeMenuBarPanel() {
+        for window in NSApp.windows {
+            let typeName = String(describing: type(of: window))
+            let className = window.className
+            if typeName.contains("MenuBar") || className.contains("MenuBar") || typeName.contains("StatusBar") || className.contains("StatusBar") {
+                window.orderOut(nil)
+            }
+        }
+    }
+
+    private func openSectionFromMenu(_ section: AppSection) {
+        closeMenuBarPanel()
+        selectedSection = section
+        openMainWindow()
+    }
+
+    private func completeTask(_ id: UUID) {
+        planner.setStatus(taskID: id, status: .done)
+        savePlanner()
+    }
+
+    private func addQuickNote(_ raw: String) -> String? {
+        let body = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return nil }
+        do {
+            var updated = notes
+            _ = try updated.addValidated(title: "", body: body)
+            try NotesStore.save(updated, to: notesURL)
+            notes = updated
+            return nil
+        } catch {
+            return strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private var newValueHint: String {
+        strings.settingsLanguageHint
     }
 
     private var accentColor: Color {
@@ -549,35 +584,38 @@ struct SpogMacApp: App {
         }
 
         MenuBarExtra {
-            if atmosphere.playing {
-                Button(utilityText("Остановить фоновые звуки", "Stop background sounds")) { atmosphere.stop() }
-                Divider()
-            }
-            MenuBarFocusView(
+            MenuBarMiniApp(
                 focusSession: $focusSession,
                 focusTask: selectedFocusTask,
                 countdown: $countdown,
                 breakReminder: $breakReminder,
                 eyeRestEnabled: settings.isEnabled(.focus) && settings.breakReminder.isEnabled,
-                strings: strings,
+                atmosphere: atmosphere,
+                clipboard: clipboard,
+                upcomingTasks: Array(priorityTasks.prefix(3)),
+                notesCount: notes.notes.count,
                 language: language,
-                onOpen: {
-                    openMainWindow()
+                onCompleteTask: { id in
+                    completeTask(id)
                 },
-                onOpenFocus: {
-                    selectedSection = .focus
-                    focusTab = .focus
-                    openMainWindow()
+                onQuickNote: { body in
+                    addQuickNote(body)
                 },
-                onOpenTimer: {
-                    selectedSection = .focus
-                    focusTab = .timer
-                    openMainWindow()
+                onOpen: { section in
+                    openSectionFromMenu(section)
                 },
-                onOpenEyeRest: {
-                    selectedSection = .focus
-                    focusTab = .eyeRest
-                    openMainWindow()
+                onOpenFocusTab: { tab in
+                    focusTab = tab
+                    openSectionFromMenu(.focus)
+                },
+                onToggleClipboard: { enabled in
+                    clipboard.enable(enabled)
+                },
+                onSetLanguage: { newValue in
+                    guard newValue != language else { return }
+                    language = newValue
+                    settings.language = newValue
+                    saveSettings()
                 }
             )
         } label: {
@@ -600,7 +638,7 @@ struct SpogMacApp: App {
                 }
             }
         }
-        .menuBarExtraStyle(.menu)
+        .menuBarExtraStyle(.window)
     }
 
     @ViewBuilder
@@ -3184,15 +3222,11 @@ struct SpogMacApp: App {
     private func saveQuickNote() {
         let body = quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
-        do {
-            var updated = notes
-            _ = try updated.addValidated(title: "", body: body)
-            try NotesStore.save(updated, to: notesURL)
-            notes = updated
+        if let error = addQuickNote(body) {
+            quickNoteMessage = error
+        } else {
             quickNoteText = ""
             quickNoteMessage = utilityText("Заметка сохранена.", "Note saved.")
-        } catch {
-            quickNoteMessage = strings.genericError(error.localizedDescription)
         }
     }
 
@@ -4602,9 +4636,29 @@ struct SpogMacApp: App {
                 }
 
                 settingsCard(title: strings.settingsLanguage) {
-                    Text(strings.settingsLanguageHint)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 12) {
+                        PillSegmentedControl(
+                            options: [
+                                PillSegment(value: AppLanguage.ru, title: "Русский"),
+                                PillSegment(value: AppLanguage.en, title: "English"),
+                            ],
+                            selection: Binding(
+                                get: { language },
+                                set: { newValue in
+                                    guard newValue != language else { return }
+                                    language = newValue
+                                    settings.language = newValue
+                                    saveSettings()
+                                }
+                            ),
+                            tint: accentColor
+                        )
+                        .fixedSize()
+                        Spacer()
+                        Text(newValueHint)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                    }
                 }
 
                 settingsCard(title: utilityText("Заметки и расписание", "Notes and schedule")) {
@@ -4897,6 +4951,7 @@ struct SpogMacApp: App {
             displayPresetName = ""
             displayMessage = nil
             settings = AppSettings()
+            language = AppLanguage.current
             sidebarWidth = settings.layout.sidebarWidth
             sidebarPosition = settings.layout.sidebarPosition
             focusSession = FocusSession(settings: settings.focus)
@@ -5480,109 +5535,518 @@ private extension MaterialCategory {
     }
 }
 
-private struct MenuBarFocusView: View {
+private struct MiniNavItem: Identifiable {
+    let id: Int
+    let section: AppSection
+    let title: String
+    let icon: String
+}
+
+private struct MenuBarMiniApp: View {
     @Binding var focusSession: FocusSession
     let focusTask: StudyTask?
     @Binding var countdown: CountdownTimer
     @Binding var breakReminder: BreakReminder
     let eyeRestEnabled: Bool
-    let strings: PlannerStrings
+    @ObservedObject var atmosphere: AtmospherePlayer
+    @ObservedObject var clipboard: ClipboardSession
+    let upcomingTasks: [StudyTask]
+    let notesCount: Int
     let language: AppLanguage
-    let onOpen: () -> Void
-    let onOpenFocus: () -> Void
-    let onOpenTimer: () -> Void
-    let onOpenEyeRest: () -> Void
+    let onCompleteTask: (UUID) -> Void
+    let onQuickNote: (String) -> String?
+    let onOpen: (AppSection) -> Void
+    let onOpenFocusTab: (FocusTab) -> Void
+    let onToggleClipboard: (Bool) -> Void
+    let onSetLanguage: (AppLanguage) -> Void
+
+    @State private var quickNote = ""
+    @State private var quickNoteStatus: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    private func tr(_ ru: String, _ en: String) -> String {
+        language == .ru ? ru : en
+    }
 
     private func formattedTime(_ seconds: Int) -> String {
         let clamped = max(seconds, 0)
         return String(format: "%02d:%02d", clamped / 60, clamped % 60)
     }
 
+    private func soundTitle(_ kind: SoundKind) -> String {
+        switch kind {
+        case .white: return tr("Белый шум", "White noise")
+        case .pink: return tr("Розовый шум", "Pink noise")
+        case .brown: return tr("Коричневый шум", "Brown noise")
+        case .rain: return tr("Дождь", "Rain")
+        case .ocean: return tr("Океан", "Ocean")
+        case .wind: return tr("Ветер", "Wind")
+        case .forest: return tr("Лес", "Forest")
+        case .fire: return tr("Костёр", "Fireplace")
+        case .stream: return tr("Ручей", "Stream")
+        case .night: return tr("Ночь", "Night")
+        case .cafe: return tr("Кафе", "Cafe")
+        case .study: return tr("Учёба", "Study")
+        case .coding: return tr("Кодинг", "Coding")
+        case .work: return tr("Работа", "Work")
+        case .cleaning: return tr("Уборка", "Cleaning")
+        case .piano: return tr("Пианино", "Piano")
+        }
+    }
+
+    private func soundIcon(_ kind: SoundKind) -> String {
+        switch kind {
+        case .rain: return "cloud.rain.fill"
+        case .ocean: return "water.waves"
+        case .fire: return "flame.fill"
+        case .forest: return "leaf.fill"
+        case .cafe: return "cup.and.saucer.fill"
+        case .study: return "book.fill"
+        case .coding: return "chevron.left.forwardslash.chevron.right"
+        case .work: return "briefcase.fill"
+        case .cleaning: return "sparkles"
+        case .piano: return "pianokeys"
+        case .night: return "moon.stars.fill"
+        case .wind: return "wind"
+        case .stream: return "drop.fill"
+        default: return "waveform"
+        }
+    }
+
+    private let quickSounds: [SoundKind] = [.rain, .ocean, .fire, .study, .coding, .work, .cleaning, .night]
+
+    private var navItems: [MiniNavItem] {
+        [
+            MiniNavItem(id: 0, section: .home, title: tr("Главная", "Home"), icon: "house.fill"),
+            MiniNavItem(id: 1, section: .planner, title: tr("Планер", "Planner"), icon: "checklist"),
+            MiniNavItem(id: 2, section: .focus, title: tr("Фокус", "Focus"), icon: "timer"),
+            MiniNavItem(id: 3, section: .notes, title: tr("Заметки", "Notes"), icon: "note.text"),
+            MiniNavItem(id: 4, section: .materials, title: tr("Материалы", "Materials"), icon: "folder.fill"),
+            MiniNavItem(id: 5, section: .work, title: tr("Работа", "Work"), icon: "briefcase.fill"),
+            MiniNavItem(id: 6, section: .displays, title: tr("Дисплеи", "Displays"), icon: "display"),
+            MiniNavItem(id: 7, section: .clipboard, title: tr("Буфер", "Clipboard"), icon: "doc.on.clipboard"),
+            MiniNavItem(id: 8, section: .atmosphere, title: tr("Атмосфера", "Atmosphere"), icon: "waveform"),
+            MiniNavItem(id: 9, section: .settings, title: tr("Настройки", "Settings"), icon: "gearshape.fill"),
+            MiniNavItem(id: 10, section: .guide, title: tr("Справка", "Help"), icon: "questionmark.circle"),
+        ]
+    }
+
     var body: some View {
-        Text("\(focusSession.phase.displayTitle(for: language)) · \(formattedTime(focusSession.remainingSeconds))")
-        if let focusTask {
-            Text("\(strings.focusFocusOn): \(focusTask.course) — \(focusTask.title)")
-        } else {
-            Text(strings.focusNoTask)
-        }
-        Divider()
-        Button {
-            if focusSession.isRunning {
-                focusSession.pause()
-            } else {
-                focusSession.start()
-            }
-        } label: {
-            Label(
-                focusSession.isRunning ? strings.focusPause : strings.focusStart,
-                systemImage: focusSession.isRunning ? "pause.fill" : "play.fill"
-            )
-        }
-        Button {
-            focusSession.reset()
-        } label: {
-            Label(strings.focusReset, systemImage: "arrow.counterclockwise")
-        }
-        Button {
-            focusSession.skip()
-        } label: {
-            Label(strings.focusSkip, systemImage: "forward.end.fill")
-        }
-        if countdown.isRunning || countdown.remainingSeconds < countdown.totalSeconds {
-            Divider()
-            Text("\(strings.timerLabel) · \(formattedTime(countdown.remainingSeconds))")
-            Button {
-                if countdown.isRunning {
-                    countdown.pause()
-                } else {
-                    countdown.start()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                focusPanel
+                if eyeRestEnabled && breakReminder.isDue {
+                    eyeRestPanel
                 }
+                tasksPanel
+                quickNotePanel
+                atmospherePanel
+                clipboardPanel
+                navigationPanel
+            }
+            .padding(14)
+        }
+        .frame(width: 372, height: 610)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.4))
+    }
+
+    private var header: some View {
+        HStack(spacing: 9) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor)
+                Text("S")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 28, height: 28)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Spog")
+                    .font(.system(size: 15, weight: .bold))
+                Text(Date().formatted(date: .abbreviated, time: .omitted))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button {
+                onSetLanguage(language == .ru ? .en : .ru)
             } label: {
-                Label(
-                    countdown.isRunning ? strings.focusPause : strings.focusStart,
-                    systemImage: countdown.isRunning ? "pause.fill" : "play.fill"
+                Text(language == .ru ? "RU" : "EN")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .help(tr("Переключить язык", "Switch language"))
+            Button {
+                onOpen(.settings)
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(tr("Настройки", "Settings"))
+        }
+    }
+
+    private func panel<Content: View>(_ title: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            content()
+        }
+        .padding(11)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.5), lineWidth: 0.75)
+        )
+    }
+
+    private func roundIconButton(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 27, height: 27)
+                .background(Color.primary.opacity(0.07), in: Circle())
+        }
+        .buttonStyle(PressScaleButtonStyle(scale: 0.9))
+        .help(help)
+    }
+
+    private var focusPanel: some View {
+        panel(tr("Фокус", "Focus"), icon: "timer") {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .stroke(Color.primary.opacity(0.08), lineWidth: 4)
+                    Circle()
+                        .trim(from: 0, to: max(focusSession.progress, 0.004))
+                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
+                    Button {
+                        if focusSession.isRunning {
+                            focusSession.pause()
+                        } else {
+                            focusSession.start()
+                        }
+                    } label: {
+                        Image(systemName: focusSession.isRunning ? "pause.fill" : "play.fill")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 40, height: 40)
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(PressScaleButtonStyle(scale: 0.9))
+                    .help(focusSession.isRunning ? tr("Пауза", "Pause") : tr("Старт", "Start"))
+                }
+                .frame(width: 46, height: 46)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(formattedTime(focusSession.remainingSeconds))
+                        .font(.system(size: 22, weight: .bold).monospacedDigit())
+                    Text(focusSession.isRunning || focusSession.remainingSeconds < focusSession.settings.workMinutes * 60
+                        ? "\(focusSession.phase.displayTitle(for: language)) · \(focusTask.map { "\($0.course) — \($0.title)" } ?? tr("Без задачи", "No task"))"
+                        : tr("Готов к работе", "Ready to focus"))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                HStack(spacing: 5) {
+                    roundIconButton("arrow.counterclockwise", help: tr("Сброс", "Reset")) {
+                        focusSession.reset()
+                    }
+                    roundIconButton("forward.end.fill", help: tr("Пропустить", "Skip")) {
+                        focusSession.skip()
+                    }
+                    roundIconButton("hourglass", help: tr("Таймер", "Timer")) {
+                        onOpenFocusTab(.timer)
+                    }
+                }
+            }
+            if countdown.isRunning || countdown.remainingSeconds < countdown.totalSeconds {
+                Divider().opacity(0.6)
+                HStack(spacing: 8) {
+                    Image(systemName: "hourglass")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text("\(tr("Таймер", "Timer")) · \(formattedTime(countdown.remainingSeconds))")
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
+                    Spacer()
+                    roundIconButton(countdown.isRunning ? "pause.fill" : "play.fill", help: countdown.isRunning ? tr("Пауза", "Pause") : tr("Старт", "Start")) {
+                        if countdown.isRunning { countdown.pause() } else { countdown.start() }
+                    }
+                    roundIconButton("arrow.counterclockwise", help: tr("Сброс", "Reset")) {
+                        countdown.reset()
+                    }
+                }
+            }
+        }
+    }
+
+    private var eyeRestPanel: some View {
+        panel(tr("Отдых для глаз", "Eye rest"), icon: "eye.fill") {
+            Text(tr("Пора сделать короткую паузу и посмотреть вдаль.", "Time for a short break and a look into the distance."))
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 7) {
+                Button {
+                    breakReminder.dismiss()
+                } label: {
+                    Label(tr("Готово", "Done"), systemImage: "checkmark")
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .buttonStyle(SoftPillButtonStyle())
+                Button {
+                    breakReminder.snooze()
+                } label: {
+                    Label(tr("Отложить", "Snooze"), systemImage: "clock.arrow.circlepath")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .buttonStyle(SoftPillButtonStyle())
+                Spacer()
+            }
+        }
+    }
+
+    private var tasksPanel: some View {
+        panel(tr("Задачи", "Tasks"), icon: "checklist") {
+            if upcomingTasks.isEmpty {
+                Text(tr("Нет активных задач — можно выдохнуть.", "No active tasks — take a breath."))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(upcomingTasks) { task in
+                        HStack(spacing: 8) {
+                            Button {
+                                onCompleteTask(task.id)
+                            } label: {
+                                Image(systemName: "circle")
+                                    .font(.system(size: 14, weight: .medium))
+                                    .foregroundStyle(task.kind.tint)
+                                    .frame(width: 20, height: 20)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(PressScaleButtonStyle(scale: 0.86))
+                            .help(tr("Отметить выполненной", "Mark as done"))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(task.title)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .lineLimit(1)
+                                Text("\(task.course) · \(SpogFormat.dateTime(task.dueDate))")
+                                    .font(.system(size: 10.5))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Text(task.kind.displayTitle(for: language))
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(task.kind.tint)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(task.kind.tint.opacity(0.12), in: Capsule())
+                        }
+                    }
+                }
+            }
+            if upcomingTasks.count > 0 {
+                Button {
+                    onOpen(.planner)
+                } label: {
+                    Text(tr("Открыть планер", "Open planner"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var quickNotePanel: some View {
+        panel(tr("Быстрая заметка", "Quick note"), icon: "square.and.pencil") {
+            HStack(spacing: 6) {
+                TextField(tr("Новая заметка…", "New note…"), text: $quickNote)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .onSubmit {
+                        saveMiniNote()
+                    }
+                Button {
+                    saveMiniNote()
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(Color.accentColor.opacity(quickNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.32 : 1))
+                        )
+                }
+                .buttonStyle(PressScaleButtonStyle(scale: 0.9))
+                .disabled(quickNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if let quickNoteStatus {
+                Text(quickNoteStatus)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            } else if notesCount > 0 {
+                Text(tr("Заметок: \(notesCount)", "Notes: \(notesCount)"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private func saveMiniNote() {
+        let body = quickNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        if let error = onQuickNote(body) {
+            quickNoteStatus = error
+        } else {
+            quickNote = ""
+            quickNoteStatus = tr("Сохранено", "Saved")
+        }
+    }
+
+    private var atmospherePanel: some View {
+        panel(tr("Атмосфера", "Atmosphere"), icon: "waveform") {
+            HStack(spacing: 8) {
+                Image(systemName: soundIcon(atmosphere.kind))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(soundTitle(atmosphere.kind))
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Text(atmosphere.isLoading
+                        ? tr("Готовим звук…", "Preparing…")
+                        : (atmosphere.playing ? tr("Играет", "Playing") : tr("Выключено", "Off")))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Slider(value: $atmosphere.volume, in: 0...1)
+                    .frame(width: 62)
+                    .controlSize(.mini)
+                roundIconButton(atmosphere.playing || atmosphere.isLoading ? "pause.fill" : "play.fill", help: atmosphere.playing ? tr("Остановить", "Stop") : tr("Играть", "Play")) {
+                    atmosphere.toggle()
+                }
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(quickSounds, id: \.self) { kind in
+                        let selected = atmosphere.kind == kind
+                        Button {
+                            atmosphere.select(kind: kind)
+                            if !(atmosphere.playing || atmosphere.isLoading) { atmosphere.play() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: soundIcon(kind))
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                Text(soundTitle(kind))
+                                    .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
+                            }
+                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.05))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private var clipboardPanel: some View {
+        panel(tr("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard") {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(clipboard.enabled ? (clipboard.paused ? Color.orange : Color.green) : Color.secondary.opacity(0.4))
+                    .frame(width: 6, height: 6)
+                Text(
+                    clipboard.enabled
+                        ? (clipboard.paused ? tr("На паузе", "Paused") : tr("Активен · \(clipboard.history.items.count)", "Active · \(clipboard.history.items.count)"))
+                        : tr("Выключен", "Off")
                 )
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                Spacer()
+                if clipboard.enabled, let latest = clipboard.history.items.first {
+                    Button {
+                        clipboard.copy(latest.text)
+                    } label: {
+                        Label(tr("Копировать", "Copy"), systemImage: "doc.on.doc")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .help(latest.preview)
+                }
+                Toggle("", isOn: Binding(
+                    get: { clipboard.enabled },
+                    set: { onToggleClipboard($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
             }
-            Button {
-                countdown.reset()
-            } label: {
-                Label(strings.focusReset, systemImage: "arrow.counterclockwise")
+        }
+    }
+
+    private var navigationPanel: some View {
+        panel(tr("Все разделы", "All sections"), icon: "square.grid.2x2") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                ForEach(navItems) { item in
+                    Button {
+                        onOpen(item.section)
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: item.icon)
+                                .font(.system(size: 13.5, weight: .medium))
+                                .foregroundStyle(Color.accentColor)
+                                .frame(height: 18)
+                            Text(item.title)
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .padding(.horizontal, 2)
+                        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-        }
-        if eyeRestEnabled && breakReminder.isDue {
-            Divider()
-            Text(strings.eyeRestDueTitle)
-            Button {
-                breakReminder.dismiss()
-            } label: {
-                Label(strings.eyeRestDone, systemImage: "checkmark")
-            }
-            Button {
-                breakReminder.snooze()
-            } label: {
-                Label(strings.eyeRestSnoozeButton, systemImage: "clock.arrow.circlepath")
-            }
-        }
-        Divider()
-        Button {
-            onOpenFocus()
-        } label: {
-            Label(strings.moduleFocus, systemImage: "timer")
-        }
-        Button {
-            onOpenTimer()
-        } label: {
-            Label(strings.focusTabTimer, systemImage: "hourglass")
-        }
-        Button {
-            onOpenEyeRest()
-        } label: {
-            Label(strings.focusTabEyeRest, systemImage: "eye")
-        }
-        Button {
-            onOpen()
-        } label: {
-            Label(strings.menuOpen, systemImage: "macwindow")
         }
     }
 }

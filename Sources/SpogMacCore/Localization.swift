@@ -1,7 +1,7 @@
 import Foundation
 
 /// App languages supported by the first localization wave (RU/EN).
-public enum AppLanguage: String, CaseIterable, Equatable {
+public enum AppLanguage: String, CaseIterable, Equatable, Codable {
     case ru
     case en
 
@@ -320,7 +320,7 @@ public enum Localization {
         "settings.exportFailed": "Export failed: %@",
         "settings.deleteFailed": "Delete failed: %@",
         "settings.language": "Language",
-        "settings.languageHint": "Follows the system language (Русский / English).",
+        "settings.languageHint": "Applies immediately.",
         "section.menu": "Sections",
         "planner.search": "Search tasks",
         "planner.tab.tasks": "Tasks",
@@ -770,7 +770,7 @@ public enum Localization {
         "settings.exportFailed": "Не удалось экспортировать: %@",
         "settings.deleteFailed": "Не удалось удалить: %@",
         "settings.language": "Язык",
-        "settings.languageHint": "Следует за языком системы (Русский / English).",
+        "settings.languageHint": "Применяется сразу.",
         "section.menu": "Разделы",
         "planner.search": "Поиск по заданиям",
         "planner.tab.tasks": "Задания",

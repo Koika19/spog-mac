@@ -118,6 +118,8 @@ public struct AppSettings: Codable, Equatable {
     public var shortcuts: ShortcutSettings
     public var breakReminder: BreakReminderSettings
     public var layout: LayoutSettings
+    /// Explicit interface language; nil follows the system locale.
+    public var language: AppLanguage?
 
     public init(
         enabledModules: [AppModule] = AppModule.defaultEnabled,
@@ -126,7 +128,8 @@ public struct AppSettings: Codable, Equatable {
         accentPalette: AccentPalette = .blue,
         shortcuts: ShortcutSettings = ShortcutSettings(),
         breakReminder: BreakReminderSettings = BreakReminderSettings(),
-        layout: LayoutSettings = LayoutSettings()
+        layout: LayoutSettings = LayoutSettings(),
+        language: AppLanguage? = nil
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -135,6 +138,7 @@ public struct AppSettings: Codable, Equatable {
         self.shortcuts = shortcuts
         self.breakReminder = breakReminder.clamped()
         self.layout = layout.clamped()
+        self.language = language
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -157,7 +161,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, layout
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, layout, language
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,6 +173,7 @@ public struct AppSettings: Codable, Equatable {
         let shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? ShortcutSettings()
         let breakReminder = try container.decodeIfPresent(BreakReminderSettings.self, forKey: .breakReminder) ?? BreakReminderSettings()
         let layout = try container.decodeIfPresent(LayoutSettings.self, forKey: .layout) ?? LayoutSettings()
+        let language = try container.decodeIfPresent(AppLanguage.self, forKey: .language)
         self.init(
             enabledModules: modules,
             focus: focus,
@@ -176,7 +181,8 @@ public struct AppSettings: Codable, Equatable {
             accentPalette: palette,
             shortcuts: shortcuts,
             breakReminder: breakReminder,
-            layout: layout
+            layout: layout,
+            language: language
         )
     }
 }
