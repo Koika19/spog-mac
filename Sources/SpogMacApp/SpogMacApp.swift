@@ -95,6 +95,7 @@ struct SpogMacApp: App {
     @State private var materials: MaterialsLibrary
     @State private var focusSession: FocusSession
     @State private var completedFocusSessions: Int
+    @State private var focusHistory: FocusHistory
     @State private var focusTaskID: UUID?
     @State private var focusMessage: String?
     @State private var focusTab: FocusTab = .focus
@@ -204,6 +205,7 @@ struct SpogMacApp: App {
     private let scheduleURL: URL
     private let workURL: URL
     private let displaysURL: URL
+    private let focusHistoryURL: URL
 
     private var listAnimation: Animation? {
         reduceMotion ? nil : .easeInOut(duration: 0.2)
@@ -222,6 +224,7 @@ struct SpogMacApp: App {
         self.scheduleURL = dir.appendingPathComponent("schedule.json")
         self.workURL = dir.appendingPathComponent("work.json")
         self.displaysURL = dir.appendingPathComponent("displays.json")
+        self.focusHistoryURL = dir.appendingPathComponent("focus-history.json")
 
         let loadedSchedule = ScheduleStore.load(from: dir.appendingPathComponent("schedule.json"))
         _schedule = State(initialValue: loadedSchedule)
@@ -265,7 +268,10 @@ struct SpogMacApp: App {
 
         _displayPresets = State(initialValue: DisplayPresetStore.load(from: dir.appendingPathComponent("displays.json")))
 
-        _completedFocusSessions = State(initialValue: UserDefaults.standard.integer(forKey: "spog.completedFocusSessions"))
+        let loadedFocusHistory = FocusHistoryStore.load(from: dir.appendingPathComponent("focus-history.json"))
+        _focusHistory = State(initialValue: loadedFocusHistory)
+        let storedFocusSessions = UserDefaults.standard.integer(forKey: "spog.completedFocusSessions")
+        _completedFocusSessions = State(initialValue: max(storedFocusSessions, loadedFocusHistory.totalSessions))
         _sidebarWidth = State(initialValue: loadedSettings.layout.sidebarWidth)
         _sidebarPosition = State(initialValue: loadedSettings.layout.sidebarPosition)
     }
@@ -1813,9 +1819,18 @@ struct SpogMacApp: App {
                 }
                 Spacer(minLength: 0)
             }
-            Text(strings.homeSessionsDone(completedFocusSessions))
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text(strings.homeSessionsDone(completedFocusSessions))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                if focusTodayMinutes > 0 {
+                    Text("·")
+                        .foregroundStyle(.tertiary)
+                    Text("\(utilityText("сегодня", "today")) \(focusTodayMinutes) \(utilityText("мин", "min"))")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
             HStack {
                 Spacer()
                 Button(focusSession.isRunning ? strings.focusPause : strings.homeStartFocus) {
@@ -2715,14 +2730,7 @@ struct SpogMacApp: App {
 
                     Divider()
 
-                    HStack(spacing: 7) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.green)
-                        Text(strings.focusCompleted(completedFocusSessions))
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
+                    focusHistoryStats
 
                     Divider()
 
@@ -3176,9 +3184,132 @@ struct SpogMacApp: App {
         if focusSession.completedWorkCycles > previousCompleted {
             completedFocusSessions += 1
             UserDefaults.standard.set(completedFocusSessions, forKey: "spog.completedFocusSessions")
+            let task = selectedFocusTask
+            var updated = focusHistory
+            updated.add(
+                FocusRecord(
+                    completedAt: now,
+                    minutes: focusSession.settings.workMinutes,
+                    taskTitle: task?.title,
+                    course: task?.course
+                )
+            )
+            focusHistory = updated
+            saveFocusHistory()
         }
         _ = wasRunning
         NSSound.beep()
+    }
+
+    private func saveFocusHistory() {
+        do {
+            try FocusHistoryStore.save(focusHistory, to: focusHistoryURL)
+        } catch {
+            focusMessage = strings.genericError(error.localizedDescription)
+        }
+    }
+
+    private var focusTodayMinutes: Int {
+        focusHistory.minutes(on: now)
+    }
+
+    private var focusTodaySessions: Int {
+        focusHistory.sessions(on: now)
+    }
+
+    private var focusWeekMinutes: Int {
+        focusHistory.minutesInLastWeek(asOf: now)
+    }
+
+    private var focusStreak: Int {
+        focusHistory.currentStreak(asOf: now)
+    }
+
+    private var focusHistoryStats: some View {
+        let days = focusHistory.lastDays(7, endingAt: now)
+        let peak = max(days.map(\.minutes).max() ?? 0, 1)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.green)
+                Text(strings.focusCompleted(completedFocusSessions))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                if focusStreak > 0 {
+                    TagChip(
+                        text: "\(focusStreak) \(utilityText("дн. подряд", "day streak"))",
+                        systemImage: "flame.fill",
+                        color: .orange
+                    )
+                }
+            }
+            HStack(spacing: 6) {
+                historyMetric(
+                    title: utilityText("Сегодня", "Today"),
+                    value: "\(focusTodayMinutes) \(utilityText("мин", "min"))",
+                    detail: "\(focusTodaySessions) \(utilityText("сессий", "sessions"))"
+                )
+                historyMetric(
+                    title: utilityText("За 7 дней", "Last 7 days"),
+                    value: "\(focusWeekMinutes) \(utilityText("мин", "min"))",
+                    detail: "\(focusHistory.records.filter { $0.completedAt >= now.addingTimeInterval(-7 * 86_400) }.count) \(utilityText("сессий", "sessions"))"
+                )
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(utilityText("Последние 7 дней", "Last 7 days"))
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
+                        VStack(spacing: 4) {
+                            Spacer(minLength: 0)
+                            RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                .fill(
+                                    day.minutes > 0
+                                        ? (index == days.count - 1 ? accentColor : accentColor.opacity(0.42))
+                                        : Color.primary.opacity(0.08)
+                                )
+                                .frame(height: max(CGFloat(day.minutes) / CGFloat(peak) * 38, 3))
+                            Text(day.date.formatted(.dateTime.weekday(.narrow)))
+                                .font(.system(size: 9, weight: index == days.count - 1 ? .bold : .medium))
+                                .foregroundStyle(index == days.count - 1 ? accentColor : Color.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 58, alignment: .bottom)
+                        .help("\(day.date.formatted(date: .abbreviated, time: .omitted)): \(day.minutes) \(utilityText("мин", "min"))")
+                        .accessibilityLabel("\(day.date.formatted(date: .abbreviated, time: .omitted)): \(day.minutes) \(utilityText("мин", "min"))")
+                    }
+                }
+                .frame(height: 58)
+                .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.82), value: focusHistory)
+                if focusHistory.records.isEmpty {
+                    Text(utilityText("Заверши первую сессию — здесь появится график.", "Finish your first session to see the chart."))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .padding(.top, 1)
+        }
+    }
+
+    private func historyMetric(title: String, value: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title.uppercased())
+                .font(.system(size: 9, weight: .bold))
+                .tracking(0.6)
+                .foregroundStyle(.tertiary)
+            Text(value)
+                .font(.system(size: 14, weight: .bold).monospacedDigit())
+            Text(detail)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func applyFocusSettings() {
@@ -5159,7 +5290,7 @@ struct SpogMacApp: App {
     private func deleteAllData() {
         let manager = FileManager.default
         do {
-            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL] {
+            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL] {
                 if manager.fileExists(atPath: url.path) {
                     try manager.removeItem(at: url)
                 }
@@ -5185,6 +5316,7 @@ struct SpogMacApp: App {
             sidebarPosition = settings.layout.sidebarPosition
             focusSession = FocusSession(settings: settings.focus)
             completedFocusSessions = 0
+            focusHistory = FocusHistory()
             UserDefaults.standard.removeObject(forKey: "spog.completedFocusSessions")
             selectedSection = .home
             selectedNoteID = nil
