@@ -885,7 +885,7 @@ public enum Localization {
         "settings.importBackup": "Импортировать резервную копию…",
         "settings.exportedBackup": "Копия экспортирована. Откройте её на iPhone, чтобы продолжить там.",
         "settings.importConfirmTitle": "Заменить данные планера?",
-        "settings.importConfirmMessage": "Копия заменит текущий планер и расписание. Заметки будут объединены, при совпадении ID сохранится более свежая версия.",
+        "settings.importConfirmMessage": "Копия заменит текущий планер, расписание и рабочие пункты. Заметки и история фокуса будут объединены, при совпадении ID сохранятся актуальные записи.",
         "settings.imported": "Копия импортирована: заданий — %d, пар — %d.",
         "settings.importFailed": "Не удалось импортировать: %@",
         "settings.importCancelled": "Импорт отменён.",

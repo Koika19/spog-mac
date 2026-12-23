@@ -53,6 +53,47 @@ final class SoundscapeTests: XCTestCase {
         }
     }
 
+    func testWavIsStereoWithExpectedSize() {
+        let wav = SoundWAV.make(kind: .rain, seconds: 0.1, sampleRate: 8_000)
+        func u16(_ offset: Int) -> UInt16 {
+            UInt16(wav[offset]) | (UInt16(wav[offset + 1]) << 8)
+        }
+        func u32(_ offset: Int) -> UInt32 {
+            UInt32(wav[offset]) | (UInt32(wav[offset + 1]) << 8) | (UInt32(wav[offset + 2]) << 16) | (UInt32(wav[offset + 3]) << 24)
+        }
+        XCTAssertEqual(u16(22), 2, "soundscapes should be stereo")
+        XCTAssertEqual(u16(34), 16)
+        XCTAssertEqual(u32(24), 8_000)
+        XCTAssertEqual(u32(40), 800 * 4)
+        XCTAssertEqual(wav.count, 44 + 800 * 4)
+    }
+
+    func testFullAmbientLoopIsSeamlessAndBounded() {
+        for kind in [SoundKind.rain, .ocean, .wind, .fire] {
+            let wav = SoundWAV.make(kind: kind, sampleRate: 8_000)
+            let frames = Int(kind.loopSeconds * 8_000)
+            XCTAssertEqual(wav.count, 44 + frames * 4, "\(kind) full loop size")
+            func sample(_ frame: Int, _ channel: Int) -> Int32 {
+                let offset = 44 + (frame * 2 + channel) * 2
+                return Int32(Int16(bitPattern: UInt16(wav[offset]) | (UInt16(wav[offset + 1]) << 8)))
+            }
+            let first = sample(0, 0)
+            let last = sample(frames - 1, 0)
+            let boundaryStep = abs(first - last)
+            var sumSquares = 0.0
+            var peak: Int32 = 0
+            for frame in stride(from: 0, to: frames, by: 7) {
+                let value = sample(frame, 0)
+                sumSquares += Double(value) * Double(value)
+                peak = max(peak, abs(value))
+            }
+            let rms = sqrt(sumSquares / Double((frames + 6) / 7))
+            XCTAssertLessThan(Double(boundaryStep), rms * 3.5, "\(kind) has a seam at the loop point")
+            XCTAssertTrue(first != 0 || last != 0, "\(kind) is silent")
+            XCTAssertLessThan(peak, 32_767, "\(kind) clips")
+        }
+    }
+
     func testLanguageSettingRoundTrips() throws {
         var settings = AppSettings()
         XCTAssertNil(settings.language)

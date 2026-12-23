@@ -92,6 +92,16 @@ public struct FocusHistory: Codable, Equatable {
         }
     }
 
+    /// Union with another history; records are deduplicated by id.
+    public func merged(with other: FocusHistory) -> FocusHistory {
+        var byID: [UUID: FocusRecord] = [:]
+        for record in records { byID[record.id] = record }
+        for record in other.records where byID[record.id] == nil {
+            byID[record.id] = record
+        }
+        return FocusHistory(records: Array(byID.values))
+    }
+
     public var totalSessions: Int { records.count }
 
     public var totalMinutes: Int {

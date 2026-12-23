@@ -1,34 +1,40 @@
 import Foundation
 
-/// Portable snapshot of the planner, timetable and notes.
+/// Portable snapshot of the planner, timetable, notes, work items and focus history.
 /// Both the Mac and iOS apps use this format so a file can move between devices.
-/// Version 2 adds `notes`; version 1 files (planner + schedule) still import,
-/// their notes come back as an empty collection.
+/// Version 2 adds `notes`; version 3 adds `work` and `focusHistory`.
+/// Older files still import, missing sections come back as empty collections.
 public struct SpogBackup: Codable, Equatable {
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public var version: Int
     public var exportedAt: Date
     public var planner: SemesterPlanner
     public var schedule: ClassSchedule
     public var notes: NotesCollection
+    public var work: WorkLibrary
+    public var focusHistory: FocusHistory
 
     public init(
         version: Int = SpogBackup.currentVersion,
         exportedAt: Date = Date(),
         planner: SemesterPlanner,
         schedule: ClassSchedule = ClassSchedule(),
-        notes: NotesCollection = NotesCollection()
+        notes: NotesCollection = NotesCollection(),
+        work: WorkLibrary = WorkLibrary(),
+        focusHistory: FocusHistory = FocusHistory()
     ) {
         self.version = version
         self.exportedAt = exportedAt
         self.planner = planner
         self.schedule = schedule
         self.notes = notes
+        self.work = work
+        self.focusHistory = focusHistory
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, exportedAt, planner, schedule, notes
+        case version, exportedAt, planner, schedule, notes, work, focusHistory
     }
 
     public init(from decoder: Decoder) throws {
@@ -38,6 +44,8 @@ public struct SpogBackup: Codable, Equatable {
         planner = try container.decode(SemesterPlanner.self, forKey: .planner)
         schedule = try container.decodeIfPresent(ClassSchedule.self, forKey: .schedule) ?? ClassSchedule()
         notes = try container.decodeIfPresent(NotesCollection.self, forKey: .notes) ?? NotesCollection()
+        work = try container.decodeIfPresent(WorkLibrary.self, forKey: .work) ?? WorkLibrary()
+        focusHistory = try container.decodeIfPresent(FocusHistory.self, forKey: .focusHistory) ?? FocusHistory()
     }
 }
 

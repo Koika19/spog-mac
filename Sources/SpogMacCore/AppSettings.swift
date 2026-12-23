@@ -117,7 +117,11 @@ public struct AppSettings: Codable, Equatable {
     public var accentPalette: AccentPalette
     public var shortcuts: ShortcutSettings
     public var breakReminder: BreakReminderSettings
+    /// Random-interval warm-up reminders.
+    public var warmUp: WarmUpSettings
     public var layout: LayoutSettings
+    /// Order and visibility of the Home dashboard panels.
+    public var home: HomeLayoutSettings
     /// Explicit interface language; nil follows the system locale.
     public var language: AppLanguage?
 
@@ -128,7 +132,9 @@ public struct AppSettings: Codable, Equatable {
         accentPalette: AccentPalette = .blue,
         shortcuts: ShortcutSettings = ShortcutSettings(),
         breakReminder: BreakReminderSettings = BreakReminderSettings(),
+        warmUp: WarmUpSettings = WarmUpSettings(),
         layout: LayoutSettings = LayoutSettings(),
+        home: HomeLayoutSettings = HomeLayoutSettings(),
         language: AppLanguage? = nil
     ) {
         self.enabledModules = Self.unique(enabledModules)
@@ -137,7 +143,9 @@ public struct AppSettings: Codable, Equatable {
         self.accentPalette = accentPalette
         self.shortcuts = shortcuts
         self.breakReminder = breakReminder.clamped()
+        self.warmUp = warmUp.clamped()
         self.layout = layout.clamped()
+        self.home = home
         self.language = language
     }
 
@@ -161,7 +169,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, layout, language
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language
     }
 
     public init(from decoder: Decoder) throws {
@@ -172,7 +180,9 @@ public struct AppSettings: Codable, Equatable {
         let palette = try container.decodeIfPresent(AccentPalette.self, forKey: .accentPalette) ?? .blue
         let shortcuts = try container.decodeIfPresent(ShortcutSettings.self, forKey: .shortcuts) ?? ShortcutSettings()
         let breakReminder = try container.decodeIfPresent(BreakReminderSettings.self, forKey: .breakReminder) ?? BreakReminderSettings()
+        let warmUp = try container.decodeIfPresent(WarmUpSettings.self, forKey: .warmUp) ?? WarmUpSettings()
         let layout = try container.decodeIfPresent(LayoutSettings.self, forKey: .layout) ?? LayoutSettings()
+        let home = try container.decodeIfPresent(HomeLayoutSettings.self, forKey: .home) ?? HomeLayoutSettings()
         let language = try container.decodeIfPresent(AppLanguage.self, forKey: .language)
         self.init(
             enabledModules: modules,
@@ -181,7 +191,9 @@ public struct AppSettings: Codable, Equatable {
             accentPalette: palette,
             shortcuts: shortcuts,
             breakReminder: breakReminder,
+            warmUp: warmUp,
             layout: layout,
+            home: home,
             language: language
         )
     }

@@ -59,4 +59,30 @@ final class NotesTests: XCTestCase {
         XCTAssertTrue(decoded.notes[0].tags.isEmpty)
         XCTAssertEqual(decoded.notes[0].wordCount, 1)
     }
+
+    func testQuickNotesFlagDecodeAndFilter() throws {
+        var collection = NotesCollection()
+        try collection.addValidated(title: "Обычная", body: "Текст", date: Date(timeIntervalSince1970: 100))
+        let quick = try collection.addValidated(title: "", body: "Купить билеты", date: Date(timeIntervalSince1970: 200), isQuick: true)
+        try collection.addValidated(title: "", body: "Позвонить", date: Date(timeIntervalSince1970: 300), isQuick: true)
+        XCTAssertEqual(collection.quickNotes.map(\.body), ["Позвонить", "Купить билеты"])
+        XCTAssertEqual(collection.quickNotes.first?.id, collection.notes.first(where: { $0.body == "Позвонить" })?.id)
+        XCTAssertTrue(quick.isQuick)
+        XCTAssertEqual(collection.duplicate(id: quick.id, date: Date(timeIntervalSince1970: 400))?.isQuick, true)
+
+        let data = try JSONEncoder().encode(collection)
+        let decoded = try JSONDecoder().decode(NotesCollection.self, from: data)
+        XCTAssertEqual(decoded.quickNotes.count, 3)
+
+        // Old notes without the flag still decode as regular notes.
+        let legacy = """
+        {"notes":[{"id":"11111111-1111-1111-1111-111111111111","title":"Старая","body":"Текст","updatedAt":"2026-01-01T10:00:00Z","isPinned":false,"tags":[]}]}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let legacyCollection = try decoder.decode(NotesCollection.self, from: Data(legacy.utf8))
+        XCTAssertEqual(legacyCollection.notes.count, 1)
+        XCTAssertFalse(legacyCollection.notes[0].isQuick)
+        XCTAssertTrue(legacyCollection.quickNotes.isEmpty)
+    }
 }

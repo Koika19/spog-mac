@@ -103,6 +103,7 @@ struct SpogMacApp: App {
     @State private var countdownMinutes: Int = 25
     @State private var countdownMessage: String?
     @State private var breakReminder: BreakReminder
+    @State private var warmUpReminder: WarmUpReminder
     @State private var selectedSection: AppSection = .home
     @StateObject private var clipboard = ClipboardSession()
     @StateObject private var atmosphere = AtmospherePlayer()
@@ -190,6 +191,9 @@ struct SpogMacApp: App {
     @Namespace private var navNamespace
     @State private var breathPhase = false
     @State private var showCommandPalette = false
+    @State private var showHomeCustomize = false
+    @State private var showEyeGuide = false
+    @State private var showQuickNoteSheet = false
 
     @State private var now = Date()
 
@@ -246,6 +250,7 @@ struct SpogMacApp: App {
         _settings = State(initialValue: loadedSettings)
         _focusSession = State(initialValue: FocusSession(settings: loadedSettings.focus))
         _breakReminder = State(initialValue: BreakReminder(settings: loadedSettings.breakReminder))
+        _warmUpReminder = State(initialValue: WarmUpReminder(settings: loadedSettings.warmUp))
         let savedCountdownMinutes = UserDefaults.standard.integer(forKey: "spog.countdownMinutes")
         let countdownMinutes = savedCountdownMinutes > 0 ? min(max(savedCountdownMinutes, 1), 180) : 25
         _countdownMinutes = State(initialValue: countdownMinutes)
@@ -357,7 +362,7 @@ struct SpogMacApp: App {
         guard !body.isEmpty else { return nil }
         do {
             var updated = notes
-            _ = try updated.addValidated(title: "", body: body)
+            _ = try updated.addValidated(title: "", body: body, isQuick: true)
             try NotesStore.save(updated, to: notesURL)
             notes = updated
             return nil
@@ -441,6 +446,44 @@ struct SpogMacApp: App {
                     language: language,
                     items: buildPaletteItems(),
                     onClose: { showCommandPalette = false }
+                )
+            }
+            .sheet(isPresented: $showHomeCustomize) {
+                HomeCustomizeSheet(
+                    layout: $settings.home,
+                    language: language,
+                    onChange: { saveSettings() },
+                    onClose: { showHomeCustomize = false }
+                )
+            }
+            .sheet(isPresented: $showEyeGuide) {
+                EyeGuideSheet(
+                    language: language,
+                    onClose: { showEyeGuide = false },
+                    onFinished: {
+                        if settings.warmUp.isEnabled && warmUpReminder.isDue {
+                            warmUpReminder.dismiss()
+                        }
+                    }
+                )
+            }
+            .sheet(isPresented: $showQuickNoteSheet) {
+                QuickNoteSheet(
+                    language: language,
+                    recent: Array(notes.quickNotes.prefix(5)),
+                    onSave: { addQuickNote($0) },
+                    onOpenNote: { note in
+                        showQuickNoteSheet = false
+                        noteSearch = ""
+                        noteTagFilter = nil
+                        selectedNoteID = note.id
+                        loadSelectedNote(note.id)
+                        selectedSection = .notes
+                    },
+                    onDelete: { note in
+                        if notes.remove(id: note.id) { saveNotes() }
+                    },
+                    onClose: { showQuickNoteSheet = false }
                 )
             }
             .alert(
@@ -591,6 +634,11 @@ struct SpogMacApp: App {
                 commandButton(.openNotes, title: strings.moduleNotes, module: .notes)
                 commandButton(.openMaterials, title: strings.moduleMaterials, module: .materials)
                 Divider()
+                Button(utilityText("Быстрая заметка…", "Quick note…")) {
+                    showQuickNoteSheet = true
+                }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+                Divider()
                 commandButton(.newTask, title: strings.commandNewTask, module: .planner)
                 commandButton(.newNote, title: strings.commandNewNote, module: .notes)
                 commandButton(.toggleFocus, title: strings.commandToggleFocus, module: .focus)
@@ -610,6 +658,7 @@ struct SpogMacApp: App {
                 focusTask: selectedFocusTask,
                 countdown: $countdown,
                 breakReminder: $breakReminder,
+                warmUp: $warmUpReminder,
                 eyeRestEnabled: settings.isEnabled(.focus) && settings.breakReminder.isEnabled,
                 atmosphere: atmosphere,
                 clipboard: clipboard,
@@ -628,6 +677,13 @@ struct SpogMacApp: App {
                 onOpenFocusTab: { tab in
                     focusTab = tab
                     openSectionFromMenu(.focus)
+                },
+                onOpenWarmUpGuide: {
+                    closeMenuBarPanel()
+                    focusTab = .eyeRest
+                    selectedSection = .focus
+                    showEyeGuide = true
+                    openMainWindow()
                 },
                 onToggleClipboard: { enabled in
                     clipboard.enable(enabled)
@@ -652,6 +708,8 @@ struct SpogMacApp: App {
                     Image(systemName: "hourglass")
                     Text(formattedTime(countdown.remainingSeconds))
                         .monospacedDigit()
+                } else if settings.isEnabled(.focus) && settings.warmUp.isEnabled && warmUpReminder.isDue {
+                    Image(systemName: "figure.cooldown")
                 } else if settings.isEnabled(.focus) && settings.breakReminder.isEnabled && breakReminder.isDue {
                     Image(systemName: "eye.fill")
                 } else {
@@ -774,6 +832,40 @@ struct SpogMacApp: App {
             ) {
                 selectedSection = .notes
                 createNote()
+            }
+        )
+        items.append(
+            PaletteItem(
+                id: "action-quick-note",
+                icon: "bolt.fill",
+                title: utilityText("Быстрая заметка…", "Quick note…"),
+                subtitle: utilityText("Записать мысль в одно окно (⇧⌘N)", "Capture a thought in a small window (⇧⌘N)"),
+                category: actionCategory
+            ) {
+                showQuickNoteSheet = true
+            }
+        )
+        items.append(
+            PaletteItem(
+                id: "action-warmup-guide",
+                icon: "figure.cooldown",
+                title: utilityText("Разминка и зарядка для глаз", "Warm-up & eye exercises"),
+                subtitle: utilityText("Открыть тренажёр с таймером", "Open the timed trainer"),
+                category: actionCategory
+            ) {
+                showEyeGuide = true
+            }
+        )
+        items.append(
+            PaletteItem(
+                id: "action-home-panels",
+                icon: "slider.horizontal.3",
+                title: utilityText("Настроить панели главной", "Customize home panels"),
+                subtitle: utilityText("Порядок и видимость карточек", "Reorder and hide cards"),
+                category: actionCategory
+            ) {
+                selectedSection = .home
+                showHomeCustomize = true
             }
         )
         items.append(
@@ -1272,14 +1364,60 @@ struct SpogMacApp: App {
     private var detail: some View {
         ZStack(alignment: .bottom) {
             detailContent
-            if shouldShowEyeRestBanner {
-                eyeRestDueBanner
-                    .padding(.horizontal, 28)
-                    .padding(.bottom, 18)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            VStack(spacing: 10) {
+                if shouldShowWarmUpBanner {
+                    warmUpDueBanner
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                if shouldShowEyeRestBanner {
+                    eyeRestDueBanner
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
             }
+            .padding(.horizontal, 28)
+            .padding(.bottom, 18)
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: breakReminder.isDue)
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: warmUpReminder.isDue)
+    }
+
+    private var shouldShowWarmUpBanner: Bool {
+        settings.isEnabled(.focus)
+            && settings.warmUp.isEnabled
+            && warmUpReminder.isDue
+            && !(selectedSection == .focus && focusTab == .eyeRest)
+    }
+
+    private var warmUpDueBanner: some View {
+        HStack(spacing: 12) {
+            IconTile(systemImage: "figure.cooldown", tint: .orange, size: 34, cornerRadius: 10)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(utilityText("Пора размяться и дать глазам отдых", "Time for a warm-up and an eye break"))
+                    .font(.system(size: 13.5, weight: .bold))
+                Text(utilityText("Пара минут зарядки для глаз и тела.", "A couple of minutes of eye and body exercises."))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            Button(utilityText("Отложить", "Snooze")) {
+                warmUpReminder.snooze()
+            }
+            .buttonStyle(SoftPillButtonStyle())
+            Button(utilityText("Разминка", "Start")) {
+                showEyeGuide = true
+            }
+            .buttonStyle(PrimaryPillButtonStyle(tint: .orange))
+            Button(utilityText("Готово", "Done")) {
+                warmUpReminder.dismiss()
+            }
+            .buttonStyle(SoftPillButtonStyle())
+        }
+        .glassCard(padding: 12, radius: 16)
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
+        )
     }
 
     private var shouldShowEyeRestBanner: Bool {
@@ -1472,152 +1610,292 @@ struct SpogMacApp: App {
 
     private var homeView: some View {
         let anyModuleEnabled = AppModule.allCases.contains { settings.isEnabled($0) }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                homeHero
+        let visiblePanels = visibleHomePanels
+        let rows = homePanelRows(visiblePanels)
+        return GeometryReader { proxy in
+            let contentWidth = max(min(proxy.size.width - 56, 1160), 320)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    homeHero
 
-                if !anyModuleEnabled {
-                    VStack(spacing: 14) {
-                        IconTile(systemImage: "square.grid.2x2", tint: accentColor, size: 52, cornerRadius: 16)
-                        Text(strings.homeNoModulesTitle)
-                            .font(.system(size: 16, weight: .semibold))
-                        Text(strings.homeNoModulesSubtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                        Button(strings.homeOpenSettings) {
-                            selectedSection = .settings
+                    if !anyModuleEnabled {
+                        VStack(spacing: 14) {
+                            IconTile(systemImage: "square.grid.2x2", tint: accentColor, size: 52, cornerRadius: 16)
+                            Text(strings.homeNoModulesTitle)
+                                .font(.system(size: 16, weight: .semibold))
+                            Text(strings.homeNoModulesSubtitle)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                            Button(strings.homeOpenSettings) {
+                                selectedSection = .settings
+                            }
+                            .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
                         }
-                        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .glassCard(padding: 28)
-                } else {
-                    if settings.isEnabled(.planner) {
-                        homeStats
-                        if !soonDeadlineTasks.isEmpty {
-                            deadlineWarningPanel
-                        }
-                    }
-                    HStack(alignment: .top, spacing: 16) {
-                        if settings.isEnabled(.planner) {
-                            todayPlanCard
-                            homeSideColumn
-                                .frame(width: 262)
-                        } else {
-                            homeSideColumn
-                                .frame(maxWidth: 340, alignment: .leading)
-                        }
-                    }
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], alignment: .leading, spacing: 16) {
-                        if settings.isEnabled(.planner) {
-                            plannerSummaryCard
-                        }
-                        if settings.isEnabled(.focus) {
-                            focusSummaryCard
-                        }
-                        if settings.isEnabled(.notes) {
-                            notesSummaryCard
-                        }
-                        if settings.isEnabled(.materials) {
-                            materialsSummaryCard
-                        }
-                    }
-                    if settings.isEnabled(.planner) {
-                        DisclosureGroup(isExpanded: $showStudyOverview) {
-                            StudyDashboardCards(planner: planner, schedule: schedule, language: language, now: now,
-                                                onMarkDone: { id in
-                                planner.setStatus(taskID: id, status: .done)
-                                savePlanner()
-                            })
-                            .padding(.top, 12)
-                        } label: {
+                        .frame(maxWidth: .infinity)
+                        .glassCard(padding: 28)
+                    } else if visiblePanels.isEmpty {
+                        VStack(spacing: 12) {
+                            IconTile(systemImage: "rectangle.3.group", tint: accentColor, size: 46, cornerRadius: 14)
+                            Text(utilityText("Все панели скрыты", "All panels are hidden"))
+                                .font(.system(size: 15, weight: .semibold))
+                            Text(utilityText("Верни нужные карточки в настройке панелей.", "Bring back the cards you need in the panel settings."))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                             HStack(spacing: 8) {
-                                Image(systemName: "chart.bar.doc.horizontal")
-                                    .font(.system(size: 12.5, weight: .semibold))
-                                    .foregroundStyle(accentColor)
-                                Text(utilityText("Обзор учёбы", "Study overview"))
-                                    .font(.system(size: 13, weight: .semibold))
+                                Button(utilityText("Настроить панели", "Customize panels")) {
+                                    showHomeCustomize = true
+                                }
+                                .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+                                Button(utilityText("Показать все", "Show all")) {
+                                    settings.home.reset()
+                                    saveSettings()
+                                }
+                                .buttonStyle(SoftPillButtonStyle())
                             }
                         }
-                        .tint(.secondary)
-                        .glassCard(padding: 14)
+                        .frame(maxWidth: .infinity)
+                        .glassCard(padding: 26)
+                    } else {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                            homePanelRow(row, width: contentWidth)
+                        }
                     }
                 }
+                .padding(.horizontal, 28)
+                .padding(.top, 42)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1160, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 28)
-            .padding(.top, 42)
-            .padding(.bottom, 32)
-            .frame(maxWidth: 1160, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    @ViewBuilder
-    private var homeSideColumn: some View {
-        VStack(spacing: 16) {
-            if showDailyQuote {
-                VStack(alignment: .leading, spacing: 9) {
-                    Image(systemName: "quote.opening")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(accentColor)
-                    Text(SpogQuotes.quote(dayIndex: SpogQuotes.todayIndex(date: now), language: language))
-                        .font(.system(size: 13.5, weight: .medium))
-                        .lineSpacing(3)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(utilityText("Цитата дня", "Daily quote"))
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .tracking(0.6)
-                        .foregroundStyle(.tertiary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassCard(padding: 16)
-                .transition(.opacity)
+    private var visibleHomePanels: [HomePanel] {
+        settings.home.visiblePanels.filter { panel in
+            switch panel {
+            case .stats, .todayPlan, .plannerCard, .studyOverview, .deadlines:
+                return settings.isEnabled(.planner)
+            case .quote:
+                return showDailyQuote
+            case .quickNote, .notesCard:
+                return settings.isEnabled(.notes)
+            case .focusCard:
+                return settings.isEnabled(.focus)
+            case .materialsCard:
+                return settings.isEnabled(.materials)
             }
-            if settings.isEnabled(.notes) {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "square.and.pencil")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(accentColor)
-                        Text(utilityText("Быстрая заметка", "Quick note"))
-                            .font(.system(size: 12.5, weight: .semibold))
-                    }
-                    HStack(spacing: 6) {
-                        TextField(utilityText("Новая заметка…", "New note…"), text: $quickNoteText)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 12.5))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 6.5)
-                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .onSubmit { saveQuickNote() }
-                        Button {
-                            saveQuickNote()
-                        } label: {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(.white)
-                                .frame(width: 28, height: 28)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .fill(accentColor.opacity(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.32 : 1))
-                                )
-                        }
-                        .buttonStyle(PressScaleButtonStyle())
-                        .disabled(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .help(utilityText("Сохранить", "Save"))
-                    }
-                    if let quickNoteMessage {
-                        Text(quickNoteMessage)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
-                    }
+        }.filter { panel in
+            if panel == .deadlines { return !soonDeadlineTasks.isEmpty }
+            return true
+        }
+    }
+
+    private func homePanelRows(_ panels: [HomePanel]) -> [[HomePanel]] {
+        var rows: [[HomePanel]] = []
+        var current: [HomePanel] = []
+        var weight = 0
+        for panel in panels {
+            let panelWeight = panel.widthWeight
+            if panelWeight >= 3 {
+                if !current.isEmpty {
+                    rows.append(current)
+                    current = []
+                    weight = 0
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassCard(padding: 14)
-                .transition(.opacity)
+                rows.append([panel])
+            } else if weight + panelWeight > 3 {
+                if !current.isEmpty { rows.append(current) }
+                current = [panel]
+                weight = panelWeight
+            } else {
+                current.append(panel)
+                weight += panelWeight
             }
         }
+        if !current.isEmpty { rows.append(current) }
+        return rows
+    }
+
+    private func homePanelRow(_ panels: [HomePanel], width: CGFloat) -> some View {
+        let spacing: CGFloat = 16
+        let totalWeight = max(panels.reduce(0) { $0 + $1.widthWeight }, 1)
+        let available = max(width - spacing * CGFloat(max(panels.count - 1, 0)), 220)
+        return HStack(alignment: .top, spacing: spacing) {
+            ForEach(panels, id: \.self) { panel in
+                homePanelView(panel)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(width: available * CGFloat(panel.widthWeight) / CGFloat(totalWeight), alignment: .topLeading)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: settings.home)
+    }
+
+    @ViewBuilder
+    private func homePanelView(_ panel: HomePanel) -> some View {
+        switch panel {
+        case .stats: homeStats
+        case .deadlines: deadlineWarningPanel
+        case .todayPlan: todayPlanCard
+        case .quote: quoteCard
+        case .quickNote: quickNoteCard
+        case .plannerCard: plannerSummaryCard
+        case .focusCard: focusSummaryCard
+        case .notesCard: notesSummaryCard
+        case .materialsCard: materialsSummaryCard
+        case .studyOverview: studyOverviewCard
+        }
+    }
+
+    private var quoteCard: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Image(systemName: "quote.opening")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(accentColor)
+            Text(SpogQuotes.quote(dayIndex: SpogQuotes.todayIndex(date: now), language: language))
+                .font(.system(size: 13.5, weight: .medium))
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(utilityText("Цитата дня", "Daily quote"))
+                .font(.system(size: 10.5, weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 16)
+        .transition(.opacity)
+    }
+
+    private var quickNoteCard: some View {
+        let recent = Array(notes.quickNotes.prefix(3))
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 7) {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                Text(utilityText("Быстрая заметка", "Quick note"))
+                    .font(.system(size: 12.5, weight: .semibold))
+                Spacer(minLength: 4)
+                Button {
+                    showQuickNoteSheet = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(utilityText("Открыть окно быстрой заметки (⇧⌘N)", "Open quick note window (⇧⌘N)"))
+                if !notes.quickNotes.isEmpty {
+                    Button {
+                        noteTagFilter = nil
+                        noteSearch = ""
+                        selectedSection = .notes
+                    } label: {
+                        Text(utilityText("Все", "All") + " \(notes.quickNotes.count)")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .help(utilityText("Открыть заметки", "Open notes"))
+                }
+            }
+            HStack(spacing: 6) {
+                TextField(utilityText("Новая заметка…", "New note…"), text: $quickNoteText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12.5))
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6.5)
+                    .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .onSubmit { saveQuickNote() }
+                Button {
+                    saveQuickNote()
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(accentColor.opacity(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.32 : 1))
+                        )
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .disabled(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help(utilityText("Сохранить", "Save"))
+            }
+            if !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(recent) { note in
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(accentColor.opacity(0.6))
+                                .frame(width: 4, height: 4)
+                            Button {
+                                selectedNoteID = note.id
+                                loadSelectedNote(note.id)
+                                noteSearch = ""
+                                noteTagFilter = nil
+                                selectedSection = .notes
+                            } label: {
+                                Text(note.body.replacingOccurrences(of: "\n", with: " "))
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            .help(utilityText("Открыть заметку", "Open note"))
+                            Button {
+                                if notes.remove(id: note.id) { saveNotes() }
+                            } label: {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 8.5, weight: .bold))
+                                    .foregroundStyle(.tertiary)
+                                    .frame(width: 16, height: 16)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help(utilityText("Удалить", "Delete"))
+                        }
+                    }
+                }
+                .padding(.top, 1)
+            }
+            if let quickNoteMessage {
+                Text(quickNoteMessage)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassCard(padding: 14)
+        .transition(.opacity)
+        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: notes.quickNotes)
+    }
+
+    private var studyOverviewCard: some View {
+        DisclosureGroup(isExpanded: $showStudyOverview) {
+            StudyDashboardCards(planner: planner, schedule: schedule, language: language, now: now,
+                                onMarkDone: { id in
+                planner.setStatus(taskID: id, status: .done)
+                savePlanner()
+            })
+            .padding(.top, 12)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "chart.bar.doc.horizontal")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                Text(utilityText("Обзор учёбы", "Study overview"))
+                    .font(.system(size: 13, weight: .semibold))
+            }
+        }
+        .tint(.secondary)
+        .glassCard(padding: 14)
     }
 
     private var homeHero: some View {
@@ -1679,6 +1957,13 @@ struct SpogMacApp: App {
             }
             .buttonStyle(SoftPillButtonStyle())
         }
+        Button {
+            showHomeCustomize = true
+        } label: {
+            Label(utilityText("Панели", "Panels"), systemImage: "slider.horizontal.3")
+        }
+        .buttonStyle(SoftPillButtonStyle())
+        .help(utilityText("Порядок и видимость панелей на главной", "Reorder and hide Home panels"))
     }
 
     private var homeStats: some View {
@@ -3210,7 +3495,160 @@ struct SpogMacApp: App {
                         .frame(maxWidth: 400, alignment: .leading)
                 }
             }
+            warmUpCard
+            EyeExerciseGuideCard(language: language, onStart: { showEyeGuide = true })
+                .glassCard(padding: 18, radius: 20)
         }
+    }
+
+    private var warmUpCard: some View {
+        let isDue = warmUpReminder.isDue && settings.warmUp.isEnabled
+        let isQuiet = breakReminder.isInQuietHours(at: now)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                IconTile(systemImage: "figure.cooldown", tint: .orange, size: 32, cornerRadius: 9)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(utilityText("Разминка в случайный момент", "Random-time warm-up"))
+                        .font(.system(size: 14, weight: .bold))
+                    Text(utilityText("Напомним сделать короткую разминку и зарядку для глаз через случайный промежуток.",
+                                     "Reminds you to do a short warm-up and eye exercises after a random interval."))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Toggle("", isOn: Binding(
+                    get: { settings.warmUp.isEnabled },
+                    set: { enabled in
+                        var updated = settings.warmUp
+                        updated.isEnabled = enabled
+                        updateWarmUp(updated)
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+            }
+
+            if settings.warmUp.isEnabled {
+                Divider()
+                HStack(alignment: .center, spacing: 18) {
+                    ZStack {
+                        Circle()
+                            .stroke(Color.primary.opacity(0.07), lineWidth: 8)
+                        if isDue {
+                            Circle()
+                                .fill(Color.orange.opacity(0.14))
+                            Image(systemName: "figure.cooldown")
+                                .font(.system(size: 22, weight: .semibold))
+                                .foregroundStyle(.orange)
+                        } else {
+                            Circle()
+                                .trim(from: 0, to: max(warmUpReminder.progress, 0.006))
+                                .stroke(
+                                    AngularGradient(
+                                        colors: [Color.orange, Color.orange.opacity(0.55), Color.orange],
+                                        center: .center
+                                    ),
+                                    style: StrokeStyle(lineWidth: 8, lineCap: .round)
+                                )
+                                .rotationEffect(.degrees(-90))
+                                .animation(reduceMotion ? nil : .linear(duration: 0.25), value: warmUpReminder.progress)
+                            VStack(spacing: 2) {
+                                Text(formattedTime(warmUpReminder.remainingSeconds))
+                                    .font(.system(size: 19, weight: .bold).monospacedDigit())
+                                Text(utilityText("до разминки", "until warm-up"))
+                                    .font(.system(size: 8.5, weight: .semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .frame(width: 108, height: 108)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        if isDue {
+                            Text(utilityText("Пора размяться!", "Time to warm up!"))
+                                .font(.system(size: 15, weight: .bold))
+                            Text(utilityText("Сделай короткую зарядку для глаз и тела — встроенный тренажёр проведёт по шагам.",
+                                             "Do a short eye and body routine — the built-in trainer walks you through the steps."))
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            HStack(spacing: 8) {
+                                Button(utilityText("Начать разминку", "Start warm-up")) {
+                                    showEyeGuide = true
+                                }
+                                .buttonStyle(PrimaryPillButtonStyle(tint: .orange))
+                                Button(utilityText("Отложить", "Snooze")) {
+                                    warmUpReminder.snooze()
+                                }
+                                .buttonStyle(SoftPillButtonStyle())
+                                Button(utilityText("Готово", "Done")) {
+                                    warmUpReminder.dismiss()
+                                }
+                                .buttonStyle(SoftPillButtonStyle())
+                            }
+                        } else {
+                            Text(isQuiet ? utilityText("Тихие часы — напоминания на паузе", "Quiet hours — reminders are paused")
+                                         : utilityText("Следующая разминка через случайный интервал", "Next warm-up after a random interval"))
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(isQuiet ? .secondary : .primary)
+                            HStack(spacing: 8) {
+                                Button {
+                                    showEyeGuide = true
+                                } label: {
+                                    Label(utilityText("Тренажёр", "Trainer"), systemImage: "play.fill")
+                                }
+                                .buttonStyle(PrimaryPillButtonStyle(tint: .orange))
+                                Button(utilityText("Перенести", "Reschedule")) {
+                                    warmUpReminder.reset()
+                                }
+                                .buttonStyle(SoftPillButtonStyle())
+                            }
+                        }
+                        HStack(spacing: 14) {
+                            Stepper(value: Binding(
+                                get: { settings.warmUp.minMinutes },
+                                set: { value in
+                                    var updated = settings.warmUp
+                                    updated.minMinutes = value
+                                    if updated.maxMinutes < value { updated.maxMinutes = value }
+                                    updateWarmUp(updated)
+                                }
+                            ), in: 5...240, step: 5) {
+                                Text(utilityText("от", "from") + " \(settings.warmUp.minMinutes) \(utilityText("мин", "min"))")
+                                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            }
+                            .fixedSize()
+                            Stepper(value: Binding(
+                                get: { settings.warmUp.maxMinutes },
+                                set: { value in
+                                    var updated = settings.warmUp
+                                    updated.maxMinutes = value
+                                    if updated.minMinutes > value { updated.minMinutes = value }
+                                    updateWarmUp(updated)
+                                }
+                            ), in: 5...240, step: 5) {
+                                Text(utilityText("до", "to") + " \(settings.warmUp.maxMinutes) \(utilityText("мин", "min"))")
+                                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            }
+                            .fixedSize()
+                            Stepper(value: Binding(
+                                get: { settings.warmUp.snoozeMinutes },
+                                set: { value in
+                                    var updated = settings.warmUp
+                                    updated.snoozeMinutes = value
+                                    updateWarmUp(updated)
+                                }
+                            ), in: 1...60) {
+                                Text(utilityText("отложить", "snooze") + " \(settings.warmUp.snoozeMinutes) \(utilityText("мин", "min"))")
+                                    .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            }
+                            .fixedSize()
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .glassCard(padding: 18, radius: 20)
     }
 
     private var eyeRestStatusCard: some View {
@@ -3581,6 +4019,13 @@ struct SpogMacApp: App {
         saveSettings()
     }
 
+    private func updateWarmUp(_ newSettings: WarmUpSettings) {
+        let clamped = newSettings.clamped()
+        settings.warmUp = clamped
+        warmUpReminder.apply(settings: clamped)
+        saveSettings()
+    }
+
     private func tickTimers() {
         guard settings.isEnabled(.focus) else { return }
         if countdown.isRunning {
@@ -3590,6 +4035,9 @@ struct SpogMacApp: App {
             }
         }
         if settings.breakReminder.isEnabled && breakReminder.tick(at: now) {
+            playGentleChime()
+        }
+        if settings.warmUp.isEnabled && warmUpReminder.tick(at: now, isQuiet: breakReminder.isInQuietHours(at: now)) {
             playGentleChime()
         }
     }
@@ -5039,6 +5487,14 @@ struct SpogMacApp: App {
                         guideTipRow(strings.guideTip4, icon: "power", tint: .purple)
                     }
                 }
+
+                settingsCard(title: utilityText("Здоровье и разминка", "Health & warm-up")) {
+                    EyeExerciseGuideCard(language: language, onStart: {
+                        selectedSection = .focus
+                        focusTab = .eyeRest
+                        showEyeGuide = true
+                    })
+                }
             }
             .padding(.horizontal, 28)
             .padding(.top, 42)
@@ -5478,7 +5934,7 @@ struct SpogMacApp: App {
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let backup = SpogBackup(planner: planner, schedule: schedule, notes: notes)
+            let backup = SpogBackup(planner: planner, schedule: schedule, notes: notes, work: work, focusHistory: focusHistory)
             try SpogBackupStore.write(backup, to: url)
             settingsIsError = false
             settingsMessage = strings.settingsExportedBackup
@@ -5529,6 +5985,18 @@ struct SpogMacApp: App {
         plannerSearch = ""
         savePlanner()
         saveSchedule()
+        work = backup.work
+        saveWork()
+        if let selected = selectedWorkItemID, work.items.contains(where: { $0.id == selected }) {
+            // Keep the current selection when the imported library still has it.
+        } else {
+            selectedWorkItemID = work.items.first?.id
+        }
+        let mergedHistory = focusHistory.merged(with: backup.focusHistory)
+        focusHistory = mergedHistory
+        completedFocusSessions = max(completedFocusSessions, mergedHistory.totalSessions)
+        UserDefaults.standard.set(completedFocusSessions, forKey: "spog.completedFocusSessions")
+        saveFocusHistory()
         settingsIsError = false
         settingsMessage = strings.settingsImported(tasks: planner.tasks.count, classes: schedule.meetings.count)
     }
@@ -5561,6 +6029,8 @@ struct SpogMacApp: App {
             sidebarWidth = settings.layout.sidebarWidth
             sidebarPosition = settings.layout.sidebarPosition
             focusSession = FocusSession(settings: settings.focus)
+            breakReminder = BreakReminder(settings: settings.breakReminder)
+            warmUpReminder = WarmUpReminder(settings: settings.warmUp)
             completedFocusSessions = 0
             focusHistory = FocusHistory()
             UserDefaults.standard.removeObject(forKey: "spog.completedFocusSessions")
@@ -6154,6 +6624,7 @@ private struct MenuBarMiniApp: View {
     let focusTask: StudyTask?
     @Binding var countdown: CountdownTimer
     @Binding var breakReminder: BreakReminder
+    @Binding var warmUp: WarmUpReminder
     let eyeRestEnabled: Bool
     @ObservedObject var atmosphere: AtmospherePlayer
     @ObservedObject var clipboard: ClipboardSession
@@ -6164,6 +6635,7 @@ private struct MenuBarMiniApp: View {
     let onQuickNote: (String) -> String?
     let onOpen: (AppSection) -> Void
     let onOpenFocusTab: (FocusTab) -> Void
+    let onOpenWarmUpGuide: () -> Void
     let onToggleClipboard: (Bool) -> Void
     let onSetLanguage: (AppLanguage) -> Void
 
@@ -6244,6 +6716,9 @@ private struct MenuBarMiniApp: View {
             VStack(alignment: .leading, spacing: 12) {
                 header
                 focusPanel
+                if warmUp.settings.isEnabled && warmUp.isDue {
+                    warmUpPanel
+                }
                 if eyeRestEnabled && breakReminder.isDue {
                     eyeRestPanel
                 }
@@ -6406,6 +6881,34 @@ private struct MenuBarMiniApp: View {
                     roundIconButton("arrow.counterclockwise", help: tr("Сброс", "Reset")) {
                         countdown.reset()
                     }
+                }
+            }
+        }
+    }
+
+    private var warmUpPanel: some View {
+        panel(tr("Разминка и зарядка для глаз", "Warm-up & eye break"), icon: "figure.cooldown") {
+            Text(tr("Пора размяться: короткая зарядка для глаз и тела.", "Time for a short eye and body warm-up."))
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 7) {
+                Button {
+                    onOpenWarmUpGuide()
+                } label: {
+                    Label(tr("Начать", "Start"), systemImage: "play.fill")
+                        .font(.system(size: 11.5, weight: .semibold))
+                }
+                .buttonStyle(SoftPillButtonStyle())
+                Button {
+                    warmUp.snooze()
+                } label: {
+                    Label(tr("Отложить", "Snooze"), systemImage: "clock.arrow.circlepath")
+                        .font(.system(size: 11.5, weight: .medium))
+                }
+                .buttonStyle(SoftPillButtonStyle())
+                Spacer()
+                roundIconButton("checkmark", help: tr("Готово", "Done")) {
+                    warmUp.dismiss()
                 }
             }
         }

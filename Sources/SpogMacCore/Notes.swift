@@ -7,6 +7,8 @@ public struct Note: Identifiable, Codable, Equatable {
     public var updatedAt: Date
     public var isPinned: Bool
     public var tags: [String]
+    /// True for notes captured through a quick-note field.
+    public var isQuick: Bool
 
     public init(
         id: UUID = UUID(),
@@ -14,7 +16,8 @@ public struct Note: Identifiable, Codable, Equatable {
         body: String = "",
         updatedAt: Date = Date(),
         isPinned: Bool = false,
-        tags: [String] = []
+        tags: [String] = [],
+        isQuick: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -22,6 +25,7 @@ public struct Note: Identifiable, Codable, Equatable {
         self.updatedAt = updatedAt
         self.isPinned = isPinned
         self.tags = Note.normalizedTags(tags)
+        self.isQuick = isQuick
     }
 
     /// Trimmed title, falling back to the first non-empty body line.
@@ -62,7 +66,7 @@ public struct Note: Identifiable, Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, body, updatedAt, isPinned, tags
+        case id, title, body, updatedAt, isPinned, tags, isQuick
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,6 +77,7 @@ public struct Note: Identifiable, Codable, Equatable {
         self.updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
         self.isPinned = try container.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
         self.tags = Note.normalizedTags(try container.decodeIfPresent([String].self, forKey: .tags) ?? [])
+        self.isQuick = try container.decodeIfPresent(Bool.self, forKey: .isQuick) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -83,6 +88,7 @@ public struct Note: Identifiable, Codable, Equatable {
         try container.encode(updatedAt, forKey: .updatedAt)
         try container.encode(isPinned, forKey: .isPinned)
         try container.encode(tags, forKey: .tags)
+        try container.encode(isQuick, forKey: .isQuick)
     }
 }
 
@@ -115,12 +121,12 @@ public struct NotesCollection: Codable, Equatable {
     }
 
     @discardableResult
-    public mutating func addValidated(title: String, body: String, date: Date = Date()) throws -> Note {
+    public mutating func addValidated(title: String, body: String, date: Date = Date(), isQuick: Bool = false) throws -> Note {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
               !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw NoteError.empty
         }
-        let note = Note(title: title, body: body, updatedAt: date)
+        let note = Note(title: title, body: body, updatedAt: date, isQuick: isQuick)
         notes.insert(note, at: 0)
         sort()
         return note
@@ -162,7 +168,8 @@ public struct NotesCollection: Codable, Equatable {
             body: existing.body,
             updatedAt: date,
             isPinned: false,
-            tags: existing.tags
+            tags: existing.tags,
+            isQuick: existing.isQuick
         )
         notes.insert(copy, at: 0)
         sort()
@@ -181,6 +188,13 @@ public struct NotesCollection: Codable, Equatable {
                 note.body.localizedCaseInsensitiveContains(needle) ||
                 note.tags.contains(where: { $0.localizedCaseInsensitiveContains(needle) })
         }
+    }
+
+    /// Quick notes, newest first, for the home dashboard and menu bar.
+    public var quickNotes: [Note] {
+        notes
+            .filter { $0.isQuick }
+            .sorted { $0.updatedAt > $1.updatedAt }
     }
 
     /// Every tag in the collection, sorted for the filter bar.
