@@ -189,6 +189,7 @@ struct SpogMacApp: App {
     @State private var sidebarPosition: LayoutPreset = .defaultLayout
     @Namespace private var navNamespace
     @State private var breathPhase = false
+    @State private var showCommandPalette = false
 
     @State private var now = Date()
 
@@ -435,6 +436,13 @@ struct SpogMacApp: App {
                     onCancel: { renameMaterialID = nil }
                 )
             }
+            .sheet(isPresented: $showCommandPalette) {
+                CommandPaletteView(
+                    language: language,
+                    items: buildPaletteItems(),
+                    onClose: { showCommandPalette = false }
+                )
+            }
             .alert(
                 strings.deleteConfirmTitle,
                 isPresented: Binding(
@@ -572,6 +580,11 @@ struct SpogMacApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandMenu(strings.sectionMenu) {
+                Button(utilityText("Быстрый поиск…", "Quick search…")) {
+                    showCommandPalette = true
+                }
+                .keyboardShortcut("k", modifiers: .command)
+                Divider()
                 commandButton(.openHome, title: strings.moduleHome)
                 commandButton(.openPlanner, title: strings.modulePlanner, module: .planner)
                 commandButton(.openFocus, title: strings.moduleFocus, module: .focus)
@@ -681,6 +694,210 @@ struct SpogMacApp: App {
             }
         }
         return modifiers
+    }
+
+    private func buildPaletteItems() -> [PaletteItem] {
+        var items: [PaletteItem] = []
+        let sectionCategory = utilityText("Раздел", "Section")
+        let actionCategory = utilityText("Действие", "Action")
+        let taskCategory = utilityText("Задача", "Task")
+        let noteCategory = utilityText("Заметка", "Note")
+        let materialCategory = utilityText("Материал", "Material")
+        let workCategory = utilityText("Работа", "Work")
+
+        func addSection(_ title: String, _ subtitle: String, _ icon: String, _ action: @escaping () -> Void) {
+            items.append(
+                PaletteItem(
+                    id: "section-\(items.count)",
+                    icon: icon,
+                    title: title,
+                    subtitle: subtitle,
+                    category: sectionCategory,
+                    action: action
+                )
+            )
+        }
+
+        addSection(strings.moduleHome, utilityText("Обзор дня и сводка", "Daily overview"), "house.fill") {
+            selectedSection = .home
+        }
+        if settings.isEnabled(.planner) {
+            addSection(strings.modulePlanner, utilityText("Задания, дедлайны и расписание", "Tasks, deadlines and schedule"), "graduationcap.fill") {
+                selectedSection = .planner
+            }
+        }
+        if settings.isEnabled(.focus) {
+            addSection(strings.moduleFocus, strings.focusSubtitle, "timer") {
+                selectedSection = .focus
+            }
+        }
+        if settings.isEnabled(.notes) {
+            addSection(strings.moduleNotes, utilityText("Заметки и теги", "Notes and tags"), "note.text") {
+                selectedSection = .notes
+            }
+        }
+        if settings.isEnabled(.materials) {
+            addSection(strings.moduleMaterials, utilityText("Папки с файлами", "File folders"), "folder.fill") {
+                selectedSection = .materials
+            }
+        }
+        if settings.isEnabled(.work) {
+            addSection(strings.moduleWork, strings.workSubtitle, "briefcase.fill") {
+                selectedSection = .work
+            }
+        }
+        addSection(strings.moduleClipboard, utilityText("История буфера", "Clipboard history"), "doc.on.clipboard") {
+            selectedSection = .clipboard
+        }
+        addSection(utilityText("Атмосфера", "Atmosphere"), utilityText("Звуки и музыка", "Sounds and music"), "waveform") {
+            selectedSection = .atmosphere
+        }
+        if settings.isEnabled(.displays) {
+            addSection(strings.moduleDisplays, utilityText("Пресеты расстановки", "Display presets"), "display") {
+                selectedSection = .displays
+            }
+        }
+        addSection(strings.moduleSettings, utilityText("Внешний вид, язык и модули", "Appearance, language and modules"), "gearshape.fill") {
+            selectedSection = .settings
+        }
+        addSection(strings.moduleGuide, utilityText("Подсказки и сочетания", "Tips and shortcuts"), "questionmark.circle") {
+            selectedSection = .guide
+        }
+
+        items.append(
+            PaletteItem(
+                id: "action-new-note",
+                icon: "square.and.pencil",
+                title: strings.commandNewNote,
+                subtitle: utilityText("Создать заметку и открыть её", "Create and open a note"),
+                category: actionCategory
+            ) {
+                selectedSection = .notes
+                createNote()
+            }
+        )
+        items.append(
+            PaletteItem(
+                id: "action-focus-toggle",
+                icon: focusSession.isRunning ? "pause.fill" : "play.fill",
+                title: focusSession.isRunning ? strings.focusPause : (focusSession.remainingSeconds < focusSession.totalSeconds ? strings.focusResume : strings.focusStart),
+                subtitle: utilityText("Управление фокус-таймером", "Control the focus timer"),
+                category: actionCategory
+            ) {
+                selectedSection = .focus
+                focusTab = .focus
+                if focusSession.isRunning {
+                    focusSession.pause()
+                } else {
+                    focusSession.start()
+                }
+            }
+        )
+        items.append(
+            PaletteItem(
+                id: "action-atmosphere-toggle",
+                icon: atmosphere.playing ? "pause.fill" : "waveform",
+                title: atmosphere.playing ? utilityText("Остановить фоновый звук", "Stop background sound") : utilityText("Включить атмосферу", "Play atmosphere"),
+                subtitle: utilityText("Звуки природы и музыка", "Ambient sounds and music"),
+                category: actionCategory
+            ) {
+                selectedSection = .atmosphere
+                atmosphere.toggle()
+            }
+        )
+        if settings.isEnabled(.planner) {
+            items.append(
+                PaletteItem(
+                    id: "action-new-task",
+                    icon: "plus.circle",
+                    title: strings.commandNewTask,
+                    subtitle: utilityText("Открыть планер", "Open planner"),
+                    category: actionCategory
+                ) {
+                    plannerTab = .tasks
+                    selectedSection = .planner
+                }
+            )
+        }
+
+        if settings.isEnabled(.planner) {
+            for task in planner.tasks {
+                items.append(
+                    PaletteItem(
+                        id: "task-\(task.id.uuidString)",
+                        icon: "checklist",
+                        title: task.title,
+                        subtitle: "\(task.course) · \(task.kind.displayTitle(for: language)) · \(SpogFormat.dateTime(task.dueDate))",
+                        category: taskCategory
+                    ) {
+                        selectedSection = .planner
+                        plannerTab = .tasks
+                        editingTask = task
+                    }
+                )
+            }
+        }
+
+        if settings.isEnabled(.notes) {
+            for note in notes.notes {
+                let title = note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle
+                let tags = note.tags.isEmpty ? "" : note.tags.map { "#\($0)" }.joined(separator: " ")
+                let subtitle = tags.isEmpty ? String(note.body.prefix(70)) : tags
+                items.append(
+                    PaletteItem(
+                        id: "note-\(note.id.uuidString)",
+                        icon: "note.text",
+                        title: title,
+                        subtitle: subtitle,
+                        category: noteCategory
+                    ) {
+                        noteSearch = ""
+                        noteTagFilter = nil
+                        selectedSection = .notes
+                        selectedNoteID = note.id
+                        loadSelectedNote(note.id)
+                    }
+                )
+            }
+        }
+
+        if settings.isEnabled(.materials) {
+            for folder in materials.folders {
+                items.append(
+                    PaletteItem(
+                        id: "material-\(folder.id.uuidString)",
+                        icon: "folder.fill",
+                        title: folder.name,
+                        subtitle: folder.path,
+                        category: materialCategory
+                    ) {
+                        selectedSection = .materials
+                        selectedMaterialID = folder.id
+                        loadMaterialEntries(folder.id)
+                    }
+                )
+            }
+        }
+
+        if settings.isEnabled(.work) {
+            for item in work.items {
+                let subtitle = item.deadline.map { SpogFormat.dateTime($0) } ?? ""
+                items.append(
+                    PaletteItem(
+                        id: "work-\(item.id.uuidString)",
+                        icon: "briefcase.fill",
+                        title: item.name,
+                        subtitle: subtitle,
+                        category: workCategory
+                    ) {
+                        selectedSection = .work
+                        selectedWorkItemID = item.id
+                    }
+                )
+            }
+        }
+
+        return items
     }
 
     private func perform(_ command: AppCommand) {
@@ -811,7 +1028,36 @@ struct SpogMacApp: App {
             }
             .padding(.horizontal, 16)
             .padding(.top, 46)
-            .padding(.bottom, 14)
+            .padding(.bottom, 10)
+
+            Button {
+                showCommandPalette = true
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    Text(utilityText("Поиск…", "Search…"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    Text("⌘K")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.75)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 10)
+            .help(utilityText("Быстрый поиск по всему приложению (⌘K)", "Search everything (⌘K)"))
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 4) {
