@@ -39,12 +39,49 @@ extension View {
 
 private struct HoverLiftModifier: ViewModifier {
     @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .offset(y: hovering ? -2 : 0)
-            .animation(.easeOut(duration: 0.16), value: hovering)
+            .scaleEffect(hovering && !reduceMotion ? 1.012 : 1)
+            .offset(y: hovering && !reduceMotion ? -2 : 0)
+            .shadow(
+                color: Color.black.opacity(hovering ? 0.10 : 0),
+                radius: hovering ? 10 : 0,
+                x: 0,
+                y: hovering ? 5 : 0
+            )
+            .animation(.spring(response: 0.28, dampingFraction: 0.8), value: hovering)
             .onHover { hovering = $0 }
+    }
+}
+
+struct PressScaleButtonStyle: ButtonStyle {
+    var scale: CGFloat = 0.93
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+struct HoverScaleModifier: ViewModifier {
+    var scale: CGFloat = 1.02
+    @State private var hovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(hovering && !reduceMotion ? scale : 1)
+            .animation(.easeOut(duration: 0.14), value: hovering)
+            .onHover { hovering = $0 }
+    }
+}
+
+extension View {
+    func hoverScale(_ scale: CGFloat = 1.02) -> some View {
+        modifier(HoverScaleModifier(scale: scale))
     }
 }
 
@@ -278,24 +315,30 @@ struct StatTile: View {
             Text(value)
                 .font(.system(size: 23, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.primary)
-            if let progress {
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.primary.opacity(0.07))
-                        Capsule()
-                            .fill(tint)
-                            .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
+            Group {
+                if let progress {
+                    GeometryReader { geometry in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.primary.opacity(0.07))
+                            Capsule()
+                                .fill(tint)
+                                .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
+                        }
                     }
+                    .frame(height: 4)
+                } else {
+                    Color.clear.frame(height: 4)
                 }
-                .frame(height: 4)
             }
             Text(subtitle)
                 .font(.system(size: 11.5, weight: .regular))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .glassCard(padding: 13, radius: 12)
+        .scaleEffect(hovering && action != nil ? 1.018 : 1)
+        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: hovering)
 
         if let action {
             Button(action: action) { body }

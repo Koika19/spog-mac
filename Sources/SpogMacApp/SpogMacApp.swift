@@ -184,6 +184,8 @@ struct SpogMacApp: App {
     @State private var pendingScheduleImport: ClassSchedule?
     @State private var sidebarWidth: Int = 232
     @State private var sidebarPosition: LayoutPreset = .defaultLayout
+    @Namespace private var navNamespace
+    @State private var breathPhase = false
 
     @State private var now = Date()
 
@@ -362,6 +364,7 @@ struct SpogMacApp: App {
             }
             .ignoresSafeArea()
             .tint(accentColor)
+            .onAppear { breathPhase = true }
             .preferredColorScheme(preferredScheme)
             .frame(minWidth: 980, minHeight: 640)
             .sheet(item: $editingTask) { task in
@@ -714,7 +717,13 @@ struct SpogMacApp: App {
     private func bottomNavButton(_ section: AppSection, title: String, icon: String) -> some View {
         let isSelected = selectedSection == section
         return Button {
-            selectedSection = section
+            if reduceMotion {
+                selectedSection = section
+            } else {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                    selectedSection = section
+                }
+            }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: icon)
@@ -731,6 +740,7 @@ struct SpogMacApp: App {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(accentColor.opacity(0.15))
+                        .matchedGeometryEffect(id: "navSelection", in: navNamespace)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -864,7 +874,13 @@ struct SpogMacApp: App {
     ) -> some View {
         let isSelected = selectedSection == section
         return Button {
-            selectedSection = section
+            if reduceMotion {
+                selectedSection = section
+            } else {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                    selectedSection = section
+                }
+            }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: icon)
@@ -895,6 +911,7 @@ struct SpogMacApp: App {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(accentColor.opacity(0.15))
+                        .matchedGeometryEffect(id: "navSelection", in: navNamespace)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -1189,41 +1206,16 @@ struct SpogMacApp: App {
                         if !soonDeadlineTasks.isEmpty {
                             deadlineWarningPanel
                         }
-                        todayPlanCard
-                        DisclosureGroup(utilityText("Обзор учёбы", "Study overview"), isExpanded: $showStudyOverview) {
-                            StudyDashboardCards(planner: planner, schedule: schedule, language: language, now: now,
-                                                onMarkDone: { id in
-                                planner.setStatus(taskID: id, status: .done)
-                                savePlanner()
-                            })
-                            .padding(.top, 12)
-                        }
-                        .glassCard(padding: 16)
                     }
-                    if showDailyQuote {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(utilityText("Цитата дня", "Daily quote"), systemImage: "quote.bubble")
-                                .font(.headline)
-                            Text(SpogQuotes.quote(dayIndex: SpogQuotes.todayIndex(date: now), language: language))
-                                .font(.body)
-                                .foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 16) {
+                        if settings.isEnabled(.planner) {
+                            todayPlanCard
+                            homeSideColumn
+                                .frame(width: 262)
+                        } else {
+                            homeSideColumn
+                                .frame(maxWidth: 340, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .glassCard(padding: 16)
-                    }
-                    if settings.isEnabled(.notes) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                TextField(utilityText("Быстрая заметка", "Quick note"), text: $quickNoteText)
-                                    .textFieldStyle(.roundedBorder)
-                                Button(utilityText("Сохранить", "Save")) { saveQuickNote() }
-                                    .disabled(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            }
-                            if let quickNoteMessage {
-                                Text(quickNoteMessage).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        .glassCard(padding: 12)
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], alignment: .leading, spacing: 16) {
                         if settings.isEnabled(.planner) {
@@ -1239,6 +1231,26 @@ struct SpogMacApp: App {
                             materialsSummaryCard
                         }
                     }
+                    if settings.isEnabled(.planner) {
+                        DisclosureGroup(isExpanded: $showStudyOverview) {
+                            StudyDashboardCards(planner: planner, schedule: schedule, language: language, now: now,
+                                                onMarkDone: { id in
+                                planner.setStatus(taskID: id, status: .done)
+                                savePlanner()
+                            })
+                            .padding(.top, 12)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "chart.bar.doc.horizontal")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(accentColor)
+                                Text(utilityText("Обзор учёбы", "Study overview"))
+                                    .font(.system(size: 13, weight: .semibold))
+                            }
+                        }
+                        .tint(.secondary)
+                        .glassCard(padding: 14)
+                    }
                 }
             }
             .padding(.horizontal, 28)
@@ -1246,6 +1258,73 @@ struct SpogMacApp: App {
             .padding(.bottom, 32)
             .frame(maxWidth: 1160, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var homeSideColumn: some View {
+        VStack(spacing: 16) {
+            if showDailyQuote {
+                VStack(alignment: .leading, spacing: 9) {
+                    Image(systemName: "quote.opening")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(accentColor)
+                    Text(SpogQuotes.quote(dayIndex: SpogQuotes.todayIndex(date: now), language: language))
+                        .font(.system(size: 13.5, weight: .medium))
+                        .lineSpacing(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(utilityText("Цитата дня", "Daily quote"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .tracking(0.6)
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(padding: 16)
+                .transition(.opacity)
+            }
+            if settings.isEnabled(.notes) {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "square.and.pencil")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(accentColor)
+                        Text(utilityText("Быстрая заметка", "Quick note"))
+                            .font(.system(size: 12.5, weight: .semibold))
+                    }
+                    HStack(spacing: 6) {
+                        TextField(utilityText("Новая заметка…", "New note…"), text: $quickNoteText)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12.5))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 6.5)
+                            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .onSubmit { saveQuickNote() }
+                        Button {
+                            saveQuickNote()
+                        } label: {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(.white)
+                                .frame(width: 28, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .fill(accentColor.opacity(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.32 : 1))
+                                )
+                        }
+                        .buttonStyle(PressScaleButtonStyle())
+                        .disabled(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .help(utilityText("Сохранить", "Save"))
+                    }
+                    if let quickNoteMessage {
+                        Text(quickNoteMessage)
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassCard(padding: 14)
+                .transition(.opacity)
+            }
         }
     }
 
@@ -1663,6 +1742,7 @@ struct SpogMacApp: App {
             }
         }
         .glassCard(padding: 16)
+        .hoverLift()
     }
 
     private var focusSummaryCard: some View {
@@ -1710,6 +1790,7 @@ struct SpogMacApp: App {
             }
         }
         .glassCard(padding: 16)
+        .hoverLift()
     }
 
     private var notesSummaryCard: some View {
@@ -1735,9 +1816,11 @@ struct SpogMacApp: App {
                 }
             }
             HStack {
-                Text("\(notes.notes.count)")
-                    .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                if !notes.notes.isEmpty {
+                    Text("\(notes.notes.count)")
+                        .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button(strings.homeOpenNotes) {
                     selectedSection = .notes
@@ -1746,6 +1829,7 @@ struct SpogMacApp: App {
             }
         }
         .glassCard(padding: 16)
+        .hoverLift()
     }
 
     private var materialsSummaryCard: some View {
@@ -1756,9 +1840,15 @@ struct SpogMacApp: App {
                 .foregroundStyle(.secondary)
             let submissions = materials.folders.filter { $0.category == .submission }.count
             let theory = materials.folders.filter { $0.category == .theory }.count
-            HStack(spacing: 6) {
-                TagChip(text: "\(MaterialCategory.submission.displayTitle(for: language)): \(submissions)", color: .orange)
-                TagChip(text: "\(MaterialCategory.theory.displayTitle(for: language)): \(theory)", color: accentColor)
+            if submissions + theory > 0 {
+                HStack(spacing: 6) {
+                    if submissions > 0 {
+                        TagChip(text: "\(MaterialCategory.submission.displayTitle(for: language)): \(submissions)", color: .orange)
+                    }
+                    if theory > 0 {
+                        TagChip(text: "\(MaterialCategory.theory.displayTitle(for: language)): \(theory)", color: accentColor)
+                    }
+                }
             }
             HStack {
                 Spacer()
@@ -1769,6 +1859,7 @@ struct SpogMacApp: App {
             }
         }
         .glassCard(padding: 16)
+        .hoverLift()
     }
 
     // MARK: - Planner
@@ -2441,6 +2532,7 @@ struct SpogMacApp: App {
                 }
             }
             .padding(.horizontal, 28)
+            .padding(.top, 40)
             .padding(.bottom, 30)
             .frame(maxWidth: 1040, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -2458,6 +2550,15 @@ struct SpogMacApp: App {
                 VStack(spacing: 16) {
                     ZStack {
                         Circle()
+                            .fill(accentColor.opacity(focusSession.isRunning ? 0.16 : 0.05))
+                            .frame(width: 150, height: 150)
+                            .blur(radius: 26)
+                            .scaleEffect(focusSession.isRunning && !reduceMotion ? (breathPhase ? 1.16 : 0.9) : 1)
+                            .animation(
+                                reduceMotion ? nil : .easeInOut(duration: 2.6).repeatForever(autoreverses: true),
+                                value: breathPhase
+                            )
+                        Circle()
                             .stroke(Color.primary.opacity(0.07), lineWidth: 12)
                         Circle()
                             .trim(from: 0, to: max(focusSession.progress, 0.004))
@@ -2469,6 +2570,7 @@ struct SpogMacApp: App {
                                 style: StrokeStyle(lineWidth: 12, lineCap: .round)
                             )
                             .rotationEffect(.degrees(-90))
+                            .shadow(color: accentColor.opacity(focusSession.isRunning ? 0.35 : 0.12), radius: focusSession.isRunning ? 9 : 3)
                             .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
                         VStack(spacing: 5) {
                             Text(focusSession.phase.displayTitle(for: language).uppercased())
@@ -2478,12 +2580,14 @@ struct SpogMacApp: App {
                             Text(formattedTime(focusSession.remainingSeconds))
                                 .font(.system(size: 46, weight: .bold).monospacedDigit())
                                 .foregroundStyle(.primary)
+                                .contentTransition(.opacity)
                             Text(strings.focusCycle(focusSession.cycleNumber, of: focusSession.settings.cyclesBeforeLongBreak))
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
                     }
                     .frame(width: 228, height: 228)
+                    .animation(.easeInOut(duration: 0.3), value: focusSession.isRunning)
 
                     HStack(spacing: 8) {
                         Button {
@@ -4332,19 +4436,24 @@ struct SpogMacApp: App {
 
                 settingsCard(title: strings.settingsModules) {
                     ForEach(AppModule.allCases, id: \.self) { module in
-                        Toggle(isOn: Binding(
-                            get: { settings.isEnabled(module) },
-                            set: { setModule(module, enabled: $0) }
-                        )) {
+                        HStack(alignment: .center, spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(module.displayTitle(for: language))
-                                    .font(.subheadline.weight(.medium))
+                                    .font(.system(size: 13, weight: .medium))
                                 Text(strings.moduleDescription(module))
-                                    .font(.caption)
+                                    .font(.system(size: 11.5))
                                     .foregroundStyle(.secondary)
                             }
+                            Spacer(minLength: 8)
+                            Toggle("", isOn: Binding(
+                                get: { settings.isEnabled(module) },
+                                set: { setModule(module, enabled: $0) }
+                            ))
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
                         }
-                        .toggleStyle(.switch)
+                        .padding(.vertical, 2)
                         if module != AppModule.allCases.last {
                             Divider()
                         }
