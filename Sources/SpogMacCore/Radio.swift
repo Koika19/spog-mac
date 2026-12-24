@@ -158,6 +158,51 @@ public enum RadioCatalog {
     public static var allTracks: [RadioTrack] {
         RadioStation.allCases.flatMap { tracks(for: $0) }
     }
+
+    /// Plain-text attribution shown with the player.
+    public static func attribution(for language: AppLanguage) -> String {
+        switch language {
+        case .ru: return "Музыка: \(artist) (incompetech.com), лицензия \(licenseName)"
+        case .en: return "Music: \(artist) (incompetech.com), licensed under \(licenseName)"
+        }
+    }
+}
+
+/// Persisted radio preferences. The player itself never starts on launch.
+public struct RadioSettings: Codable, Equatable {
+    public var station: RadioStation
+    public var trackIndex: Int
+    public var volume: Double
+    public var sleepMinutes: Int
+
+    public static let sleepOptions = [0, 15, 30, 60]
+
+    public init(
+        station: RadioStation = .study,
+        trackIndex: Int = 0,
+        volume: Double = 0.7,
+        sleepMinutes: Int = 0
+    ) {
+        self.station = station
+        self.trackIndex = trackIndex
+        self.volume = min(max(volume.isFinite ? volume : 0.7, 0), 1)
+        let count = RadioCatalog.tracks(for: station).count
+        self.trackIndex = count > 0 ? min(max(trackIndex, 0), count - 1) : 0
+        self.sleepMinutes = Self.sleepOptions.contains(sleepMinutes) ? sleepMinutes : 0
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case station, trackIndex, volume, sleepMinutes
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let station = (try? container.decodeIfPresent(RadioStation.self, forKey: .station)) ?? .study
+        let trackIndex = (try? container.decodeIfPresent(Int.self, forKey: .trackIndex)) ?? 0
+        let volume = (try? container.decodeIfPresent(Double.self, forKey: .volume)) ?? 0.7
+        let sleepMinutes = (try? container.decodeIfPresent(Int.self, forKey: .sleepMinutes)) ?? 0
+        self.init(station: station, trackIndex: trackIndex, volume: volume, sleepMinutes: sleepMinutes)
+    }
 }
 
 /// Small deterministic playlist state machine for sequential radio playback.

@@ -19,6 +19,7 @@ private enum AppSection: Hashable {
     case work
     case clipboard
     case atmosphere
+    case radio
     case displays
     case assistant
     case settings
@@ -109,6 +110,7 @@ struct SpogMacApp: App {
     @StateObject private var clipboard = ClipboardSession()
     @StateObject private var atmosphere: AtmospherePlayer
     @StateObject private var notch = NotchController()
+    @StateObject private var radio: RadioPlayer
     @StateObject private var assistant: AssistantStore
     @StateObject private var assistantOrb = AssistantOrbController()
     @AppStorage("spog.showDailyQuote") private var showDailyQuote = true
@@ -229,6 +231,7 @@ struct SpogMacApp: App {
         let loadedSettings = AppSettingsStore.load(from: dir.appendingPathComponent("settings.json"))
         _atmosphere = StateObject(wrappedValue: AtmospherePlayer(storeURL: dir.appendingPathComponent("atmosphere.json")))
         _assistant = StateObject(wrappedValue: AssistantStore(historyURL: dir.appendingPathComponent("assistant.json")))
+        _radio = StateObject(wrappedValue: RadioPlayer(settings: loadedSettings.radio))
         _language = State(initialValue: loadedSettings.language ?? AppLanguage.current)
         self.plannerURL = dir.appendingPathComponent("planner.json")
         self.settingsURL = dir.appendingPathComponent("settings.json")
@@ -438,8 +441,17 @@ struct SpogMacApp: App {
                     breathPhase = true
                     startNotch()
                     startAssistant()
+                    radio.language = language
+                    radio.onSettingsChange = { updated in
+                        guard settings.radio != updated else { return }
+                        settings.radio = updated
+                        saveSettings()
+                    }
                 }
-                .onChange(of: language) { _ in syncAssistant() }
+                .onChange(of: language) { _ in
+                    syncAssistant()
+                    radio.language = language
+                }
                 .onChange(of: accentColor) { _ in syncAssistant() }
             }
             .ignoresSafeArea()
@@ -645,6 +657,7 @@ struct SpogMacApp: App {
                 tickTimers()
                 clipboard.tick()
                 atmosphere.tick()
+                radio.tick()
                 syncNotchData()
             }
         }
@@ -755,6 +768,9 @@ struct SpogMacApp: App {
             HStack(spacing: 5) {
                 if atmosphere.playing {
                     Image(systemName: "waveform")
+                }
+                if radio.isPlaying {
+                    Image(systemName: "dot.radiowaves.left.and.right")
                 }
                 if focusSession.isRunning {
                     Image(systemName: "timer")
@@ -868,6 +884,9 @@ struct SpogMacApp: App {
         }
         addSection(utilityText("Атмосфера", "Atmosphere"), utilityText("Звуки и музыка", "Sounds and music"), "waveform") {
             selectedSection = .atmosphere
+        }
+        addSection(utilityText("Радио", "Radio"), utilityText("Онлайн-станции: учёба, работа, кодинг, отдых, бодрое", "Online stations: study, work, coding, chill, upbeat"), "dot.radiowaves.left.and.right") {
+            selectedSection = .radio
         }
         if settings.isEnabled(.displays) {
             addSection(strings.moduleDisplays, utilityText("Пресеты расстановки", "Display presets"), "display") {
@@ -1119,6 +1138,7 @@ struct SpogMacApp: App {
                 }
                 bottomNavButton(.clipboard, title: utilityText("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard")
                 bottomNavButton(.atmosphere, title: utilityText("Атмосфера", "Atmosphere"), icon: "waveform")
+                bottomNavButton(.radio, title: utilityText("Радио", "Radio"), icon: "dot.radiowaves.left.and.right")
                 bottomNavButton(.guide, title: strings.moduleGuide, icon: "questionmark.circle.fill")
                 bottomNavButton(.settings, title: strings.moduleSettings, icon: "gearshape.fill")
             }
@@ -1274,6 +1294,8 @@ struct SpogMacApp: App {
                     navButton(.clipboard, title: utilityText("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard")
                     navButton(.atmosphere, title: utilityText("Атмосфера", "Atmosphere"), icon: "waveform",
                               badge: atmosphere.playing ? "♪" : nil)
+                    navButton(.radio, title: utilityText("Радио", "Radio"), icon: "dot.radiowaves.left.and.right",
+                              badge: radio.isPlaying ? "♪" : nil)
                     navButton(.assistant, title: utilityText("Помощник", "Assistant"), icon: "sparkles",
                               badge: assistant.isStreaming ? "…" : nil,
                               badgeColor: accentColor)
@@ -1559,6 +1581,8 @@ struct SpogMacApp: App {
             ClipboardPanel(session: clipboard, language: language)
         case .atmosphere:
             AtmospherePanel(player: atmosphere, language: language)
+        case .radio:
+            RadioPanel(player: radio, language: language)
         case .displays:
             if settings.isEnabled(.displays) {
                 displaysView
@@ -6697,6 +6721,7 @@ struct SpogMacApp: App {
             notes = NotesCollection()
             clipboard.enable(false)
             atmosphere.reset()
+            radio.reset()
             quickNoteText = ""
             quickNoteMessage = nil
             showDailyQuote = true
@@ -7392,6 +7417,7 @@ private struct MenuBarMiniApp: View {
             MiniNavItem(id: 6, section: .displays, title: tr("Дисплеи", "Displays"), icon: "display"),
             MiniNavItem(id: 7, section: .clipboard, title: tr("Буфер", "Clipboard"), icon: "doc.on.clipboard"),
             MiniNavItem(id: 8, section: .atmosphere, title: tr("Атмосфера", "Atmosphere"), icon: "waveform"),
+            MiniNavItem(id: 11, section: .radio, title: tr("Радио", "Radio"), icon: "dot.radiowaves.left.and.right"),
             MiniNavItem(id: 9, section: .settings, title: tr("Настройки", "Settings"), icon: "gearshape.fill"),
             MiniNavItem(id: 10, section: .guide, title: tr("Справка", "Help"), icon: "questionmark.circle"),
         ]

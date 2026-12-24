@@ -179,6 +179,8 @@ public struct AppSettings: Codable, Equatable {
     public var assistant: AssistantSettings
     /// Interface zoom level.
     public var appScale: AppScale
+    /// Radio station, track, volume and sleep timer preferences.
+    public var radio: RadioSettings
 
     public init(
         enabledModules: [AppModule] = AppModule.defaultEnabled,
@@ -194,7 +196,8 @@ public struct AppSettings: Codable, Equatable {
         mirror: MirrorSettings = MirrorSettings(),
         notch: NotchSettings = NotchSettings(),
         assistant: AssistantSettings = AssistantSettings(),
-        appScale: AppScale = .standard
+        appScale: AppScale = .standard,
+        radio: RadioSettings = RadioSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -210,6 +213,7 @@ public struct AppSettings: Codable, Equatable {
         self.notch = notch
         self.assistant = assistant
         self.appScale = appScale
+        self.radio = radio
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -232,7 +236,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch, assistant, appScale
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch, assistant, appScale, radio
     }
 
     public init(from decoder: Decoder) throws {
@@ -251,6 +255,7 @@ public struct AppSettings: Codable, Equatable {
         let notch = try container.decodeIfPresent(NotchSettings.self, forKey: .notch) ?? NotchSettings()
         let assistant = try container.decodeIfPresent(AssistantSettings.self, forKey: .assistant) ?? AssistantSettings()
         let appScale = (try? container.decodeIfPresent(AppScale.self, forKey: .appScale)) ?? .standard
+        let radio = (try? container.decodeIfPresent(RadioSettings.self, forKey: .radio)) ?? RadioSettings()
         self.init(
             enabledModules: modules,
             focus: focus,
@@ -265,7 +270,8 @@ public struct AppSettings: Codable, Equatable {
             mirror: mirror,
             notch: notch,
             assistant: assistant,
-            appScale: appScale
+            appScale: appScale,
+            radio: radio
         )
     }
 }
