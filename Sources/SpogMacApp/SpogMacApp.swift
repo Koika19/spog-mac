@@ -107,6 +107,7 @@ struct SpogMacApp: App {
     @State private var selectedSection: AppSection = .home
     @StateObject private var clipboard = ClipboardSession()
     @StateObject private var atmosphere: AtmospherePlayer
+    @StateObject private var notch = NotchController()
     @AppStorage("spog.showDailyQuote") private var showDailyQuote = true
     @State private var showStudyOverview = false
     @State private var quickNoteText = ""
@@ -414,7 +415,10 @@ struct SpogMacApp: App {
             }
             .ignoresSafeArea()
             .tint(accentColor)
-            .onAppear { breathPhase = true }
+            .onAppear {
+                breathPhase = true
+                startNotch()
+            }
             .preferredColorScheme(preferredScheme)
             .frame(minWidth: 980, minHeight: 640)
             .sheet(item: $editingTask) { task in
@@ -616,6 +620,7 @@ struct SpogMacApp: App {
                 tickTimers()
                 clipboard.tick()
                 atmosphere.tick()
+                syncNotchData()
             }
         }
         .windowStyle(.hiddenTitleBar)
@@ -639,6 +644,10 @@ struct SpogMacApp: App {
                     showQuickNoteSheet = true
                 }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
+                Button(utilityText("Показать чёлку", "Show notch")) {
+                    notch.expandOnCurrentScreen()
+                }
+                .keyboardShortcut("n", modifiers: [.command, .option])
                 Divider()
                 commandButton(.newTask, title: strings.commandNewTask, module: .planner)
                 commandButton(.newNote, title: strings.commandNewNote, module: .notes)
@@ -1366,7 +1375,7 @@ struct SpogMacApp: App {
         ZStack(alignment: .bottom) {
             detailContent
                 .id(selectedSection)
-                .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .bottom)))
+                .transition(reduceMotion ? .identity : .opacity)
             VStack(spacing: 10) {
                 if shouldShowWarmUpBanner {
                     warmUpDueBanner
@@ -1382,7 +1391,7 @@ struct SpogMacApp: App {
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: breakReminder.isDue)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: warmUpReminder.isDue)
-        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: selectedSection)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: selectedSection)
     }
 
     private var shouldShowWarmUpBanner: Bool {
@@ -2472,11 +2481,16 @@ struct SpogMacApp: App {
             .padding(.top, 40)
             .padding(.bottom, 16)
 
-            if plannerTab == .tasks {
-                plannerTasksView
-            } else {
-                scheduleView
+            Group {
+                if plannerTab == .tasks {
+                    plannerTasksView
+                } else {
+                    scheduleView
+                }
             }
+            .id(plannerTab)
+            .transition(reduceMotion ? .identity : .opacity)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: plannerTab)
         }
     }
 
@@ -3113,14 +3127,19 @@ struct SpogMacApp: App {
                     .fixedSize()
                 }
 
-                switch focusTab {
-                case .focus:
-                    focusTimerPane
-                case .timer:
-                    countdownPane
-                case .eyeRest:
-                    eyeRestPane
+                Group {
+                    switch focusTab {
+                    case .focus:
+                        focusTimerPane
+                    case .timer:
+                        countdownPane
+                    case .eyeRest:
+                        eyeRestPane
+                    }
                 }
+                .id(focusTab)
+                .transition(reduceMotion ? .identity : .opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: focusTab)
             }
             .padding(.horizontal, 28)
             .padding(.top, 40)
@@ -5575,6 +5594,8 @@ struct SpogMacApp: App {
                     Toggle(utilityText("Показывать цитату дня", "Show daily quote"), isOn: $showDailyQuote)
                 }
 
+                notchSettingsCard
+
                 settingsCard(title: strings.settingsAppearance) {
                     PillSegmentedControl(
                         options: AppearanceMode.allCases.map { mode in
@@ -5839,7 +5860,170 @@ struct SpogMacApp: App {
         saveSettings()
     }
 
+    private var notchSettingsCard: some View {
+        settingsCard(title: utilityText("Чёлка", "Notch island")) {
+            Text(utilityText(
+                "Плавающая панель у верхнего края экрана с таймером фокуса, задачами, быстрой заметкой и переходами. На Mac с вырезом она совпадает с чёлкой, на остальных появляется по выбранному действию.",
+                "A floating panel at the top edge with the focus timer, tasks, a quick note and shortcuts. On notched Macs it aligns with the notch; on others it appears from the trigger you choose."
+            ))
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(.secondary)
+
+            Toggle(utilityText("Включить чёлку", "Enable notch island"), isOn: Binding(
+                get: { settings.notch.isEnabled },
+                set: { newValue in
+                    var updated = settings.notch
+                    updated.isEnabled = newValue
+                    settings.notch = updated
+                    saveSettings()
+                }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            Divider()
+
+            ForEach(NotchTrigger.allCases) { trigger in
+                Toggle(isOn: Binding(
+                    get: { settings.notch.isTriggerEnabled(trigger) },
+                    set: { newValue in
+                        var updated = settings.notch
+                        updated.setTrigger(trigger, enabled: newValue)
+                        settings.notch = updated
+                        saveSettings()
+                        notch.refreshAccessibility()
+                    }
+                )) {
+                    HStack(alignment: .center, spacing: 10) {
+                        Image(systemName: notchTriggerIcon(trigger))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(accentColor)
+                            .frame(width: 20)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(trigger.displayTitle(for: language))
+                                .font(.system(size: 12.5, weight: .medium))
+                            Text(trigger.details(for: language))
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .disabled(!settings.notch.isEnabled)
+            }
+
+            if settings.notch.isEnabled && settings.notch.isTriggerEnabled(.fourFingerSwipe) {
+                HStack(spacing: 10) {
+                    Image(systemName: notch.accessibilityTrusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(notch.accessibilityTrusted ? Color.green : Color.orange)
+                    Text(notch.accessibilityTrusted
+                         ? utilityText("Доступ «Универсальный доступ» выдан — свайп работает.", "Accessibility access granted — swipe works.")
+                         : utilityText("Для свайпа нужен доступ «Универсальный доступ» в системных настройках. Приложение только слушает свайп и ничего не отправляет.", "The swipe needs Accessibility access in System Settings. The app only listens for the swipe and sends nothing."))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if !notch.accessibilityTrusted {
+                        Button(utilityText("Разрешить…", "Grant access…")) {
+                            notch.requestAccessibility()
+                        }
+                        .buttonStyle(SoftPillButtonStyle())
+                    }
+                }
+            }
+
+            HStack(spacing: 10) {
+                Button(utilityText("Показать сейчас", "Show now")) {
+                    notch.expandOnCurrentScreen()
+                }
+                .buttonStyle(SoftPillButtonStyle())
+                Text(utilityText("Также можно из меню «Разделы»: ⌥⌘N", "Also from the Sections menu: ⌥⌘N"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+        .animation(listAnimation, value: settings.notch)
+    }
+
+    private func notchTriggerIcon(_ trigger: NotchTrigger) -> String {
+        switch trigger {
+        case .topCenter: return "rectangle.topthird.inset.filled"
+        case .topLeft: return "arrow.up.left.square"
+        case .topRight: return "arrow.up.right.square"
+        case .bottomLeft: return "arrow.down.left.square"
+        case .bottomRight: return "arrow.down.right.square"
+        case .fourFingerSwipe: return "hand.draw.fill"
+        }
+    }
+
+    private func startNotch() {
+        notch.configure(
+            language: language,
+            accent: accentColor,
+            onToggleFocus: { toggleFocusFromNotch() },
+            onOpen: { destination in openFromNotch(destination) },
+            onSaveNote: { text in addQuickNote(text) }
+        )
+        notch.setSettings(settings.notch)
+        notch.start()
+        syncNotchData()
+    }
+
+    private func toggleFocusFromNotch() {
+        if focusSession.isRunning {
+            focusSession.pause()
+        } else {
+            focusSession.start()
+        }
+        syncNotchData()
+    }
+
+    private func openFromNotch(_ destination: NotchDestination) {
+        notch.collapse()
+        switch destination {
+        case .home:
+            selectedSection = .home
+        case .planner:
+            if settings.isEnabled(.planner) { selectedSection = .planner }
+        case .focus:
+            if settings.isEnabled(.focus) { selectedSection = .focus }
+        case .notes:
+            if settings.isEnabled(.notes) { selectedSection = .notes }
+        case .work:
+            if settings.isEnabled(.work) { selectedSection = .work }
+        case .settings:
+            selectedSection = .settings
+        }
+        openMainWindow()
+    }
+
+    private func syncNotchData() {
+        let summaries = priorityTasks.prefix(3).map { task in
+            NotchTaskSummary(
+                id: task.id,
+                title: task.title,
+                course: task.course,
+                due: duePhrase(for: task.dueDate, now: now, strings: strings).text
+            )
+        }
+        notch.updateContent(
+            language: language,
+            accent: accentColor,
+            focusRunning: focusSession.isRunning,
+            focusRemainingSeconds: focusSession.remainingSeconds,
+            focusTotalSeconds: focusSession.totalSeconds,
+            focusPhaseTitle: focusSession.phase.displayTitle(for: language),
+            focusTaskTitle: selectedFocusTask?.title ?? strings.focusNoTask,
+            tasks: summaries,
+            now: now
+        )
+    }
+
     private func saveSettings() {
+        notch.setSettings(settings.notch)
+        syncNotchData()
         do {
             try AppSettingsStore.save(settings, to: settingsURL)
             settingsIsError = false
@@ -6040,6 +6224,8 @@ struct SpogMacApp: App {
             displayPresetName = ""
             displayMessage = nil
             settings = AppSettings()
+            notch.setSettings(settings.notch)
+            syncNotchData()
             language = AppLanguage.current
             sidebarWidth = settings.layout.sidebarWidth
             sidebarPosition = settings.layout.sidebarPosition

@@ -126,6 +126,8 @@ public struct AppSettings: Codable, Equatable {
     public var language: AppLanguage?
     /// Camera mirror preferences (camera starts only on a click).
     public var mirror: MirrorSettings
+    /// Notch-style quick panel preferences and triggers.
+    public var notch: NotchSettings
 
     public init(
         enabledModules: [AppModule] = AppModule.defaultEnabled,
@@ -138,7 +140,8 @@ public struct AppSettings: Codable, Equatable {
         layout: LayoutSettings = LayoutSettings(),
         home: HomeLayoutSettings = HomeLayoutSettings(),
         language: AppLanguage? = nil,
-        mirror: MirrorSettings = MirrorSettings()
+        mirror: MirrorSettings = MirrorSettings(),
+        notch: NotchSettings = NotchSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -151,6 +154,7 @@ public struct AppSettings: Codable, Equatable {
         self.home = home
         self.language = language
         self.mirror = mirror
+        self.notch = notch
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -173,7 +177,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch
     }
 
     public init(from decoder: Decoder) throws {
@@ -189,6 +193,7 @@ public struct AppSettings: Codable, Equatable {
         let home = try container.decodeIfPresent(HomeLayoutSettings.self, forKey: .home) ?? HomeLayoutSettings()
         let language = try container.decodeIfPresent(AppLanguage.self, forKey: .language)
         let mirror = try container.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
+        let notch = try container.decodeIfPresent(NotchSettings.self, forKey: .notch) ?? NotchSettings()
         self.init(
             enabledModules: modules,
             focus: focus,
@@ -200,7 +205,8 @@ public struct AppSettings: Codable, Equatable {
             layout: layout,
             home: home,
             language: language,
-            mirror: mirror
+            mirror: mirror,
+            notch: notch
         )
     }
 }
