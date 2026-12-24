@@ -2,15 +2,68 @@ import SwiftUI
 import UniformTypeIdentifiers
 import SpogMacCore
 
+/// Clears lingering drag highlights if a drag ends outside every tile.
+private final class PanelDragCoordinator: ObservableObject {
+    @Published var dragging: HomePanel?
+    private var resetWork: DispatchWorkItem?
+
+    func begin(_ panel: HomePanel) {
+        dragging = panel
+        scheduleReset()
+    }
+
+    func keepAlive() {
+        guard dragging != nil else { return }
+        scheduleReset()
+    }
+
+    func end() {
+        resetWork?.cancel()
+        resetWork = nil
+        if dragging != nil { dragging = nil }
+    }
+
+    private func scheduleReset() {
+        resetWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.dragging = nil
+            self?.resetWork = nil
+        }
+        resetWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+}
+
+private struct ConditionalPanelDrag: ViewModifier {
+    let enabled: Bool
+    let panel: HomePanel
+    let coordinator: PanelDragCoordinator
+    let onHover: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                .onDrag {
+                    coordinator.begin(panel)
+                    return NSItemProvider(object: panel.rawValue as NSString)
+                }
+                .onHover(perform: onHover)
+        } else {
+            content.onHover(perform: onHover)
+        }
+    }
+}
+
 /// Lets the user reorder Home panels visually, like a tile board, and hide/restore them.
 struct HomeCustomizeSheet: View {
     @Binding var layout: HomeLayoutSettings
     let language: AppLanguage
+    var isAvailable: (HomePanel) -> Bool = { _ in true }
     let onChange: () -> Void
     let onClose: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragging: HomePanel?
+    @StateObject private var drag = PanelDragCoordinator()
     @State private var hovering: HomePanel?
 
     private func tr(_ ru: String, _ en: String) -> String {
@@ -22,7 +75,16 @@ struct HomeCustomizeSheet: View {
     }
 
     private var hiddenPanels: [HomePanel] {
-        layout.order.filter { layout.hidden.contains($0) }
+        layout.order.filter { !layout.visiblePanels.contains($0) }
+    }
+
+    /// Visible panels that are actually shown on Home right now.
+    private var previewPanels: [HomePanel] {
+        layout.visiblePanels.filter(isAvailable)
+    }
+
+    private var hiddenByModulesCount: Int {
+        layout.visiblePanels.filter { !isAvailable($0) }.count
     }
 
     var body: some View {
@@ -44,6 +106,7 @@ struct HomeCustomizeSheet: View {
         }
         .frame(width: 560, height: 700)
         .background(Color(nsColor: .windowBackgroundColor))
+        .onDisappear { drag.end() }
     }
 
     // MARK: - Header & footer
@@ -108,22 +171,29 @@ struct HomeCustomizeSheet: View {
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                Text("\(visibleCount)/\(layout.order.count)")
+                Text("\(previewPanels.count)/\(layout.order.count)")
                     .font(.system(size: 10.5, weight: .bold).monospacedDigit())
                     .foregroundStyle(.secondary)
             }
-            if layout.visiblePanels.isEmpty {
-                Text(tr("Все панели скрыты — главная будет пустой", "All panels are hidden — Home will be empty"))
+            if previewPanels.isEmpty {
+                Text(tr("На главной сейчас нечего показать — панели скрыты или их разделы выключены.",
+                        "Nothing will show on Home — panels are hidden or their sections are turned off."))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
                     .padding(.vertical, 14)
             } else {
                 VStack(spacing: 5) {
-                    ForEach(Array(rows(for: layout.visiblePanels).enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(HomePanel.groupedRows(previewPanels).enumerated()), id: \.offset) { _, row in
                         previewRow(row)
                     }
                 }
+            }
+            if hiddenByModulesCount > 0 {
+                Text(tr("Ещё \(hiddenByModulesCount) скрыто из-за выключенных разделов.",
+                        "\(hiddenByModulesCount) more hidden because their sections are off."))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.tertiary)
             }
         }
         .padding(12)
@@ -199,7 +269,7 @@ struct HomeCustomizeSheet: View {
                 )
             } else {
                 VStack(spacing: 10) {
-                    ForEach(Array(rows(for: layout.visiblePanels).enumerated()), id: \.offset) { _, row in
+                    ForEach(Array(HomePanel.groupedRows(layout.visiblePanels).enumerated()), id: \.offset) { _, row in
                         tileRow(row)
                     }
                 }
@@ -260,7 +330,7 @@ struct HomeCustomizeSheet: View {
     // MARK: - Tiles
 
     private func tile(_ panel: HomePanel, isHidden: Bool) -> some View {
-        let isDragging = dragging == panel
+        let isDragging = drag.dragging == panel
         let isHovering = hovering == panel
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 4) {
@@ -275,7 +345,7 @@ struct HomeCustomizeSheet: View {
                 Spacer(minLength: 0)
                 Button {
                     mutate { $0.setHidden(panel, !isHidden) }
-                    if isHidden { dragging = nil }
+                    if isHidden { drag.end() }
                 } label: {
                     Image(systemName: isHidden ? "plus" : "minus")
                         .font(.system(size: 9.5, weight: .heavy))
@@ -289,6 +359,7 @@ struct HomeCustomizeSheet: View {
                 }
                 .buttonStyle(PressScaleButtonStyle(scale: 0.88))
                 .help(isHidden ? tr("Показать панель", "Show panel") : tr("Скрыть панель", "Hide panel"))
+                .accessibilityLabel(isHidden ? tr("Показать панель", "Show panel") : tr("Скрыть панель", "Hide panel"))
             }
             Spacer(minLength: 0)
             Text(panel.title(for: language))
@@ -326,15 +397,15 @@ struct HomeCustomizeSheet: View {
         .opacity(isDragging ? 0.35 : 1)
         .scaleEffect(isDragging ? 0.96 : (isHovering && !reduceMotion ? 1.015 : 1))
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: isHovering)
-        .onHover { hovering = $0 ? panel : (hovering == panel ? nil : hovering) }
-        .onDrag {
-            guard !isHidden else { return NSItemProvider() }
-            dragging = panel
-            return NSItemProvider(object: panel.rawValue as NSString)
-        }
+        .modifier(ConditionalPanelDrag(
+            enabled: !isHidden,
+            panel: panel,
+            coordinator: drag,
+            onHover: { hovering = $0 ? panel : (hovering == panel ? nil : hovering) }
+        ))
         .onDrop(of: [.plainText], delegate: HomePanelDropDelegate(
             target: panel,
-            dragging: $dragging,
+            coordinator: drag,
             layout: $layout,
             reduceMotion: reduceMotion,
             onChange: onChange
@@ -380,32 +451,6 @@ struct HomeCustomizeSheet: View {
         }
     }
 
-    private func rows(for panels: [HomePanel]) -> [[HomePanel]] {
-        var result: [[HomePanel]] = []
-        var current: [HomePanel] = []
-        var weight = 0
-        for panel in panels {
-            let panelWeight = panel.widthWeight
-            if panelWeight >= 3 {
-                if !current.isEmpty {
-                    result.append(current)
-                    current = []
-                    weight = 0
-                }
-                result.append([panel])
-            } else if weight + panelWeight > 3 {
-                if !current.isEmpty { result.append(current) }
-                current = [panel]
-                weight = panelWeight
-            } else {
-                current.append(panel)
-                weight += panelWeight
-            }
-        }
-        if !current.isEmpty { result.append(current) }
-        return result
-    }
-
     private func mutate(_ change: (inout HomeLayoutSettings) -> Void) {
         if reduceMotion {
             var copy = layout
@@ -424,19 +469,17 @@ struct HomeCustomizeSheet: View {
 
 private struct HomePanelDropDelegate: DropDelegate {
     let target: HomePanel
-    @Binding var dragging: HomePanel?
+    let coordinator: PanelDragCoordinator
     @Binding var layout: HomeLayoutSettings
     let reduceMotion: Bool
     let onChange: () -> Void
 
     func dropEntered(info: DropInfo) {
-        guard let dragging, dragging != target else { return }
-        guard let from = layout.order.firstIndex(of: dragging),
-              let to = layout.order.firstIndex(of: target) else { return }
-        guard from != to else { return }
+        coordinator.keepAlive()
+        guard let dragging = coordinator.dragging, dragging != target else { return }
+        guard layout.canMove(dragging, over: target) else { return }
         var copy = layout
-        copy.order.remove(at: from)
-        copy.order.insert(dragging, at: to)
+        copy.move(dragging, over: target)
         if reduceMotion {
             layout = copy
         } else {
@@ -448,11 +491,17 @@ private struct HomePanelDropDelegate: DropDelegate {
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
+        coordinator.keepAlive()
+        return DropProposal(operation: coordinator.dragging == nil ? .forbidden : .move)
+    }
+
+    func dropExited(info: DropInfo) {
+        coordinator.keepAlive()
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        dragging = nil
+        guard coordinator.dragging != nil else { return false }
+        coordinator.end()
         return true
     }
 }

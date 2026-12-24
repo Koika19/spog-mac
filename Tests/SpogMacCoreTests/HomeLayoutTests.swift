@@ -86,4 +86,29 @@ final class HomeLayoutTests: XCTestCase {
         let oldSettings = try JSONDecoder().decode(AppSettings.self, from: old)
         XCTAssertTrue(oldSettings.home.isDefault)
     }
+
+    func testGroupedRowsMatchesWeights() {
+        let rows = HomePanel.groupedRows(HomePanel.defaultOrder)
+        XCTAssertEqual(rows.first, [.stats])
+        XCTAssertEqual(rows[1], [.deadlines])
+        XCTAssertEqual(rows[2], [.todayPlan, .quote])
+        XCTAssertEqual(rows[3], [.quickNote, .plannerCard, .focusCard])
+        XCTAssertEqual(rows[4], [.notesCard, .materialsCard])
+        XCTAssertEqual(rows.last, [.studyOverview])
+        XCTAssertEqual(rows.flatMap { $0 }, HomePanel.defaultOrder)
+        XCTAssertTrue(HomePanel.groupedRows([]).isEmpty)
+    }
+
+    func testMoveTakesTargetSlotInBothDirections() {
+        var layout = HomeLayoutSettings(order: [.stats, .quote, .focusCard, .notesCard], hidden: [])
+        layout.move(.stats, over: .focusCard)
+        XCTAssertEqual(Array(layout.order.prefix(4)), [.quote, .focusCard, .stats, .notesCard])
+        layout.move(.notesCard, over: .quote)
+        XCTAssertEqual(Array(layout.order.prefix(4)), [.notesCard, .quote, .focusCard, .stats])
+        XCTAssertEqual(Set(layout.order), Set(HomePanel.allCases))
+        XCTAssertFalse(layout.canMove(.quote, over: .quote))
+        let before = layout.order
+        layout.move(.quote, over: .quote)
+        XCTAssertEqual(layout.order, before)
+    }
 }

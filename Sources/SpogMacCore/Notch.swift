@@ -118,7 +118,7 @@ public struct NotchSettings: Codable, Equatable {
 /// Geometry helpers for the notch panel and its hover zones.
 /// All rectangles use Cocoa screen coordinates (origin at the bottom-left, Y grows upwards).
 public enum NotchGeometry {
-    public static let expandedHeight: CGFloat = 268
+    public static let expandedHeight: CGFloat = 340
     public static let collapsedHeight: CGFloat = 30
     public static let maxExpandedWidth: CGFloat = 480
 
@@ -153,27 +153,116 @@ public enum NotchGeometry {
         min(60, max(34, min(screen.width, screen.height) * 0.07))
     }
 
-    /// True when the pointer is inside any enabled hover trigger zone on the given screen.
-    public static func isHovered(point: CGPoint, in screen: CGRect, triggers: [NotchTrigger]) -> Bool {
-        triggers.contains { trigger in
+    /// Returns the first enabled hover trigger whose zone contains the pointer.
+    public static func hoveredTrigger(point: CGPoint, in screen: CGRect, triggers: [NotchTrigger]) -> NotchTrigger? {
+        triggers.first { trigger in
             guard let rect = hoverRect(for: trigger, in: screen) else { return false }
             return rect.contains(point)
         }
     }
 
+    /// True when the pointer is inside any enabled hover trigger zone on the given screen.
+    public static func isHovered(point: CGPoint, in screen: CGRect, triggers: [NotchTrigger]) -> Bool {
+        hoveredTrigger(point: point, in: screen, triggers: triggers) != nil
+    }
+
     /// Panel frame attached to the top edge of the screen, horizontally centred.
+    /// Never extends past the screen edges, even on tiny or odd displays.
     public static func panelRect(in screen: CGRect, expanded: Bool) -> CGRect {
+        let safeWidth = max(screen.width, 1)
+        let safeHeight = max(screen.height, 1)
         let width: CGFloat
         let height: CGFloat
         if expanded {
-            width = min(maxExpandedWidth, max(280, screen.width - 32))
-            height = min(expandedHeight, max(180, screen.height - 40))
+            width = min(maxExpandedWidth, max(280, safeWidth - 32), safeWidth)
+            height = min(expandedHeight, max(180, safeHeight - 40), safeHeight)
         } else {
-            width = min(220, max(120, screen.width - 20))
-            height = collapsedHeight
+            width = min(220, max(120, safeWidth - 20), safeWidth)
+            height = min(collapsedHeight, safeHeight)
         }
         let x = screen.midX - width / 2
         let y = screen.maxY - height
         return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// True when the expanded panel overlaps the given hover zone, so the pointer
+    /// can travel from the trigger straight into the panel.
+    public static func zoneTouchesPanel(for trigger: NotchTrigger, in screen: CGRect) -> Bool {
+        guard let zone = hoverRect(for: trigger, in: screen) else { return false }
+        let panel = panelRect(in: screen, expanded: true)
+        return zone.intersects(panel)
+    }
+}
+
+/// Detects a quick trackpad flick from scroll-wheel events. macOS does not expose
+/// the finger count for scroll events, so this is a fast vertical flick heuristic
+/// (short time window, large dominant delta, no momentum phase).
+public struct NotchSwipeDetector: Equatable {
+    public var threshold: CGFloat
+    public var maxDuration: TimeInterval
+    public var maxEvents: Int
+
+    private var active = false
+    private var startedAt: TimeInterval = 0
+    private var elapsed: TimeInterval = 0
+    private var vertical: CGFloat = 0
+    private var horizontal: CGFloat = 0
+    private var eventCount = 0
+
+    public init(threshold: CGFloat = 120, maxDuration: TimeInterval = 0.24, maxEvents: Int = 8) {
+        self.threshold = threshold
+        self.maxDuration = maxDuration
+        self.maxEvents = maxEvents
+    }
+
+    /// Feeds one scroll event. Returns true exactly when a quick flick completes.
+    public mutating func consume(
+        deltaX: CGFloat,
+        deltaY: CGFloat,
+        phase: Int64,
+        momentumPhase: Int64,
+        isContinuous: Bool,
+        timestamp: TimeInterval
+    ) -> Bool {
+        // Mouse wheels and inertial scrolling never trigger the notch.
+        guard isContinuous, momentumPhase == 0 else {
+            reset()
+            return false
+        }
+        if phase == 1 { // began
+            active = true
+            startedAt = timestamp
+            elapsed = 0
+            vertical = 0
+            horizontal = 0
+            eventCount = 0
+        }
+        guard active else { return false }
+        let age = timestamp - startedAt
+        if age > maxDuration || age < -0.05 {
+            reset()
+            return false
+        }
+        elapsed = max(age, 0)
+        vertical += deltaY
+        horizontal += deltaX
+        eventCount += 1
+        let finished = phase == 4 || phase == 8 // ended / cancelled
+        let dominant = abs(vertical) >= abs(horizontal) * 2.5
+        let quick = elapsed <= maxDuration && eventCount <= maxEvents
+        let enough = abs(vertical) >= threshold
+        let triggered = enough && dominant && quick && phase != 8
+        if triggered || finished || eventCount > maxEvents {
+            reset()
+        }
+        return triggered
+    }
+
+    public mutating func reset() {
+        active = false
+        vertical = 0
+        horizontal = 0
+        eventCount = 0
+        elapsed = 0
     }
 }

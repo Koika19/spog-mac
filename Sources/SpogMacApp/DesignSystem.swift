@@ -226,6 +226,8 @@ struct PillSegmentedControl<Value: Hashable>: View {
                         }
                         Text(option.title)
                             .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                     }
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     .padding(.horizontal, 11)
@@ -244,6 +246,7 @@ struct PillSegmentedControl<Value: Hashable>: View {
         }
         .padding(2.5)
         .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

@@ -22,6 +22,13 @@ struct NotchTaskSummary: Identifiable, Equatable {
     let due: String
 }
 
+struct NotchModuleAvailability: Equatable {
+    var focus = true
+    var planner = true
+    var notes = true
+    var work = true
+}
+
 @MainActor
 final class NotchModel: ObservableObject {
     @Published var isExpanded = false
@@ -36,16 +43,62 @@ final class NotchModel: ObservableObject {
     @Published var tasks: [NotchTaskSummary] = []
     @Published var now = Date()
     @Published var accessibilityNeeded = false
+    @Published var isEditingText = false
+    @Published var modules = NotchModuleAvailability()
 
     var onToggleFocus: () -> Void = {}
     var onOpen: (NotchDestination) -> Void = { _ in }
     var onSaveNote: (String) -> String? = { _ in nil }
+    var onRequestAccessibility: () -> Void = {}
     var onCollapse: () -> Void = {}
 }
 
 private final class NotchPanel: NSPanel {
+    var onCancel: (() -> Void)?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    override func cancelOperation(_ sender: Any?) {
+        onCancel?()
+    }
+}
+
+/// Shared tap context so the event-tap callback never touches main-actor state.
+/// Swipe detection runs on the tap thread; only a completed flick hops to main.
+private final class NotchEventTapContext: @unchecked Sendable {
+    weak var controller: NotchController?
+    private let lock = NSLock()
+    private var detector = NotchSwipeDetector()
+    private var isEnabled = false
+
+    func setEnabled(_ value: Bool) {
+        lock.lock()
+        isEnabled = value
+        if !value { detector.reset() }
+        lock.unlock()
+    }
+
+    func consume(_ event: CGEvent) -> Bool {
+        let isContinuous = event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
+        let momentum = event.getIntegerValueField(.scrollWheelEventMomentumPhase)
+        let phase = event.getIntegerValueField(.scrollWheelEventScrollPhase)
+        let deltaX = CGFloat(event.getDoubleValueField(.scrollWheelEventPointDeltaAxis2))
+        let deltaY = CGFloat(event.getDoubleValueField(.scrollWheelEventPointDeltaAxis1))
+        let rawTimestamp = event.timestamp
+        let timestamp = rawTimestamp > 0 ? Double(rawTimestamp) / 1_000_000_000 : ProcessInfo.processInfo.systemUptime
+        lock.lock()
+        defer { lock.unlock() }
+        guard isEnabled else { return false }
+        return detector.consume(
+            deltaX: deltaX,
+            deltaY: deltaY,
+            phase: phase,
+            momentumPhase: momentum,
+            isContinuous: isContinuous,
+            timestamp: timestamp
+        )
+    }
 }
 
 /// Owns the floating notch-style panel and global trigger monitoring.
@@ -53,6 +106,8 @@ private final class NotchPanel: NSPanel {
 final class NotchController: ObservableObject {
     let model = NotchModel()
     @Published private(set) var accessibilityTrusted = AXIsProcessTrusted()
+    /// True when global input observation for the trackpad trigger is actually installed.
+    @Published private(set) var gestureTapInstalled = false
 
     private var settings = NotchSettings()
     private var panel: NotchPanel?
@@ -65,9 +120,8 @@ final class NotchController: ObservableObject {
     // Global event tap for the experimental trackpad trigger.
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var swipeAccum: CGFloat = 0
-    private var swipeStart = Date.distantPast
-    private var swipeActive = false
+    private var tapContext: NotchEventTapContext?
+    private var lastAccessibilityCheck = Date.distantPast
 
     init() {
         model.onCollapse = { [weak self] in
@@ -76,11 +130,15 @@ final class NotchController: ObservableObject {
     }
 
     deinit {
-        if let runLoopSource {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-        }
+        pollTimer?.invalidate()
+        expandWorkItem?.cancel()
+        hideWorkItem?.cancel()
         if let eventTap {
             CGEvent.tapEnable(tap: eventTap, enable: false)
+            CFMachPortInvalidate(eventTap)
+        }
+        if let runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         }
     }
 
@@ -89,13 +147,15 @@ final class NotchController: ObservableObject {
         accent: Color,
         onToggleFocus: @escaping () -> Void,
         onOpen: @escaping (NotchDestination) -> Void,
-        onSaveNote: @escaping (String) -> String?
+        onSaveNote: @escaping (String) -> String?,
+        onRequestAccessibility: @escaping () -> Void
     ) {
         model.language = language
         model.accent = accent
         model.onToggleFocus = onToggleFocus
         model.onOpen = onOpen
         model.onSaveNote = onSaveNote
+        model.onRequestAccessibility = onRequestAccessibility
     }
 
     func updateContent(
@@ -107,7 +167,8 @@ final class NotchController: ObservableObject {
         focusPhaseTitle: String,
         focusTaskTitle: String,
         tasks: [NotchTaskSummary],
-        now: Date
+        now: Date,
+        modules: NotchModuleAvailability
     ) {
         if model.language != language { model.language = language }
         if model.accent != accent { model.accent = accent }
@@ -117,6 +178,7 @@ final class NotchController: ObservableObject {
         if model.focusPhaseTitle != focusPhaseTitle { model.focusPhaseTitle = focusPhaseTitle }
         if model.focusTaskTitle != focusTaskTitle { model.focusTaskTitle = focusTaskTitle }
         if model.tasks != tasks { model.tasks = tasks }
+        if model.modules != modules { model.modules = modules }
         // Refresh the clock once a minute without publishing every second.
         if abs(model.now.timeIntervalSince(now)) > 20 { model.now = now }
     }
@@ -125,28 +187,31 @@ final class NotchController: ObservableObject {
         guard !isStarted else { return }
         isStarted = true
         ensurePanel()
-        ensurePollTimer()
         refreshAccessibility()
         syncEventTap()
+        updatePollTimer()
     }
 
     func setSettings(_ newSettings: NotchSettings) {
         settings = newSettings
+        refreshAccessibility()
         if !newSettings.isEnabled {
             cancelExpand()
             cancelHide()
             if model.isExpanded { collapse(animated: false) }
-        } else if newSettings.hasHoverTrigger {
-            ensurePollTimer()
         }
         syncEventTap()
+        updatePollTimer()
     }
 
     func refreshAccessibility() {
+        lastAccessibilityCheck = Date()
         let trusted = AXIsProcessTrusted()
         if accessibilityTrusted != trusted { accessibilityTrusted = trusted }
+        let tapInstalled = eventTap != nil
+        if gestureTapInstalled != tapInstalled { gestureTapInstalled = tapInstalled }
         if settings.isEnabled && settings.isTriggerEnabled(.fourFingerSwipe) {
-            let needed = !trusted || eventTap == nil
+            let needed = !trusted || !tapInstalled
             if model.accessibilityNeeded != needed { model.accessibilityNeeded = needed }
         } else if model.accessibilityNeeded {
             model.accessibilityNeeded = false
@@ -160,8 +225,10 @@ final class NotchController: ObservableObject {
         refreshAccessibility()
     }
 
+    /// Menu command and the "Show now" button: opens pinned so it never vanishes
+    /// while the pointer is far from the top edge.
     func expandOnCurrentScreen() {
-        expand(on: currentScreen())
+        expand(on: currentScreen(), sticky: true)
     }
 
     private func currentScreen() -> NSScreen? {
@@ -197,6 +264,9 @@ final class NotchController: ObservableObject {
         panel.animationBehavior = .none
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0
+        panel.onCancel = { [weak self] in
+            self?.collapse()
+        }
 
         let host = NSHostingView(rootView: NotchIslandView(model: model))
         host.autoresizingMask = [.width, .height]
@@ -205,13 +275,16 @@ final class NotchController: ObservableObject {
         self.panel = panel
     }
 
-    func expand(on screen: NSScreen? = nil) {
+    /// - Parameter sticky: opens the island pinned. Used for remote triggers
+    ///   (corners, swipe, menu) where the pointer starts far from the top panel.
+    func expand(on screen: NSScreen? = nil, sticky: Bool = false) {
         guard settings.isEnabled else { return }
         ensurePanel()
         guard let panel, let target = screen ?? currentScreen() ?? NSScreen.screens.first else { return }
         cancelExpand()
         cancelHide()
         if model.isExpanded {
+            if sticky { model.isPinned = true }
             panel.orderFrontRegardless()
             return
         }
@@ -222,6 +295,7 @@ final class NotchController: ObservableObject {
         panel.ignoresMouseEvents = false
         panel.orderFrontRegardless()
         model.isExpanded = true
+        model.isPinned = sticky
 
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if reduceMotion {
@@ -244,6 +318,7 @@ final class NotchController: ObservableObject {
         guard model.isExpanded || panel.isVisible else { return }
         model.isExpanded = false
         model.isPinned = false
+        model.isEditingText = false
 
         let targetScreen = panel.screen ?? currentScreen()
         let collapsed = targetScreen.map { NotchGeometry.panelRect(in: $0.frame, expanded: false) }
@@ -271,11 +346,25 @@ final class NotchController: ObservableObject {
         })
     }
 
-    // MARK: - Pointer triggers
+    // MARK: - Poll timer
 
-    private func ensurePollTimer() {
-        guard pollTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.06, repeats: true) { [weak self] _ in
+    private func updatePollTimer() {
+        let interval: TimeInterval?
+        if settings.isEnabled && settings.hasHoverTrigger {
+            interval = 0.06
+        } else if settings.isEnabled && settings.isTriggerEnabled(.fourFingerSwipe) {
+            interval = 0.5
+        } else {
+            interval = nil
+        }
+        guard let interval else {
+            pollTimer?.invalidate()
+            pollTimer = nil
+            return
+        }
+        if let existing = pollTimer, abs(existing.timeInterval - interval) < 0.001 { return }
+        pollTimer?.invalidate()
+        let timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.poll()
             }
@@ -287,56 +376,51 @@ final class NotchController: ObservableObject {
     private func poll() {
         guard settings.isEnabled else { return }
         let point = NSEvent.mouseLocation
-        if model.isExpanded {
-            if model.isPinned { cancelHide(); return }
-            if let panel, panel.isVisible {
-                let insidePanel = panel.frame.insetBy(dx: -6, dy: -6).contains(point)
-                if insidePanel || panel.isKeyWindow {
+        let hoveredScreen = screen(containing: point)
+
+        if settings.hasHoverTrigger {
+            if model.isExpanded {
+                if model.isPinned || model.isEditingText {
                     cancelHide()
-                    return
+                } else if let panel, panel.isVisible,
+                          panel.frame.insetBy(dx: -6, dy: -6).contains(point) {
+                    cancelHide()
+                } else if let hoveredScreen,
+                          NotchGeometry.isHovered(point: point, in: hoveredScreen.frame, triggers: settings.triggers) {
+                    cancelHide()
+                } else {
+                    scheduleHide()
                 }
-            }
-            if let screen = screen(containing: point),
-               NotchGeometry.isHovered(point: point, in: screen.frame, triggers: settings.triggers) {
-                cancelHide()
-                return
-            }
-            scheduleHide()
-        } else {
-            guard settings.hasHoverTrigger else { return }
-            if let screen = screen(containing: point),
-               NotchGeometry.isHovered(point: point, in: screen.frame, triggers: settings.triggers) {
-                scheduleExpand(on: screen)
+            } else if let hoveredScreen,
+                      let trigger = NotchGeometry.hoveredTrigger(point: point, in: hoveredScreen.frame, triggers: settings.triggers) {
+                scheduleExpand(on: hoveredScreen, trigger: trigger)
             } else {
                 cancelExpand()
             }
         }
+
         // Keep Accessibility status fresh while the gesture trigger is enabled.
-        if settings.isTriggerEnabled(.fourFingerSwipe) {
-            let trusted = AXIsProcessTrusted()
-            if trustAccessibilityChanged(trusted) {
-                refreshAccessibility()
+        if settings.isTriggerEnabled(.fourFingerSwipe), Date().timeIntervalSince(lastAccessibilityCheck) > 0.75 {
+            refreshAccessibility()
+            if accessibilityTrusted && eventTap == nil {
                 syncEventTap()
             }
         }
     }
 
-    private func trustAccessibilityChanged(_ trusted: Bool) -> Bool {
-        trusted != accessibilityTrusted
-    }
-
-    private func scheduleExpand(on screen: NSScreen) {
+    private func scheduleExpand(on screen: NSScreen, trigger: NotchTrigger) {
         guard expandWorkItem == nil else { return }
+        let sticky = !NotchGeometry.zoneTouchesPanel(for: trigger, in: screen.frame)
         let work = DispatchWorkItem { [weak self, weak screen] in
             Task { @MainActor in
                 guard let self, self.settings.isEnabled, !self.model.isExpanded else { return }
                 self.expandWorkItem = nil
                 guard let screen else { return }
-                self.expand(on: screen)
+                self.expand(on: screen, sticky: sticky)
             }
         }
         expandWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
     }
 
     private func cancelExpand() {
@@ -350,8 +434,8 @@ final class NotchController: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.hideWorkItem = nil
-                guard self.model.isExpanded, !self.model.isPinned else { return }
-                if let panel = self.panel, panel.isKeyWindow || panel.frame.insetBy(dx: -6, dy: -6).contains(NSEvent.mouseLocation) {
+                guard self.model.isExpanded, !self.model.isPinned, !self.model.isEditingText else { return }
+                if let panel = self.panel, panel.frame.insetBy(dx: -6, dy: -6).contains(NSEvent.mouseLocation) {
                     return
                 }
                 self.collapse()
@@ -372,20 +456,37 @@ final class NotchController: ObservableObject {
         let shouldInstall = settings.isEnabled && settings.isTriggerEnabled(.fourFingerSwipe) && accessibilityTrusted
         if shouldInstall {
             installEventTapIfNeeded()
-        } else if let eventTap {
-            CGEvent.tapEnable(tap: eventTap, enable: false)
-            if let runLoopSource {
-                CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
-            }
-            self.eventTap = nil
-            self.runLoopSource = nil
+        } else {
+            tearDownEventTap()
         }
+        updateTapContextEnabled()
+    }
+
+    private func updateTapContextEnabled() {
+        let shouldListen = settings.isEnabled && settings.isTriggerEnabled(.fourFingerSwipe) && eventTap != nil
+        tapContext?.setEnabled(shouldListen)
+    }
+
+    private func tearDownEventTap() {
+        guard let eventTap else { return }
+        CGEvent.tapEnable(tap: eventTap, enable: false)
+        CFMachPortInvalidate(eventTap)
+        if let runLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
+        }
+        self.eventTap = nil
+        self.runLoopSource = nil
+        self.tapContext = nil
+        if gestureTapInstalled { gestureTapInstalled = false }
+        if model.accessibilityNeeded { model.accessibilityNeeded = false }
     }
 
     private func installEventTapIfNeeded() {
         guard eventTap == nil else { return }
+        let context = NotchEventTapContext()
+        context.controller = self
         let mask = (1 << CGEventType.scrollWheel.rawValue) as CGEventMask
-        let userInfo = Unmanaged.passUnretained(self).toOpaque()
+        let userInfo = Unmanaged.passUnretained(context).toOpaque()
         guard let tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
@@ -394,7 +495,8 @@ final class NotchController: ObservableObject {
             callback: NotchController.eventTapCallback,
             userInfo: userInfo
         ) else {
-            model.accessibilityNeeded = true
+            if gestureTapInstalled { gestureTapInstalled = false }
+            if !model.accessibilityNeeded { model.accessibilityNeeded = true }
             return
         }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
@@ -402,49 +504,51 @@ final class NotchController: ObservableObject {
         CGEvent.tapEnable(tap: tap, enable: true)
         eventTap = tap
         runLoopSource = source
+        tapContext = context
+        if gestureTapInstalled != true { gestureTapInstalled = true }
+        if model.accessibilityNeeded { model.accessibilityNeeded = false }
     }
 
     private nonisolated static let eventTapCallback: CGEventTapCallBack = { _, type, event, userInfo in
-        guard type == .scrollWheel, let userInfo else {
+        guard let userInfo else {
             return Unmanaged.passUnretained(event)
         }
-        let controller = Unmanaged<NotchController>.fromOpaque(userInfo).takeUnretainedValue()
-        let copy = Unmanaged.passRetained(event)
-        DispatchQueue.main.async {
-            controller.handleScrollEvent(copy.takeRetainedValue())
+        let context = Unmanaged<NotchEventTapContext>.fromOpaque(userInfo).takeUnretainedValue()
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            DispatchQueue.main.async {
+                context.controller?.handleTapDisabled()
+            }
+            return Unmanaged.passUnretained(event)
+        }
+        guard type == .scrollWheel else {
+            return Unmanaged.passUnretained(event)
+        }
+        if context.consume(event) {
+            DispatchQueue.main.async {
+                context.controller?.handleSwipeTriggered(from: context)
+            }
         }
         return Unmanaged.passUnretained(event)
     }
 
-    fileprivate func handleScrollEvent(_ event: CGEvent) {
-        guard settings.isEnabled, settings.isTriggerEnabled(.fourFingerSwipe), !model.isExpanded else { return }
-        // Ignore inertial (momentum) scrolling and classic mouse wheels.
-        guard event.getIntegerValueField(.scrollWheelEventMomentumPhase) == 0 else { return }
-        guard event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 else { return }
-        let phase = event.getIntegerValueField(.scrollWheelEventScrollPhase)
-        let delta = CGFloat(event.getDoubleValueField(.scrollWheelEventPointDeltaAxis1))
-        let now = Date()
-        if phase == 1 { // began
-            swipeAccum = 0
-            swipeStart = now
-            swipeActive = true
+    fileprivate func handleTapDisabled() {
+        refreshAccessibility()
+        let shouldInstall = settings.isEnabled && settings.isTriggerEnabled(.fourFingerSwipe) && accessibilityTrusted
+        if shouldInstall {
+            if let eventTap {
+                CGEvent.tapEnable(tap: eventTap, enable: true)
+            } else {
+                syncEventTap()
+            }
         }
-        guard swipeActive else { return }
-        if now.timeIntervalSince(swipeStart) > 0.4 {
-            swipeAccum = 0
-            swipeStart = now
-        }
-        swipeAccum += delta
-        if abs(swipeAccum) >= 110 {
-            swipeActive = false
-            swipeAccum = 0
-            expandOnCurrentScreen()
-            return
-        }
-        if phase == 4 || phase == 8 { // ended / cancelled
-            swipeActive = false
-            swipeAccum = 0
-        }
+    }
+
+    fileprivate func handleSwipeTriggered(from context: NotchEventTapContext) {
+        guard context === tapContext,
+              settings.isEnabled,
+              settings.isTriggerEnabled(.fourFingerSwipe),
+              !model.isExpanded else { return }
+        expand(on: currentScreen(), sticky: true)
     }
 }
 
@@ -477,7 +581,8 @@ struct NotchIslandView: View {
     @ObservedObject var model: NotchModel
     @State private var noteText = ""
     @State private var noteSaved = false
-    @State private var hoveringAction: String?
+    @State private var noteError: String?
+    @FocusState private var noteFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func tr(_ ru: String, _ en: String) -> String {
@@ -485,16 +590,18 @@ struct NotchIslandView: View {
     }
 
     private var clockText: String {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: model.now)
+        model.now.formatted(.dateTime.hour().minute())
     }
 
     private var dateText: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: model.language == .ru ? "ru_RU" : "en_US")
-        formatter.setLocalizedDateFormatFromTemplate("EEE d MMM")
-        return formatter.string(from: model.now)
+        let locale = Locale(identifier: model.language == .ru ? "ru_RU" : "en_US")
+        return model.now.formatted(
+            Date.FormatStyle()
+                .weekday(.abbreviated)
+                .day()
+                .month(.abbreviated)
+                .locale(locale)
+        )
     }
 
     private var focusProgress: Double {
@@ -511,9 +618,18 @@ struct NotchIslandView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             header
-            focusRow
-            tasksSection
-            noteRow
+            if model.modules.focus {
+                focusRow
+            }
+            if model.modules.planner {
+                tasksSection
+            }
+            if model.modules.notes {
+                noteRow
+            }
+            if model.accessibilityNeeded {
+                accessibilityNotice
+            }
             actionsRow
         }
         .padding(.horizontal, 18)
@@ -534,6 +650,26 @@ struct NotchIslandView: View {
         .scaleEffect(model.isExpanded || reduceMotion ? 1 : 0.95, anchor: .top)
         .opacity(model.isExpanded ? 1 : 0)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: model.isExpanded)
+        .onChange(of: model.isExpanded) { expanded in
+            if !expanded {
+                noteSaved = false
+                noteError = nil
+                noteFocused = false
+                model.isEditingText = false
+            }
+        }
+        .onChange(of: noteFocused) { focused in
+            model.isEditingText = focused
+            if !focused {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    Task { @MainActor in
+                        if !model.isExpanded {
+                            noteFocused = false
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var header: some View {
@@ -579,6 +715,7 @@ struct NotchIslandView: View {
         }
         .buttonStyle(.plain)
         .help(help)
+        .accessibilityLabel(help)
     }
 
     private var focusRow: some View {
@@ -603,6 +740,7 @@ struct NotchIslandView: View {
             }
             .buttonStyle(.plain)
             .help(model.focusRunning ? tr("Пауза", "Pause") : tr("Старт", "Start"))
+            .accessibilityLabel(model.focusRunning ? tr("Пауза", "Pause") : tr("Старт", "Start"))
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.focusPhaseTitle.isEmpty ? tr("Фокус", "Focus") : model.focusPhaseTitle)
@@ -694,8 +832,16 @@ struct NotchIslandView: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(.white)
+                .focused($noteFocused)
                 .onSubmit { saveNote() }
-            if noteSaved {
+                .accessibilityLabel(tr("Быстрая заметка", "Quick note"))
+            if let noteError {
+                Text(noteError)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .lineLimit(1)
+                    .transition(.opacity)
+            } else if noteSaved {
                 Text(tr("Сохранено", "Saved"))
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.green)
@@ -710,36 +856,78 @@ struct NotchIslandView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel(tr("Сохранить заметку", "Save note"))
             }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: noteSaved)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: noteError)
     }
 
     private func saveNote() {
         let trimmed = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        if model.onSaveNote(trimmed) == nil {
-            noteText = ""
-            noteSaved = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+        if let error = model.onSaveNote(trimmed) {
+            noteError = error
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
                 Task { @MainActor in
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
-                        noteSaved = false
+                        if noteError == error { noteError = nil }
                     }
+                }
+            }
+            return
+        }
+        noteError = nil
+        noteText = ""
+        noteSaved = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+            Task { @MainActor in
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) {
+                    noteSaved = false
                 }
             }
         }
     }
 
+    private var accessibilityNotice: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.orange)
+            Text(tr("Свайп неактивен: нужен «Универсальный доступ»", "Swipe is off: Accessibility access is needed"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.white.opacity(0.72))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button(tr("Разрешить", "Grant")) {
+                model.onRequestAccessibility()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(model.accent)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
     private var actionsRow: some View {
         HStack(spacing: 6) {
-            actionButton(.focus, icon: "timer", title: tr("Фокус", "Focus"))
-            actionButton(.planner, icon: "checklist", title: tr("Планер", "Planner"))
-            actionButton(.notes, icon: "note.text", title: tr("Заметки", "Notes"))
-            actionButton(.work, icon: "briefcase.fill", title: tr("Работа", "Work"))
+            if model.modules.focus {
+                actionButton(.focus, icon: "timer", title: tr("Фокус", "Focus"))
+            }
+            if model.modules.planner {
+                actionButton(.planner, icon: "checklist", title: tr("Планер", "Planner"))
+            }
+            if model.modules.notes {
+                actionButton(.notes, icon: "note.text", title: tr("Заметки", "Notes"))
+            }
+            if model.modules.work {
+                actionButton(.work, icon: "briefcase.fill", title: tr("Работа", "Work"))
+            }
             Spacer(minLength: 0)
             actionButton(.settings, icon: "gearshape.fill", title: tr("Настройки", "Settings"))
         }
@@ -763,6 +951,7 @@ struct NotchIslandView: View {
         }
         .buttonStyle(.plain)
         .help(title)
+        .accessibilityLabel(title)
     }
 }
 #endif

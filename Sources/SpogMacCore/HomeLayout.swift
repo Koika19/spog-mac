@@ -79,6 +79,36 @@ public enum HomePanel: String, Codable, CaseIterable {
     }
 }
 
+public extension HomePanel {
+    /// Groups panels into visual rows: full-width panels get their own row,
+    /// compact ones share a row up to three weight units.
+    static func groupedRows(_ panels: [HomePanel]) -> [[HomePanel]] {
+        var rows: [[HomePanel]] = []
+        var current: [HomePanel] = []
+        var weight = 0
+        for panel in panels {
+            let panelWeight = panel.widthWeight
+            if panelWeight >= 3 {
+                if !current.isEmpty {
+                    rows.append(current)
+                    current = []
+                    weight = 0
+                }
+                rows.append([panel])
+            } else if weight + panelWeight > 3 {
+                if !current.isEmpty { rows.append(current) }
+                current = [panel]
+                weight = panelWeight
+            } else {
+                current.append(panel)
+                weight += panelWeight
+            }
+        }
+        if !current.isEmpty { rows.append(current) }
+        return rows
+    }
+}
+
 /// Order and visibility of the Home dashboard panels, stored in settings.json.
 public struct HomeLayoutSettings: Codable, Equatable {
     public var order: [HomePanel]
@@ -140,6 +170,24 @@ public struct HomeLayoutSettings: Codable, Equatable {
 
     public mutating func toggleHidden(_ panel: HomePanel) {
         setHidden(panel, !hidden.contains(panel))
+    }
+
+    /// Moves a panel into the slot currently occupied by `target`.
+    /// The panel takes the target's original index in both drag directions.
+    public mutating func move(_ panel: HomePanel, over target: HomePanel) {
+        guard panel != target,
+              let from = order.firstIndex(of: panel),
+              let to = order.firstIndex(of: target) else { return }
+        order.remove(at: from)
+        order.insert(panel, at: min(to, order.count))
+    }
+
+    /// True when moving `panel` over `target` would change the order.
+    public func canMove(_ panel: HomePanel, over target: HomePanel) -> Bool {
+        guard panel != target,
+              let from = order.firstIndex(of: panel),
+              let to = order.firstIndex(of: target) else { return false }
+        return from != to
     }
 
     public mutating func moveUp(_ panel: HomePanel) {

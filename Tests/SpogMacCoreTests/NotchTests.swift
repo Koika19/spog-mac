@@ -104,4 +104,69 @@ final class NotchTests: XCTestCase {
         let old = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertEqual(old.notch, NotchSettings())
     }
+
+    func testTinyScreenClampingNeverExceedsScreen() {
+        let tiny = CGRect(x: 10, y: 20, width: 200, height: 100)
+        let expanded = NotchGeometry.panelRect(in: tiny, expanded: true)
+        XCTAssertLessThanOrEqual(expanded.width, tiny.width)
+        XCTAssertLessThanOrEqual(expanded.height, tiny.height)
+        XCTAssertGreaterThanOrEqual(expanded.minX, tiny.minX)
+        XCTAssertLessThanOrEqual(expanded.maxX, tiny.maxX)
+        XCTAssertGreaterThanOrEqual(expanded.minY, tiny.minY)
+        XCTAssertLessThanOrEqual(expanded.maxY, tiny.maxY)
+
+        let collapsed = NotchGeometry.panelRect(in: tiny, expanded: false)
+        XCTAssertLessThanOrEqual(collapsed.width, tiny.width)
+        XCTAssertLessThanOrEqual(collapsed.height, tiny.height)
+        XCTAssertGreaterThanOrEqual(collapsed.minX, tiny.minX)
+        XCTAssertLessThanOrEqual(collapsed.maxX, tiny.maxX)
+    }
+
+    func testZoneTouchesPanelOnlyForTopCenter() {
+        XCTAssertTrue(NotchGeometry.zoneTouchesPanel(for: .topCenter, in: screen))
+        XCTAssertFalse(NotchGeometry.zoneTouchesPanel(for: .topLeft, in: screen))
+        XCTAssertFalse(NotchGeometry.zoneTouchesPanel(for: .topRight, in: screen))
+        XCTAssertFalse(NotchGeometry.zoneTouchesPanel(for: .bottomLeft, in: screen))
+        XCTAssertFalse(NotchGeometry.zoneTouchesPanel(for: .bottomRight, in: screen))
+        XCTAssertFalse(NotchGeometry.zoneTouchesPanel(for: .fourFingerSwipe, in: screen))
+    }
+
+    func testHoveredTriggerReturnsMatchingZone() {
+        let point = CGPoint(x: screen.midX, y: screen.maxY - 2)
+        XCTAssertEqual(NotchGeometry.hoveredTrigger(point: point, in: screen, triggers: [.topCenter]), .topCenter)
+        XCTAssertNil(NotchGeometry.hoveredTrigger(point: point, in: screen, triggers: [.topLeft]))
+        let corner = CGPoint(x: 2, y: 2)
+        XCTAssertEqual(NotchGeometry.hoveredTrigger(point: corner, in: screen, triggers: [.topCenter, .bottomLeft]), .bottomLeft)
+    }
+
+    func testSwipeDetectorTriggersOnQuickVerticalFlick() {
+        var detector = NotchSwipeDetector()
+        XCTAssertFalse(detector.consume(deltaX: 0, deltaY: 10, phase: 1, momentumPhase: 0, isContinuous: true, timestamp: 1.0))
+        XCTAssertFalse(detector.consume(deltaX: 0, deltaY: 50, phase: 2, momentumPhase: 0, isContinuous: true, timestamp: 1.05))
+        XCTAssertTrue(detector.consume(deltaX: 0, deltaY: 70, phase: 2, momentumPhase: 0, isContinuous: true, timestamp: 1.10))
+        // After firing, the detector resets and ignores trailing events.
+        XCTAssertFalse(detector.consume(deltaX: 0, deltaY: 70, phase: 2, momentumPhase: 0, isContinuous: true, timestamp: 1.12))
+    }
+
+    func testSwipeDetectorRejectsSlowScrollMomentumAndHorizontal() {
+        var slow = NotchSwipeDetector()
+        XCTAssertFalse(slow.consume(deltaX: 0, deltaY: 30, phase: 1, momentumPhase: 0, isContinuous: true, timestamp: 1.0))
+        XCTAssertFalse(slow.consume(deltaX: 0, deltaY: 60, phase: 2, momentumPhase: 0, isContinuous: true, timestamp: 1.5))
+        XCTAssertFalse(slow.consume(deltaX: 0, deltaY: 60, phase: 2, momentumPhase: 0, isContinuous: true, timestamp: 1.55))
+
+        var momentum = NotchSwipeDetector()
+        XCTAssertFalse(momentum.consume(deltaX: 0, deltaY: 200, phase: 1, momentumPhase: 1, isContinuous: true, timestamp: 1.0))
+
+        var mouseWheel = NotchSwipeDetector()
+        XCTAssertFalse(mouseWheel.consume(deltaX: 0, deltaY: 200, phase: 1, momentumPhase: 0, isContinuous: false, timestamp: 1.0))
+
+        var horizontal = NotchSwipeDetector()
+        XCTAssertFalse(horizontal.consume(deltaX: 200, deltaY: 10, phase: 1, momentumPhase: 0, isContinuous: true, timestamp: 1.0))
+        XCTAssertFalse(horizontal.consume(deltaX: 200, deltaY: 10, phase: 2, momentumPhase: 0, isContinuous: true, timestamp: 1.05))
+    }
+
+    func testSwipeDetectorCancelledPhaseNeverTriggers() {
+        var detector = NotchSwipeDetector()
+        XCTAssertFalse(detector.consume(deltaX: 0, deltaY: 200, phase: 8, momentumPhase: 0, isContinuous: true, timestamp: 1.0))
+    }
 }

@@ -457,6 +457,7 @@ struct SpogMacApp: App {
                 HomeCustomizeSheet(
                     layout: $settings.home,
                     language: language,
+                    isAvailable: { visibleHomePanels.contains($0) },
                     onChange: { saveSettings() },
                     onClose: { showHomeCustomize = false }
                 )
@@ -1706,29 +1707,7 @@ struct SpogMacApp: App {
     }
 
     private func homePanelRows(_ panels: [HomePanel]) -> [[HomePanel]] {
-        var rows: [[HomePanel]] = []
-        var current: [HomePanel] = []
-        var weight = 0
-        for panel in panels {
-            let panelWeight = panel.widthWeight
-            if panelWeight >= 3 {
-                if !current.isEmpty {
-                    rows.append(current)
-                    current = []
-                    weight = 0
-                }
-                rows.append([panel])
-            } else if weight + panelWeight > 3 {
-                if !current.isEmpty { rows.append(current) }
-                current = [panel]
-                weight = panelWeight
-            } else {
-                current.append(panel)
-                weight += panelWeight
-            }
-        }
-        if !current.isEmpty { rows.append(current) }
-        return rows
+        HomePanel.groupedRows(panels)
     }
 
     private func homePanelRow(_ panels: [HomePanel], width: CGFloat) -> some View {
@@ -3025,59 +3004,100 @@ struct SpogMacApp: App {
                     .font(.system(size: 14.5, weight: .semibold))
             }
 
-            HStack(alignment: .bottom, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(strings.courseField)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    TextField(strings.coursePlaceholder, text: $course)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { addTask() }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: 12) {
+                    addTaskCourseField
+                    addTaskTitleField
                 }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(strings.taskField)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    TextField(strings.taskPlaceholder, text: $title)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit { addTask() }
+                VStack(alignment: .leading, spacing: 10) {
+                    addTaskCourseField
+                    addTaskTitleField
                 }
             }
 
-            HStack(alignment: .bottom, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(strings.typePicker)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    PillSegmentedControl(
-                        options: AssessmentKind.allCases.map { item in
-                            PillSegment(value: item, title: item.displayTitle(for: language))
-                        },
-                        selection: $kind,
-                        tint: accentColor
-                    )
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: 14) {
+                    addTaskTypePicker
+                    addTaskDueField
+                    Spacer(minLength: 0)
+                    addTaskButton
                 }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(strings.dueLabel)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: [.date, .hourAndMinute])
-                        .labelsHidden()
-                        .datePickerStyle(.field)
+                VStack(alignment: .leading, spacing: 12) {
+                    addTaskTypePicker
+                    HStack(alignment: .bottom, spacing: 12) {
+                        addTaskDueField
+                        Spacer(minLength: 0)
+                        addTaskButton
+                    }
                 }
-
-                Spacer(minLength: 0)
-
-                Button(action: addTask) {
-                    Label(strings.addButton, systemImage: "plus")
-                }
-                .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
-                .disabled(!canSaveToStorage)
             }
         }
         .glassCard(padding: 16, radius: 16)
+    }
+
+    private var addTaskCourseField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(strings.courseField)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            TextField(strings.coursePlaceholder, text: $course)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { addTask() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var addTaskTitleField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(strings.taskField)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            TextField(strings.taskPlaceholder, text: $title)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { addTask() }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var addTaskTypePicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(strings.typePicker)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            PillSegmentedControl(
+                options: AssessmentKind.allCases.map { item in
+                    PillSegment(value: item, title: item.displayTitle(for: language))
+                },
+                selection: $kind,
+                tint: accentColor
+            )
+        }
+    }
+
+    private var addTaskDueField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(strings.dueLabel)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            DatePicker(strings.dueLabel, selection: $dueDate, displayedComponents: [.date, .hourAndMinute])
+                .labelsHidden()
+                .datePickerStyle(.field)
+                .fixedSize()
+        }
+    }
+
+    private var addTaskButton: some View {
+        Button(action: addTask) {
+            Label(strings.addButton, systemImage: "plus")
+                .lineLimit(1)
+        }
+        .buttonStyle(PrimaryPillButtonStyle(tint: accentColor))
+        .disabled(!canSaveToStorage)
+        .fixedSize()
     }
 
     private func emptyState(icon: String, title: String, subtitle: String) -> some View {
@@ -5914,11 +5934,12 @@ struct SpogMacApp: App {
             }
 
             if settings.notch.isEnabled && settings.notch.isTriggerEnabled(.fourFingerSwipe) {
+                let gestureReady = notch.accessibilityTrusted && notch.gestureTapInstalled
                 HStack(spacing: 10) {
-                    Image(systemName: notch.accessibilityTrusted ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                    Image(systemName: gestureReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(notch.accessibilityTrusted ? Color.green : Color.orange)
-                    Text(notch.accessibilityTrusted
+                        .foregroundStyle(gestureReady ? Color.green : Color.orange)
+                    Text(gestureReady
                          ? utilityText("Доступ «Универсальный доступ» выдан — свайп работает.", "Accessibility access granted — swipe works.")
                          : utilityText("Для свайпа нужен доступ «Универсальный доступ» в системных настройках. Приложение только слушает свайп и ничего не отправляет.", "The swipe needs Accessibility access in System Settings. The app only listens for the swipe and sends nothing."))
                         .font(.system(size: 11.5, weight: .medium))
@@ -5964,7 +5985,8 @@ struct SpogMacApp: App {
             accent: accentColor,
             onToggleFocus: { toggleFocusFromNotch() },
             onOpen: { destination in openFromNotch(destination) },
-            onSaveNote: { text in addQuickNote(text) }
+            onSaveNote: { text in addQuickNote(text) },
+            onRequestAccessibility: { notch.requestAccessibility() }
         )
         notch.setSettings(settings.notch)
         notch.start()
@@ -5972,6 +5994,7 @@ struct SpogMacApp: App {
     }
 
     private func toggleFocusFromNotch() {
+        guard settings.isEnabled(.focus) else { return }
         if focusSession.isRunning {
             focusSession.pause()
         } else {
@@ -5981,21 +6004,25 @@ struct SpogMacApp: App {
     }
 
     private func openFromNotch(_ destination: NotchDestination) {
-        notch.collapse()
         switch destination {
         case .home:
             selectedSection = .home
         case .planner:
-            if settings.isEnabled(.planner) { selectedSection = .planner }
+            guard settings.isEnabled(.planner) else { return }
+            selectedSection = .planner
         case .focus:
-            if settings.isEnabled(.focus) { selectedSection = .focus }
+            guard settings.isEnabled(.focus) else { return }
+            selectedSection = .focus
         case .notes:
-            if settings.isEnabled(.notes) { selectedSection = .notes }
+            guard settings.isEnabled(.notes) else { return }
+            selectedSection = .notes
         case .work:
-            if settings.isEnabled(.work) { selectedSection = .work }
+            guard settings.isEnabled(.work) else { return }
+            selectedSection = .work
         case .settings:
             selectedSection = .settings
         }
+        notch.collapse()
         openMainWindow()
     }
 
@@ -6017,7 +6044,13 @@ struct SpogMacApp: App {
             focusPhaseTitle: focusSession.phase.displayTitle(for: language),
             focusTaskTitle: selectedFocusTask?.title ?? strings.focusNoTask,
             tasks: summaries,
-            now: now
+            now: now,
+            modules: NotchModuleAvailability(
+                focus: settings.isEnabled(.focus),
+                planner: settings.isEnabled(.planner),
+                notes: settings.isEnabled(.notes),
+                work: settings.isEnabled(.work)
+            )
         )
     }
 
