@@ -20,6 +20,7 @@ private enum AppSection: Hashable {
     case clipboard
     case atmosphere
     case displays
+    case assistant
     case settings
     case guide
 }
@@ -108,6 +109,8 @@ struct SpogMacApp: App {
     @StateObject private var clipboard = ClipboardSession()
     @StateObject private var atmosphere: AtmospherePlayer
     @StateObject private var notch = NotchController()
+    @StateObject private var assistant: AssistantStore
+    @StateObject private var assistantOrb = AssistantOrbController()
     @AppStorage("spog.showDailyQuote") private var showDailyQuote = true
     @State private var showStudyOverview = false
     @State private var quickNoteText = ""
@@ -195,6 +198,8 @@ struct SpogMacApp: App {
     @State private var showHomeCustomize = false
     @State private var showEyeGuide = false
     @State private var showQuickNoteSheet = false
+    @State private var homeRowHeights: [String: CGFloat] = [:]
+    @State private var assistantKeyDraft = ""
 
     @State private var now = Date()
 
@@ -223,6 +228,7 @@ struct SpogMacApp: App {
         self.dataDirectory = dir
         let loadedSettings = AppSettingsStore.load(from: dir.appendingPathComponent("settings.json"))
         _atmosphere = StateObject(wrappedValue: AtmospherePlayer(storeURL: dir.appendingPathComponent("atmosphere.json")))
+        _assistant = StateObject(wrappedValue: AssistantStore(historyURL: dir.appendingPathComponent("assistant.json")))
         _language = State(initialValue: loadedSettings.language ?? AppLanguage.current)
         self.plannerURL = dir.appendingPathComponent("planner.json")
         self.settingsURL = dir.appendingPathComponent("settings.json")
@@ -385,11 +391,21 @@ struct SpogMacApp: App {
         settings.appearance.colorScheme
     }
 
+    private var appScale: CGFloat {
+        CGFloat(settings.appScale.factor)
+    }
+
     var body: some Scene {
         WindowGroup(strings.windowTitle) {
-            ZStack {
-                AppCanvasBackground(accent: accentColor)
-                switch sidebarPosition {
+            GeometryReader { proxy in
+                let scale = appScale
+                let logicalSize = CGSize(
+                    width: max(proxy.size.width / scale, 1),
+                    height: max(proxy.size.height / scale, 1)
+                )
+                ZStack {
+                    AppCanvasBackground(accent: accentColor)
+                    switch sidebarPosition {
                 case .defaultLayout, .sidebarLeft:
                     HStack(spacing: 0) {
                         sidebar
@@ -411,16 +427,24 @@ struct SpogMacApp: App {
                         bottomBar
                             .frame(height: 54)
                     }
+                    }
                 }
+                .frame(width: logicalSize.width, height: logicalSize.height, alignment: .topLeading)
+                .scaleEffect(scale, anchor: .topLeading)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                .clipped()
+                .tint(accentColor)
+                .onAppear {
+                    breathPhase = true
+                    startNotch()
+                    startAssistant()
+                }
+                .onChange(of: language) { _ in syncAssistant() }
+                .onChange(of: accentColor) { _ in syncAssistant() }
             }
             .ignoresSafeArea()
-            .tint(accentColor)
-            .onAppear {
-                breathPhase = true
-                startNotch()
-            }
             .preferredColorScheme(preferredScheme)
-            .frame(minWidth: 980, minHeight: 640)
+            .frame(minWidth: 980 * appScale, minHeight: 640 * appScale)
             .sheet(item: $editingTask) { task in
                 EditTaskSheet(
                     task: task,
@@ -649,6 +673,27 @@ struct SpogMacApp: App {
                     notch.expandOnCurrentScreen()
                 }
                 .keyboardShortcut("n", modifiers: [.command, .option])
+                Button(utilityText("Помощник", "Assistant")) {
+                    selectedSection = .assistant
+                    openMainWindow()
+                }
+                .keyboardShortcut("j", modifiers: [.command, .option])
+                Divider()
+                Button(utilityText("Увеличить масштаб", "Zoom in")) {
+                    if let larger = settings.appScale.larger { setAppScale(larger) }
+                }
+                .keyboardShortcut("+", modifiers: .command)
+                .disabled(settings.appScale.larger == nil)
+                Button(utilityText("Уменьшить масштаб", "Zoom out")) {
+                    if let smaller = settings.appScale.smaller { setAppScale(smaller) }
+                }
+                .keyboardShortcut("-", modifiers: .command)
+                .disabled(settings.appScale.smaller == nil)
+                Button(utilityText("Обычный масштаб", "Actual size")) {
+                    setAppScale(.standard)
+                }
+                .keyboardShortcut("0", modifiers: .command)
+                .disabled(settings.appScale == .standard)
                 Divider()
                 commandButton(.newTask, title: strings.commandNewTask, module: .planner)
                 commandButton(.newNote, title: strings.commandNewNote, module: .notes)
@@ -789,6 +834,9 @@ struct SpogMacApp: App {
 
         addSection(strings.moduleHome, utilityText("Обзор дня и сводка", "Daily overview"), "house.fill") {
             selectedSection = .home
+        }
+        addSection(utilityText("Помощник", "Assistant"), utilityText("ИИ-помощник: вопросы, планы, объяснения", "AI helper: questions, plans, explanations"), "sparkles") {
+            selectedSection = .assistant
         }
         if settings.isEnabled(.planner) {
             addSection(strings.modulePlanner, utilityText("Задания, дедлайны и расписание", "Tasks, deadlines and schedule"), "graduationcap.fill") {
@@ -1226,6 +1274,9 @@ struct SpogMacApp: App {
                     navButton(.clipboard, title: utilityText("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard")
                     navButton(.atmosphere, title: utilityText("Атмосфера", "Atmosphere"), icon: "waveform",
                               badge: atmosphere.playing ? "♪" : nil)
+                    navButton(.assistant, title: utilityText("Помощник", "Assistant"), icon: "sparkles",
+                              badge: assistant.isStreaming ? "…" : nil,
+                              badgeColor: accentColor)
 
                     sidebarSectionLabel(strings.sidebarMore)
                         .padding(.top, 14)
@@ -1514,6 +1565,8 @@ struct SpogMacApp: App {
             } else {
                 moduleDisabledView(strings.homeDisplaysDisabled)
             }
+        case .assistant:
+            assistantView
         case .settings:
             settingsView
         case .guide:
@@ -1629,7 +1682,7 @@ struct SpogMacApp: App {
         return GeometryReader { proxy in
             let contentWidth = max(min(proxy.size.width - 56, 1160), 320)
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     homeHero
 
                     if !anyModuleEnabled {
@@ -1714,14 +1767,51 @@ struct SpogMacApp: App {
         let spacing: CGFloat = 16
         let totalWeight = max(panels.reduce(0) { $0 + $1.widthWeight }, 1)
         let available = max(width - spacing * CGFloat(max(panels.count - 1, 0)), 220)
-        return HStack(alignment: .top, spacing: spacing) {
-            ForEach(panels, id: \.self) { panel in
-                homePanelView(panel)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                    .frame(width: available * CGFloat(panel.widthWeight) / CGFloat(totalWeight), alignment: .topLeading)
+        let rowKey = panels.map(\.rawValue).joined(separator: "-")
+        let rowHeight = homeRowHeights[rowKey] ?? 0
+        func panelWidth(_ panel: HomePanel) -> CGFloat {
+            available * CGFloat(panel.widthWeight) / CGFloat(totalWeight)
+        }
+        return ZStack(alignment: .topLeading) {
+            // Invisible measuring pass: natural heights at the final widths.
+            HStack(alignment: .top, spacing: spacing) {
+                ForEach(panels, id: \.self) { panel in
+                    homePanelView(panel)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: panelWidth(panel), alignment: .topLeading)
+                        .background(
+                            GeometryReader { geo in
+                                Color.clear.preference(
+                                    key: HomeRowHeightKey.self,
+                                    value: [rowKey: geo.size.height]
+                                )
+                            }
+                        )
+                        .opacity(0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            // Visible pass: every card in the row shares the tallest natural height.
+            HStack(alignment: .top, spacing: spacing) {
+                ForEach(panels, id: \.self) { panel in
+                    homePanelView(panel)
+                        .frame(width: panelWidth(panel), height: rowHeight > 0 ? rowHeight : nil, alignment: .topLeading)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onPreferenceChange(HomeRowHeightKey.self) { values in
+            var merged = homeRowHeights
+            var changed = false
+            for (key, value) in values where value > 0 {
+                if abs((merged[key] ?? 0) - value) > 0.5 {
+                    merged[key] = value
+                    changed = true
+                }
+            }
+            if changed { homeRowHeights = merged }
+        }
         .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: settings.home)
     }
 
@@ -1750,12 +1840,13 @@ struct SpogMacApp: App {
                 .font(.system(size: 13.5, weight: .medium))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             Text(utilityText("Цитата дня", "Daily quote"))
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.6)
                 .foregroundStyle(.tertiary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .glassCard(padding: 16)
         .transition(.opacity)
     }
@@ -1819,6 +1910,7 @@ struct SpogMacApp: App {
                 .disabled(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .help(utilityText("Сохранить", "Save"))
             }
+            Spacer(minLength: 0)
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(recent) { note in
@@ -2294,6 +2386,7 @@ struct SpogMacApp: App {
                 }
             }
             .frame(height: 5)
+            Spacer(minLength: 0)
             HStack(spacing: 8) {
                 Text("\(doneCount) / \(planner.tasks.count) · \(Int((progress * 100).rounded()))%")
                     .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
@@ -2354,6 +2447,7 @@ struct SpogMacApp: App {
                         .foregroundStyle(.secondary)
                 }
             }
+            Spacer(minLength: 0)
             HStack {
                 Spacer()
                 Button(focusSession.isRunning ? strings.focusPause : strings.homeStartFocus) {
@@ -2393,6 +2487,7 @@ struct SpogMacApp: App {
                     }
                 }
             }
+            Spacer(minLength: 0)
             HStack {
                 if !notes.notes.isEmpty {
                     Text("\(notes.notes.count)")
@@ -2428,6 +2523,7 @@ struct SpogMacApp: App {
                     }
                 }
             }
+            Spacer(minLength: 0)
             HStack {
                 Spacer()
                 Button(strings.homeOpenMaterials) {
@@ -5615,6 +5711,7 @@ struct SpogMacApp: App {
                 }
 
                 notchSettingsCard
+                assistantSettingsCard
 
                 settingsCard(title: strings.settingsAppearance) {
                     PillSegmentedControl(
@@ -5628,6 +5725,10 @@ struct SpogMacApp: App {
                         tint: accentColor
                     )
                     .fixedSize()
+
+                    Divider().padding(.vertical, 2)
+
+                    appScaleSetting
                 }
 
                 settingsCard(title: strings.settingsLayout) {
@@ -6054,9 +6155,309 @@ struct SpogMacApp: App {
         )
     }
 
+    // MARK: - Assistant
+
+    private var assistantView: some View {
+        AssistantPanel(
+            store: assistant,
+            settings: settings.assistant,
+            language: language,
+            accent: accentColor,
+            onOpenSettings: { selectedSection = .settings }
+        )
+    }
+
+    private func startAssistant() {
+        assistantKeyDraft = assistant.apiKey
+        syncAssistant()
+    }
+
+    private func syncAssistant() {
+        assistant.configure(
+            settings: settings.assistant,
+            language: language,
+            contextProvider: { assistantContext() }
+        )
+        assistantOrb.configure(language: language, accent: accentColor, onOpen: {
+            selectedSection = .assistant
+            openMainWindow()
+        })
+        assistantOrb.update(enabled: settings.assistant.isEnabled && settings.assistant.showOrb)
+    }
+
+    private func assistantContext() -> AssistantContext {
+        let taskLines = priorityTasks.prefix(6).map { task in
+            "\(task.title) (\(task.course)) — \(duePhrase(for: task.dueDate, now: now, strings: strings).text)"
+        }
+        let noteLines = notes.notes.prefix(5).map { note in
+            let title = note.effectiveTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            let body = note.body
+                .replacingOccurrences(of: "\n", with: " ")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+                .prefix(160)
+            if title.isEmpty { return String(body) }
+            return body.isEmpty ? title : "\(title): \(body)"
+        }
+        let focusLine: String? = focusSession.isRunning || focusSession.remainingSeconds < focusSession.totalSeconds
+            ? "\(focusSession.phase.displayTitle(for: language)) — \(formattedTime(focusSession.remainingSeconds))"
+            : nil
+        return AssistantContext(taskLines: taskLines, noteLines: noteLines, focusLine: focusLine)
+    }
+
+    private var assistantSettingsCard: some View {
+        settingsCard(title: utilityText("ИИ-помощник", "AI assistant")) {
+            Text(utilityText(
+                "Личный помощник для учёбы и дел: объяснит тему, разобьёт задачу на шаги, поможет составить план. Выключен по умолчанию — включи и выбери провайдера. Сообщения уходят только ему и только по кнопке «Отправить».",
+                "A personal helper for study and errands: explains a topic, breaks a task into steps, helps plan the day. Off by default — turn it on and choose a provider. Messages go only to that provider when you press Send."
+            ))
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+
+            Toggle(utilityText("Включить помощника", "Enable assistant"), isOn: Binding(
+                get: { settings.assistant.isEnabled },
+                set: { newValue in
+                    var updated = settings.assistant
+                    updated.isEnabled = newValue
+                    settings.assistant = updated
+                    saveSettings()
+                    syncAssistant()
+                }
+            ))
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            if settings.assistant.isEnabled {
+                Divider()
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(utilityText("Провайдер", "Provider"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    PillSegmentedControl(
+                        options: AssistantProviderPreset.allCases.map { preset in
+                            PillSegment(value: preset, title: preset.title(for: language))
+                        },
+                        selection: Binding(
+                            get: { settings.assistant.preset },
+                            set: { newValue in
+                                var updated = settings.assistant
+                                updated.applyPreset(newValue)
+                                settings.assistant = updated
+                                saveSettings()
+                                syncAssistant()
+                            }
+                        ),
+                        tint: accentColor
+                    )
+                    Text(settings.assistant.preset.details(for: language))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(utilityText("Адрес API (OpenAI-совместимый)", "API base URL (OpenAI-compatible)"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        TextField("https://api.openai.com/v1", text: Binding(
+                            get: { settings.assistant.baseURL },
+                            set: { newValue in
+                                settings.assistant.baseURL = newValue
+                                saveSettings()
+                            }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12))
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(utilityText("Модель", "Model"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        TextField(settings.assistant.preset.defaultModel.isEmpty ? "model" : settings.assistant.preset.defaultModel, text: Binding(
+                            get: { settings.assistant.model },
+                            set: { newValue in
+                                settings.assistant.model = newValue
+                                saveSettings()
+                            }
+                        ))
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12))
+                        .frame(maxWidth: 220)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(utilityText("API-ключ (хранится в связке ключей macOS)", "API key (stored in the macOS Keychain)"))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    HStack(spacing: 8) {
+                        SecureField(utilityText("Ключ провайдера", "Provider key"), text: $assistantKeyDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(size: 12))
+                            .onSubmit { saveAssistantKey() }
+                        Button(utilityText("Сохранить", "Save")) {
+                            saveAssistantKey()
+                        }
+                        .buttonStyle(SoftPillButtonStyle())
+                        .disabled(assistantKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines) == assistant.apiKey)
+                        if assistant.hasAPIKey {
+                            Button(utilityText("Удалить", "Remove"), role: .destructive) {
+                                assistant.saveAPIKey("")
+                                assistantKeyDraft = ""
+                            }
+                            .buttonStyle(SoftPillButtonStyle())
+                        }
+                    }
+                    Text(assistant.hasAPIKey
+                         ? utilityText("Ключ сохранён в связке ключей и не попадает в резервную копию.", "The key is saved in the Keychain and is not included in backups.")
+                         : utilityText("Для OpenAI ключ обязателен. Для локального Ollama и своего сервера можно оставить пустым.", "OpenAI requires a key. Local Ollama and a custom server can work without one."))
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+
+                HStack(spacing: 10) {
+                    Button(utilityText("Проверить связь", "Test connection")) {
+                        syncAssistant()
+                        assistant.testConnection()
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .disabled(assistant.isTesting || assistant.isStreaming)
+                    if assistant.isTesting {
+                        ProgressView().controlSize(.small)
+                    }
+                    if let status = assistant.statusMessage {
+                        Text(status)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(assistant.statusIsError ? Color.orange : Color.secondary)
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 0)
+                }
+
+                Divider()
+
+                Toggle(utilityText("Прикладывать задачи и заметки", "Attach tasks and notes"), isOn: Binding(
+                    get: { settings.assistant.includeContext },
+                    set: { newValue in
+                        var updated = settings.assistant
+                        updated.includeContext = newValue
+                        settings.assistant = updated
+                        saveSettings()
+                        syncAssistant()
+                    }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                Text(utilityText(
+                    "Если включено, к сообщению добавляются ближайшие задачи, последние заметки и статус фокуса. По умолчанию выключено.",
+                    "When on, upcoming tasks, recent notes and focus status are attached to your message. Off by default."
+                ))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+
+                Toggle(utilityText("Плавающий шарик помощника", "Floating assistant orb"), isOn: Binding(
+                    get: { settings.assistant.showOrb },
+                    set: { newValue in
+                        var updated = settings.assistant
+                        updated.showOrb = newValue
+                        settings.assistant = updated
+                        saveSettings()
+                        syncAssistant()
+                    }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                Text(utilityText(
+                    "Небольшой шарик поверх окон: нажми, чтобы открыть помощника, или перетащи его в удобное место.",
+                    "A small orb above windows: click to open the assistant or drag it wherever it suits you."
+                ))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+
+                HStack(spacing: 10) {
+                    Button(utilityText("Очистить историю чата", "Clear chat history")) {
+                        assistant.clear()
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .disabled(assistant.history.isEmpty || assistant.isStreaming)
+                    if assistant.isStreaming {
+                        Button(utilityText("Остановить ответ", "Stop reply")) {
+                            assistant.stop()
+                        }
+                        .buttonStyle(SoftPillButtonStyle())
+                    }
+                    Spacer(minLength: 0)
+                }
+                Text(utilityText(
+                    "История чата хранится локально в assistant.json и удаляется вместе со всеми данными. Приложение не отправляет ничего без твоего действия.",
+                    "Chat history is stored locally in assistant.json and removed with all data. The app sends nothing without your action."
+                ))
+                .font(.system(size: 11))
+                .foregroundStyle(.tertiary)
+            }
+        }
+        .animation(listAnimation, value: settings.assistant)
+    }
+
+    private func saveAssistantKey() {
+        assistant.saveAPIKey(assistantKeyDraft)
+        assistantKeyDraft = assistant.apiKey
+    }
+
+    private var appScaleSetting: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                appScaleCaption
+                    .frame(maxWidth: 420, alignment: .leading)
+                Spacer(minLength: 12)
+                appScalePicker
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                appScaleCaption
+                appScalePicker
+            }
+        }
+    }
+
+    private var appScaleCaption: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(utilityText("Масштаб приложения", "App scale"))
+                .font(.system(size: 12.5, weight: .medium))
+            Text(utilityText(
+                "Размер всего интерфейса: панелей, текста и отступов. Меняется также клавишами ⌘+ и ⌘−, сброс — ⌘0.",
+                "Size of the whole interface: panels, text and spacing. Also changed with ⌘+ and ⌘−, reset with ⌘0."
+            ))
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var appScalePicker: some View {
+        PillSegmentedControl(
+            options: AppScale.allCases.map { scale in
+                PillSegment(value: scale, title: scale.displayTitle)
+            },
+            selection: Binding(
+                get: { settings.appScale },
+                set: { setAppScale($0) }
+            ),
+            tint: accentColor
+        )
+        .fixedSize()
+    }
+
+    private func setAppScale(_ scale: AppScale) {
+        guard settings.appScale != scale else { return }
+        settings.appScale = scale
+        saveSettings()
+    }
+
     private func saveSettings() {
         notch.setSettings(settings.notch)
         syncNotchData()
+        syncAssistant()
         do {
             try AppSettingsStore.save(settings, to: settingsURL)
             settingsIsError = false
@@ -6236,7 +6637,7 @@ struct SpogMacApp: App {
     private func deleteAllData() {
         let manager = FileManager.default
         do {
-            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL, dataDirectory.appendingPathComponent("atmosphere.json")] {
+            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL, dataDirectory.appendingPathComponent("atmosphere.json"), dataDirectory.appendingPathComponent("assistant.json")] {
                 if manager.fileExists(atPath: url.path) {
                     try manager.removeItem(at: url)
                 }
@@ -6259,6 +6660,9 @@ struct SpogMacApp: App {
             settings = AppSettings()
             notch.setSettings(settings.notch)
             syncNotchData()
+            assistant.resetAll()
+            assistantKeyDraft = ""
+            syncAssistant()
             language = AppLanguage.current
             sidebarWidth = settings.layout.sidebarWidth
             sidebarPosition = settings.layout.sidebarPosition
@@ -7401,3 +7805,12 @@ struct SpogMacAppStub {
     static func main() {}
 }
 #endif
+
+private struct HomeRowHeightKey: PreferenceKey {
+    static var defaultValue: [String: CGFloat] = [:]
+    static func reduce(value: inout [String: CGFloat], nextValue: () -> [String: CGFloat]) {
+        for (key, height) in nextValue() {
+            value[key] = max(value[key] ?? 0, height)
+        }
+    }
+}

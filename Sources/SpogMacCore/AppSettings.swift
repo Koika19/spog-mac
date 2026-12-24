@@ -87,6 +87,53 @@ public enum AppearanceMode: String, Codable, CaseIterable {
     }
 }
 
+/// Interface zoom for the whole app: compact through extra large.
+/// Scaling happens in the root view so every panel, sidebar and sheet content
+/// keeps its layout at the chosen size.
+public enum AppScale: String, Codable, CaseIterable, Identifiable {
+    case small
+    case standard
+    case medium
+    case large
+    case extraLarge
+
+    public var id: String { rawValue }
+
+    public var factor: Double {
+        switch self {
+        case .small: return 0.9
+        case .standard: return 1.0
+        case .medium: return 1.1
+        case .large: return 1.25
+        case .extraLarge: return 1.5
+        }
+    }
+
+    public var displayTitle: String {
+        switch self {
+        case .small: return "90%"
+        case .standard: return "100%"
+        case .medium: return "110%"
+        case .large: return "125%"
+        case .extraLarge: return "150%"
+        }
+    }
+
+    /// Next larger step, or nil when already at the maximum.
+    public var larger: AppScale? {
+        let all = Self.allCases
+        guard let index = all.firstIndex(of: self), index + 1 < all.count else { return nil }
+        return all[index + 1]
+    }
+
+    /// Next smaller step, or nil when already at the minimum.
+    public var smaller: AppScale? {
+        let all = Self.allCases
+        guard let index = all.firstIndex(of: self), index > 0 else { return nil }
+        return all[index - 1]
+    }
+}
+
 /// Accent color palette applied to controls and highlights.
 public enum AccentPalette: String, Codable, CaseIterable {
     case blue
@@ -128,6 +175,10 @@ public struct AppSettings: Codable, Equatable {
     public var mirror: MirrorSettings
     /// Notch-style quick panel preferences and triggers.
     public var notch: NotchSettings
+    /// Built-in AI assistant preferences (disabled by default).
+    public var assistant: AssistantSettings
+    /// Interface zoom level.
+    public var appScale: AppScale
 
     public init(
         enabledModules: [AppModule] = AppModule.defaultEnabled,
@@ -141,7 +192,9 @@ public struct AppSettings: Codable, Equatable {
         home: HomeLayoutSettings = HomeLayoutSettings(),
         language: AppLanguage? = nil,
         mirror: MirrorSettings = MirrorSettings(),
-        notch: NotchSettings = NotchSettings()
+        notch: NotchSettings = NotchSettings(),
+        assistant: AssistantSettings = AssistantSettings(),
+        appScale: AppScale = .standard
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -155,6 +208,8 @@ public struct AppSettings: Codable, Equatable {
         self.language = language
         self.mirror = mirror
         self.notch = notch
+        self.assistant = assistant
+        self.appScale = appScale
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -177,7 +232,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch, assistant, appScale
     }
 
     public init(from decoder: Decoder) throws {
@@ -194,6 +249,8 @@ public struct AppSettings: Codable, Equatable {
         let language = try container.decodeIfPresent(AppLanguage.self, forKey: .language)
         let mirror = try container.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
         let notch = try container.decodeIfPresent(NotchSettings.self, forKey: .notch) ?? NotchSettings()
+        let assistant = try container.decodeIfPresent(AssistantSettings.self, forKey: .assistant) ?? AssistantSettings()
+        let appScale = (try? container.decodeIfPresent(AppScale.self, forKey: .appScale)) ?? .standard
         self.init(
             enabledModules: modules,
             focus: focus,
@@ -206,7 +263,9 @@ public struct AppSettings: Codable, Equatable {
             home: home,
             language: language,
             mirror: mirror,
-            notch: notch
+            notch: notch,
+            assistant: assistant,
+            appScale: appScale
         )
     }
 }
