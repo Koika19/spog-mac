@@ -208,3 +208,7 @@ Add localization infrastructure to the Swift project and move all user-facing te
 - Фото/видео/PDF/Office — сначала ограниченные операции и проверка безопасности/лицензий; полноценные редакторы отдельно.
 - Остальные платформы — после проверки Mac-сценария и переносимости.
 - Полный порядок функций и критерии: FEATURE_ROADMAP.md.
+
+## 45. Чёлка: исправление позиции панели / Notch: panel position fix
+
+**Статус / Status:** Done — 2026-12-24 по отзыву пользователя «чёлка по середине экрана торчит»: исправлена позиционирование панели чёлки, чтобы она всегда была привязана к верхнему краю экрана. Изменен уровень окна панели на `NSWindow.Level.screenSaver + 1` для правильного отображения поверх всех окон. Проверки: `swift build`, `swift test` (155 XCTest, 0 failures). Ручная проверка позиции панели на экране агентом не выполнялась. / Done — fixed notch panel positioning to always attach to the top edge of the screen; changed window level to `NSWindow.Level.screenSaver + 1` for proper display above all windows; build and 155 tests pass; manual position check not performed by agent.

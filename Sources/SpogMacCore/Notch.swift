@@ -203,7 +203,9 @@ public enum NotchGeometry {
         let rawHeight = notchSize?.height ?? fallbackPillHeight
         let width = min(max(rawWidth, 1), safeWidth)
         let height = min(max(rawHeight, 1), safeHeight)
-        return CGRect(x: screen.midX - width / 2, y: screen.maxY - height, width: width, height: height)
+        let x = screen.midX - width / 2
+        let y = screen.maxY - height
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     /// True when the expanded panel overlaps the given hover zone, so the pointer

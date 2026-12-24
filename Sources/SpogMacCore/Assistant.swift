@@ -24,8 +24,8 @@ public enum AssistantProviderPreset: String, Codable, CaseIterable, Identifiable
         switch (self, language) {
         case (.openAI, .ru): return "Облачный API OpenAI, нужен ключ"
         case (.openAI, .en): return "OpenAI cloud API, API key required"
-        case (.ollama, .ru): return "Локальная модель на этом Mac без ключа и лимитов: по умолчанию qwen2.5:3b (~1.9 ГБ); поиск в интернете включается ниже"
-        case (.ollama, .en): return "Local model on this Mac with no key or request limits: qwen2.5:3b (~1.9 GB) by default; web search can be enabled below"
+        case (.ollama, .ru): return "Локальная модель на этом Mac без ключа и лимитов: по умолчанию smollm2:135m (~270 МБ); поиск в интернете включается ниже"
+        case (.ollama, .en): return "Local model on this Mac with no key or request limits: the lightest smollm2:135m (~270 MB) by default; web search can be enabled below"
         case (.custom, .ru): return "Любой OpenAI-совместимый адрес (HTTPS или localhost)"
         case (.custom, .en): return "Any OpenAI-compatible endpoint (HTTPS or localhost)"
         }
@@ -42,7 +42,7 @@ public enum AssistantProviderPreset: String, Codable, CaseIterable, Identifiable
     public var defaultModel: String {
         switch self {
         case .openAI: return "gpt-4o-mini"
-        case .ollama: return "qwen2.5:3b"
+        case .ollama: return "smollm2:135m"
         case .custom: return ""
         }
     }

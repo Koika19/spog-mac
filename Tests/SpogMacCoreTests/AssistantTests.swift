@@ -7,7 +7,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(defaults.isEnabled)
         XCTAssertEqual(defaults.preset, .ollama)
         XCTAssertEqual(defaults.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(defaults.model, "qwen2.5:3b")
+        XCTAssertEqual(defaults.model, "smollm2:135m")
         XCTAssertFalse(defaults.includeContext)
         XCTAssertTrue(defaults.showOrb)
         XCTAssertFalse(defaults.webSearchEnabled)
@@ -24,7 +24,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(empty.isEnabled)
         XCTAssertEqual(empty.preset, .ollama)
         XCTAssertEqual(empty.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(empty.model, "qwen2.5:3b")
+        XCTAssertEqual(empty.model, "smollm2:135m")
 
         let partial = try JSONDecoder().decode(
             AssistantSettings.self,
@@ -33,7 +33,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(partial.isEnabled)
         XCTAssertEqual(partial.preset, .ollama)
         XCTAssertEqual(partial.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(partial.model, "qwen2.5:3b")
+        XCTAssertEqual(partial.model, "smollm2:135m")
         XCTAssertFalse(partial.webSearchEnabled)
 
         let badPreset = try JSONDecoder().decode(

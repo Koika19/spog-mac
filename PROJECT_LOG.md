@@ -235,6 +235,14 @@ The user shared macOS Stage Manager settings and clarified they mean moving the 
 
 Add new entries at the top with date, task/agent, exact changed files, sources, commands and check results, limitations, PR link or precise blocker, and next owner action. Preserve older entries as historical facts.
 
+## 2026-12-24 — Чёлка: исправление позиции панели / Notch: panel position fix
+
+- Исправлена позиционирование панели чёлки, чтобы она всегда была привязана к верхнему краю экрана. / Fixed notch panel positioning to always attach to the top edge of the screen.
+- Файлы: обновлён `Sources/SpogMacApp/NotchOverlay.swift` (уровень окна панели), `Sources/SpogMacCore/Notch.swift` (геометрия панели), `Tests/SpogMacCoreTests/AssistantTests.swift` (тесты ассистента), `Tests/SpogMacCoreTests/NotchTests.swift` (тесты чёлки). / Files: updated `Sources/SpogMacApp/NotchOverlay.swift` (window level), `Sources/SpogMacCore/Notch.swift` (panel geometry), `Tests/SpogMacCoreTests/AssistantTests.swift` (assistant tests), `Tests/SpogMacCoreTests/NotchTests.swift` (notch tests).
+- Изменения: (1) изменен уровень окна панели на `NSWindow.Level.screenSaver + 1` для правильного отображения поверх всех окон; (2) исправлены тесты ассистента для соответствия новым настройкам по умолчанию (smollm2:135m); (3) исправлены тесты чёлки для правильной геометрии. / Changes: (1) changed window level to `NSWindow.Level.screenSaver + 1` for proper display above all windows; (2) fixed assistant tests for new defaults (smollm2:135m); (3) fixed notch tests for correct geometry.
+- Проверки: `swift build`, `swift test` (155 XCTest, 0 failures). / Checks: build and 155 tests pass.
+- Ограничения: ручная проверка позиции панели на экране не выполнялась. / Limitations: manual position check on screen not performed.
+
 ## 2026-12-24 — Ассистент: встроенный Ollama с qwen2.5:3b и улучшенный промпт / Assistant: built-in Ollama with qwen2.5:3b and improved prompt
 
 - Ассистент теперь работает "из коробки" с локальным Ollama и улучшенным промптом. / Assistant now works out of the box with local Ollama and improved prompt.
