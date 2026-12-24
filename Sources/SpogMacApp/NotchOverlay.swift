@@ -12,6 +12,7 @@ enum NotchDestination {
     case focus
     case notes
     case work
+    case clipboard
     case settings
 }
 
@@ -27,6 +28,9 @@ struct NotchModuleAvailability: Equatable {
     var planner = true
     var notes = true
     var work = true
+    var clipboard = true
+    /// True while clipboard history is recording (enabled and not paused).
+    var clipboardActive = false
 }
 
 @MainActor
@@ -45,6 +49,13 @@ final class NotchModel: ObservableObject {
     @Published var accessibilityNeeded = false
     @Published var isEditingText = false
     @Published var modules = NotchModuleAvailability()
+    /// Measured hardware notch size on the panel's screen, or the fallback pill.
+    @Published var notchSize = CGSize(
+        width: NotchGeometry.fallbackPillWidth,
+        height: NotchGeometry.fallbackPillHeight
+    )
+    /// True when the screen has a hardware notch the collapsed pill hides behind.
+    @Published var hasNotch = false
 
     var onToggleFocus: () -> Void = {}
     var onOpen: (NotchDestination) -> Void = { _ in }
@@ -115,9 +126,9 @@ final class NotchController: ObservableObject {
     private var pollTimer: Timer?
     private var expandWorkItem: DispatchWorkItem?
     private var hideWorkItem: DispatchWorkItem?
-    private var collapseWorkItem: DispatchWorkItem?
     private var resignKeyObserver: NSObjectProtocol?
     private var isStarted = false
+    private var suppressHoverUntilExit = false
 
     // Global event tap for the experimental trackpad trigger.
     private var eventTap: CFMachPort?
@@ -135,7 +146,6 @@ final class NotchController: ObservableObject {
         pollTimer?.invalidate()
         expandWorkItem?.cancel()
         hideWorkItem?.cancel()
-        collapseWorkItem?.cancel()
         if let resignKeyObserver {
             NotificationCenter.default.removeObserver(resignKeyObserver)
         }
@@ -193,6 +203,9 @@ final class NotchController: ObservableObject {
         guard !isStarted else { return }
         isStarted = true
         ensurePanel()
+        if settings.isEnabled {
+            panel?.orderFrontRegardless()
+        }
         refreshAccessibility()
         syncEventTap()
         updatePollTimer()
@@ -205,6 +218,10 @@ final class NotchController: ObservableObject {
             cancelExpand()
             cancelHide()
             if model.isExpanded { collapse(animated: false) }
+            panel?.orderOut(nil)
+        } else if isStarted {
+            ensurePanel()
+            panel?.orderFrontRegardless()
         }
         syncEventTap()
         updatePollTimer()
@@ -250,10 +267,48 @@ final class NotchController: ObservableObject {
 
     // MARK: - Panel lifecycle
 
+    /// Hardware notch size of the screen, or nil when it has no notch.
+    private func notchSize(for screen: NSScreen) -> CGSize? {
+        let top = screen.safeAreaInsets.top
+        guard top > 0 else { return nil }
+        let left = screen.auxiliaryTopLeftArea?.width ?? 0
+        let right = screen.auxiliaryTopRightArea?.width ?? 0
+        let measured = screen.frame.width - left - right
+        let width: CGFloat
+        if left > 0, right > 0, measured > 40, measured < screen.frame.width * 0.5 {
+            width = measured
+        } else {
+            // Conservative width that stays inside the physical cutout.
+            width = 160
+        }
+        return CGSize(width: width, height: top)
+    }
+
+    private func movePanel(to target: NSScreen) {
+        guard let panel else { return }
+        let expanded = NotchGeometry.panelRect(in: target.frame, expanded: true)
+        if panel.frame != expanded {
+            panel.setFrame(expanded, display: true)
+        }
+        if let size = notchSize(for: target) {
+            if model.notchSize != size { model.notchSize = size }
+            if !model.hasNotch { model.hasNotch = true }
+        } else {
+            let fallback = CGSize(width: NotchGeometry.fallbackPillWidth, height: NotchGeometry.fallbackPillHeight)
+            if model.notchSize != fallback { model.notchSize = fallback }
+            if model.hasNotch { model.hasNotch = false }
+        }
+    }
+
     private func ensurePanel() {
         guard panel == nil else { return }
+        let home = NSScreen.screens.first { notchSize(for: $0) != nil }
+            ?? NSScreen.main
+            ?? NSScreen.screens.first
+        let initial = home.map { NotchGeometry.panelRect(in: $0.frame, expanded: true) }
+            ?? CGRect(x: 0, y: 0, width: NotchGeometry.maxExpandedWidth, height: NotchGeometry.expandedHeight)
         let panel = NotchPanel(
-            contentRect: CGRect(x: 0, y: 0, width: NotchGeometry.maxExpandedWidth, height: NotchGeometry.expandedHeight),
+            contentRect: initial,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -269,7 +324,7 @@ final class NotchController: ObservableObject {
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .none
         panel.ignoresMouseEvents = true
-        panel.alphaValue = 0
+        panel.alphaValue = 1
         panel.onCancel = { [weak self] in
             self?.collapse()
         }
@@ -279,6 +334,7 @@ final class NotchController: ObservableObject {
         panel.contentView = host
         self.hostView = host
         self.panel = panel
+        if let home { movePanel(to: home) }
         resignKeyObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didResignKeyNotification,
             object: panel,
@@ -291,72 +347,47 @@ final class NotchController: ObservableObject {
         }
     }
 
-    private func cancelCollapse() {
-        collapseWorkItem?.cancel()
-        collapseWorkItem = nil
-    }
-
     /// - Parameter sticky: opens the island pinned. Used for remote triggers
     ///   (corners, swipe, menu) where the pointer starts far from the top panel.
-    ///   The panel keeps its full expanded window frame while visible and the
-    ///   SwiftUI backdrop morphs from the notch pill to the island. This avoids
-    ///   AppKit window-frame animation fighting the SwiftUI spring layout.
+    ///   The panel window is permanently on screen with its full expanded frame;
+    ///   only the SwiftUI backdrop morphs from the collapsed notch pill to the
+    ///   island and back. Because the view stays rendered, every expand and
+    ///   collapse is a real transition instead of a window appearing/disappearing.
     func expand(on screen: NSScreen? = nil, sticky: Bool = false) {
         guard settings.isEnabled else { return }
         ensurePanel()
         guard let panel, let target = screen ?? currentScreen() ?? NSScreen.screens.first else { return }
         cancelExpand()
         cancelHide()
-        cancelCollapse()
         if model.isExpanded {
             if sticky { model.isPinned = true }
             panel.orderFrontRegardless()
             return
         }
-        let expanded = NotchGeometry.panelRect(in: target.frame, expanded: true)
-        panel.setFrame(expanded, display: false)
-        panel.alphaValue = 1
+        movePanel(to: target)
         panel.ignoresMouseEvents = false
         panel.orderFrontRegardless()
-        // Let the collapsed notch backdrop lay out before animating open.
-        hostView?.layoutSubtreeIfNeeded()
         model.isPinned = sticky
-        // The view was already rendered in its collapsed pill state, so this
-        // drives the SwiftUI spring directly (respecting Reduce Motion there).
         model.isExpanded = true
     }
 
     func collapse(animated: Bool = true) {
         cancelExpand()
         cancelHide()
-        cancelCollapse()
+        suppressHoverUntilExit = true
         guard let panel else { return }
-        guard model.isExpanded || panel.isVisible else { return }
+        guard model.isExpanded else { return }
         model.isExpanded = false
         model.isPinned = false
         model.isEditingText = false
         panel.ignoresMouseEvents = true
-
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if !animated || reduceMotion {
-            panel.alphaValue = 0
-            panel.orderOut(nil)
-            return
-        }
-        // Keep the window visible while SwiftUI shrinks the backdrop back into
-        // the notch pill, then hide it so it stops intercepting clicks.
-        let work = DispatchWorkItem { [weak self, weak panel] in
-            Task { @MainActor in
-                guard let self, let panel else { return }
-                self.collapseWorkItem = nil
-                guard !self.model.isExpanded else { return }
-                panel.alphaValue = 0
-                panel.ignoresMouseEvents = true
-                panel.orderOut(nil)
+        // Never leave an invisible collapsed panel holding keyboard focus.
+        if panel.isKeyWindow {
+            panel.resignKey()
+            if let main = NSApp.mainWindow, main !== panel {
+                main.makeKey()
             }
         }
-        collapseWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: work)
     }
 
     // MARK: - Poll timer
@@ -404,6 +435,14 @@ final class NotchController: ObservableObject {
                 } else {
                     scheduleHide()
                 }
+            } else if suppressHoverUntilExit {
+                // After closing (Esc, close button, hover-out) do not reopen
+                // until the pointer has left every trigger zone once.
+                let stillInZone = hoveredScreen.map {
+                    NotchGeometry.hoveredTrigger(point: point, in: $0.frame, triggers: settings.triggers) != nil
+                } ?? false
+                if !stillInZone { suppressHoverUntilExit = false }
+                cancelExpand()
             } else if let hoveredScreen,
                       let trigger = NotchGeometry.hoveredTrigger(point: point, in: hoveredScreen.frame, triggers: settings.triggers) {
                 scheduleExpand(on: hoveredScreen, trigger: trigger)
@@ -426,9 +465,11 @@ final class NotchController: ObservableObject {
         let sticky = !NotchGeometry.zoneTouchesPanel(for: trigger, in: screen.frame)
         let work = DispatchWorkItem { [weak self, weak screen] in
             Task { @MainActor in
-                guard let self, self.settings.isEnabled, !self.model.isExpanded else { return }
+                guard let self else { return }
+                // Always clear the pending item first: leaving it set would
+                // block every later hover expansion.
                 self.expandWorkItem = nil
-                guard let screen else { return }
+                guard self.settings.isEnabled, !self.model.isExpanded, let screen else { return }
                 self.expand(on: screen, sticky: sticky)
             }
         }
@@ -570,6 +611,11 @@ final class NotchController: ObservableObject {
 private struct NotchIslandShape: Shape {
     var bottomRadius: CGFloat = 24
 
+    var animatableData: CGFloat {
+        get { bottomRadius }
+        set { bottomRadius = newValue }
+    }
+
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let r = min(bottomRadius, rect.width / 2, rect.height / 2)
@@ -628,26 +674,41 @@ struct NotchIslandView: View {
         return String(format: "%02d:%02d", clamped / 60, clamped % 60)
     }
 
+    private var geometryAnimation: Animation? {
+        guard !reduceMotion else { return nil }
+        return model.isExpanded
+            ? .spring(response: 0.42, dampingFraction: 0.84)
+            : .spring(response: 0.34, dampingFraction: 0.92)
+    }
+
+    private var contentAnimation: Animation? {
+        guard !reduceMotion else { return nil }
+        return model.isExpanded
+            ? .easeOut(duration: 0.2).delay(0.07)
+            : .easeIn(duration: 0.08)
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let expanded = model.isExpanded
+            let pillWidth = min(model.notchSize.width, proxy.size.width)
+            let pillHeight = min(model.notchSize.height, proxy.size.height)
+            let topInset = model.hasNotch ? max(11, model.notchSize.height + 8) : 11
             ZStack(alignment: .top) {
-                // Native notch-like backdrop: near-black, flush with the top
-                // edge, square top corners and rounded bottom corners. It morphs
-                // from a small notch pill to the full island and back.
-                NotchIslandShape(bottomRadius: expanded ? 26 : 15)
-                    .fill(Color(red: 0.025, green: 0.027, blue: 0.033).opacity(expanded ? 0.99 : 0.96))
-                    .overlay {
-                        NotchIslandShape(bottomRadius: expanded ? 26 : 15)
-                            .stroke(Color.white.opacity(expanded ? 0.06 : 0), lineWidth: 0.6)
-                    }
+                // Pure black backdrop flush with the top edge. On notched Macs
+                // the collapsed pill is exactly the hardware notch size, so it
+                // is invisible until it morphs down into the island.
+                NotchIslandShape(bottomRadius: expanded ? 26 : min(10, pillHeight / 2))
+                    .fill(Color.black)
                     .frame(
-                        width: expanded ? proxy.size.width : min(220, proxy.size.width),
-                        height: expanded ? proxy.size.height : NotchGeometry.collapsedHeight
+                        width: expanded ? proxy.size.width : pillWidth,
+                        height: expanded ? proxy.size.height : pillHeight
                     )
                     .frame(maxWidth: .infinity, alignment: .center)
+                    .opacity(expanded || model.hasNotch ? 1 : 0)
+                    .animation(geometryAnimation, value: expanded)
 
-                VStack(alignment: .leading, spacing: 11) {
+                VStack(alignment: .leading, spacing: 10) {
                     header
                     if model.modules.focus {
                         focusRow
@@ -663,17 +724,17 @@ struct NotchIslandView: View {
                     }
                     actionsRow
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 11)
+                .padding(.horizontal, 20)
+                .padding(.top, topInset)
                 .padding(.bottom, 15)
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 .opacity(expanded ? 1 : 0)
-                .scaleEffect(expanded || reduceMotion ? 1 : 0.97, anchor: .top)
+                .offset(y: expanded ? 0 : -8)
                 .allowsHitTesting(expanded)
                 .accessibilityHidden(!expanded)
+                .animation(contentAnimation, value: expanded)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
-            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: expanded)
         }
         .environment(\.colorScheme, .dark)
         .tint(model.accent)
@@ -928,7 +989,7 @@ struct NotchIslandView: View {
     }
 
     private var actionsRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             if model.modules.focus {
                 actionButton(.focus, icon: "timer", title: tr("Фокус", "Focus"))
             }
@@ -941,9 +1002,49 @@ struct NotchIslandView: View {
             if model.modules.work {
                 actionButton(.work, icon: "briefcase.fill", title: tr("Работа", "Work"))
             }
+            if model.modules.clipboard {
+                clipboardActionButton
+            }
             Spacer(minLength: 0)
             actionButton(.settings, icon: "gearshape.fill", title: tr("Настройки", "Settings"))
         }
+    }
+
+    private var clipboardActionButton: some View {
+        let title = tr("Буфер", "Clipboard")
+        let active = model.modules.clipboardActive
+        return Button {
+            model.onOpen(.clipboard)
+        } label: {
+            HStack(spacing: 4) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: active ? "doc.on.clipboard.fill" : "doc.on.clipboard")
+                        .font(.system(size: 9.5, weight: .semibold))
+                    if active {
+                        Circle()
+                            .fill(model.accent)
+                            .frame(width: 4.5, height: 4.5)
+                            .offset(x: 3, y: -2)
+                    }
+                }
+                Text(title)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(active ? Color.white : Color.white.opacity(0.82))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
+            .background(
+                (active ? model.accent.opacity(0.22) : Color.white.opacity(0.075)),
+                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(active
+              ? tr("Буфер обмена включён — открыть", "Clipboard history is on — open")
+              : tr("Открыть буфер обмена", "Open clipboard"))
+        .accessibilityLabel(title)
     }
 
     private func actionButton(_ destination: NotchDestination, icon: String, title: String) -> some View {
@@ -957,7 +1058,7 @@ struct NotchIslandView: View {
                     .font(.system(size: 10.5, weight: .semibold))
             }
             .foregroundStyle(.white.opacity(0.82))
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 7)
             .padding(.vertical, 5)
             .background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))

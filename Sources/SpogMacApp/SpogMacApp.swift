@@ -107,7 +107,7 @@ struct SpogMacApp: App {
     @State private var breakReminder: BreakReminder
     @State private var warmUpReminder: WarmUpReminder
     @State private var selectedSection: AppSection = .home
-    @StateObject private var clipboard = ClipboardSession()
+    @StateObject private var clipboard: ClipboardSession
     @StateObject private var atmosphere: AtmospherePlayer
     @StateObject private var notch = NotchController()
     @StateObject private var radio: RadioPlayer
@@ -259,6 +259,10 @@ struct SpogMacApp: App {
         self.canSaveToStorage = loadedPlanner.canOverwriteStorage
 
         _settings = State(initialValue: loadedSettings)
+        let clipboardSession = ClipboardSession()
+        clipboardSession.retentionHours = loadedSettings.clipboard.retentionHours
+        clipboardSession.enable(loadedSettings.clipboard.isEnabled)
+        _clipboard = StateObject(wrappedValue: clipboardSession)
         _focusSession = State(initialValue: FocusSession(settings: loadedSettings.focus))
         _breakReminder = State(initialValue: BreakReminder(settings: loadedSettings.breakReminder))
         _warmUpReminder = State(initialValue: WarmUpReminder(settings: loadedSettings.warmUp))
@@ -445,6 +449,12 @@ struct SpogMacApp: App {
                     radio.onSettingsChange = { updated in
                         guard settings.radio != updated else { return }
                         settings.radio = updated
+                        saveSettings()
+                    }
+                    clipboard.onSettingsChange = { enabled, retentionHours in
+                        let updated = ClipboardSettings(isEnabled: enabled, retentionHours: retentionHours)
+                        guard settings.clipboard != updated else { return }
+                        settings.clipboard = updated
                         saveSettings()
                     }
                 }
@@ -6144,6 +6154,8 @@ struct SpogMacApp: App {
         case .work:
             guard settings.isEnabled(.work) else { return }
             selectedSection = .work
+        case .clipboard:
+            selectedSection = .clipboard
         case .settings:
             selectedSection = .settings
         }
@@ -6174,7 +6186,9 @@ struct SpogMacApp: App {
                 focus: settings.isEnabled(.focus),
                 planner: settings.isEnabled(.planner),
                 notes: settings.isEnabled(.notes),
-                work: settings.isEnabled(.work)
+                work: settings.isEnabled(.work),
+                clipboard: true,
+                clipboardActive: clipboard.enabled && !clipboard.paused
             )
         )
     }

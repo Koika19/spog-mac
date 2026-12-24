@@ -36,6 +36,40 @@ final class ClipboardTests: XCTestCase {
         XCTAssertTrue(ClipboardSecretDetector.shouldSkip(text: "password", types: [], excludeSecrets: true))
     }
 
+    func testClipboardSettingsDefaultOffPersistAndClamp() throws {
+        let defaults = ClipboardSettings()
+        XCTAssertFalse(defaults.isEnabled)
+        XCTAssertEqual(defaults.retentionHours, 24)
+
+        let legacy = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(legacy.clipboard, ClipboardSettings())
+        XCTAssertFalse(legacy.clipboard.isEnabled)
+
+        var settings = AppSettings()
+        settings.clipboard = ClipboardSettings(isEnabled: true, retentionHours: 168)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: try JSONEncoder().encode(settings))
+        XCTAssertTrue(decoded.clipboard.isEnabled)
+        XCTAssertEqual(decoded.clipboard.retentionHours, 168)
+
+        XCTAssertEqual(ClipboardSettings(retentionHours: 999).retentionHours, 24)
+        XCTAssertEqual(ClipboardSettings(retentionHours: 1).retentionHours, 1)
+
+        // Once enabled, the choice survives a fresh settings load.
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = directory.appendingPathComponent("settings.json")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try AppSettingsStore.save(settings, to: url)
+        XCTAssertTrue(AppSettingsStore.load(from: url).clipboard.isEnabled)
+
+        // Broken values fall back to off with the default retention.
+        let broken = try JSONDecoder().decode(
+            ClipboardSettings.self,
+            from: Data(#"{"isEnabled":"yes","retentionHours":"week"}"#.utf8)
+        )
+        XCTAssertFalse(broken.isEnabled)
+        XCTAssertEqual(broken.retentionHours, 24)
+    }
+
     func testHistoryStoreRoundTrip() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let url = directory.appendingPathComponent("clipboard.json")

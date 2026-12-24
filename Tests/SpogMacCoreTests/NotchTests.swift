@@ -106,6 +106,29 @@ final class NotchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(smallExpanded.minX, narrow.minX)
     }
 
+    func testCollapsedPillMatchesMeasuredNotch() {
+        let notch = CGSize(width: 200, height: 32)
+        let rect = NotchGeometry.collapsedPillRect(in: screen, notchSize: notch)
+        XCTAssertEqual(rect.width, 200, accuracy: 0.001)
+        XCTAssertEqual(rect.height, 32, accuracy: 0.001)
+        XCTAssertEqual(rect.midX, screen.midX, accuracy: 0.001)
+        XCTAssertEqual(rect.maxY, screen.maxY, accuracy: 0.001)
+        XCTAssertTrue(screen.contains(rect))
+
+        let fallback = NotchGeometry.collapsedPillRect(in: screen)
+        XCTAssertEqual(fallback.width, NotchGeometry.fallbackPillWidth, accuracy: 0.001)
+        XCTAssertEqual(fallback.height, NotchGeometry.fallbackPillHeight, accuracy: 0.001)
+        XCTAssertEqual(fallback.midX, screen.midX, accuracy: 0.001)
+        XCTAssertEqual(fallback.maxY, screen.maxY, accuracy: 0.001)
+
+        // Oversized notch values are clamped to the screen.
+        let tiny = CGRect(x: 0, y: 0, width: 120, height: 20)
+        let clamped = NotchGeometry.collapsedPillRect(in: tiny, notchSize: CGSize(width: 300, height: 80))
+        XCTAssertTrue(tiny.contains(clamped))
+        XCTAssertEqual(clamped.width, 120, accuracy: 0.001)
+        XCTAssertEqual(clamped.height, 20, accuracy: 0.001)
+    }
+
     func testNotchSettingsPersistInAppSettings() throws {
         var settings = AppSettings()
         settings.notch = NotchSettings(isEnabled: true, triggers: [.topLeft, .bottomRight, .fourFingerSwipe])

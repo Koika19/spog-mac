@@ -15,8 +15,18 @@
         @Published private(set) var paused = false
         @Published private(set) var history = ClipboardHistory()
         @Published private(set) var collection = ClipboardCollection()
-        @Published var retentionHours = 24
+        @Published var retentionHours = 24 {
+            didSet {
+                guard !ClipboardSettings.allowedRetentionHours.contains(retentionHours) else {
+                    onSettingsChange?(enabled, retentionHours)
+                    return
+                }
+                retentionHours = 24
+            }
+        }
         @Published var message: String?
+        /// Called when the user-level preference changes, so it can be persisted.
+        var onSettingsChange: ((Bool, Int) -> Void)?
         private var lastChange = 0
 
         func enable(_ value: Bool) {
@@ -28,6 +38,7 @@
                 collection.clear()
             }
             message = nil
+            onSettingsChange?(enabled, retentionHours)
         }
 
         func togglePause() {
@@ -97,7 +108,10 @@
                     VStack(alignment: .leading, spacing: 5) {
                         Text(tr("Буфер обмена", "Clipboard"))
                             .font(.system(size: 25, weight: .bold))
-                        Text(tr("Хранится только в памяти этого Mac.", "Stays in memory on this Mac only."))
+                        Text(tr(
+                            "История хранится только в памяти этого Mac. Включённый режим запоминается до выключения.",
+                            "History stays in memory on this Mac only. Once enabled, the mode is remembered until you turn it off."
+                        ))
                             .font(.system(size: 13.5))
                             .foregroundStyle(.secondary)
                     }

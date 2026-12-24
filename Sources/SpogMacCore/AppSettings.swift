@@ -157,6 +157,32 @@ public enum AccentPalette: String, Codable, CaseIterable {
 }
 
 /// App-wide settings: which modules are enabled, focus intervals, and appearance.
+/// Persisted clipboard preferences. Disabled by default; once the user turns
+/// clipboard history on, the choice is remembered on later launches until it is
+/// turned off again. Captured items themselves stay in memory only.
+public struct ClipboardSettings: Codable, Equatable {
+    public var isEnabled: Bool
+    public var retentionHours: Int
+
+    public static let allowedRetentionHours = [1, 24, 168]
+
+    public init(isEnabled: Bool = false, retentionHours: Int = 24) {
+        self.isEnabled = isEnabled
+        self.retentionHours = Self.allowedRetentionHours.contains(retentionHours) ? retentionHours : 24
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case isEnabled, retentionHours
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let enabled = (try? container.decodeIfPresent(Bool.self, forKey: .isEnabled)) ?? false
+        let retention = (try? container.decodeIfPresent(Int.self, forKey: .retentionHours)) ?? 24
+        self.init(isEnabled: enabled, retentionHours: retention)
+    }
+}
+
 public struct AppSettings: Codable, Equatable {
     public var enabledModules: [AppModule]
     public var focus: FocusSettings
@@ -181,6 +207,8 @@ public struct AppSettings: Codable, Equatable {
     public var appScale: AppScale
     /// Radio station, track, volume and sleep timer preferences.
     public var radio: RadioSettings
+    /// Clipboard history preferences (off by default, remembered once enabled).
+    public var clipboard: ClipboardSettings
 
     public init(
         enabledModules: [AppModule] = AppModule.defaultEnabled,
@@ -197,7 +225,8 @@ public struct AppSettings: Codable, Equatable {
         notch: NotchSettings = NotchSettings(),
         assistant: AssistantSettings = AssistantSettings(),
         appScale: AppScale = .standard,
-        radio: RadioSettings = RadioSettings()
+        radio: RadioSettings = RadioSettings(),
+        clipboard: ClipboardSettings = ClipboardSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -214,6 +243,7 @@ public struct AppSettings: Codable, Equatable {
         self.assistant = assistant
         self.appScale = appScale
         self.radio = radio
+        self.clipboard = clipboard
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -236,7 +266,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch, assistant, appScale, radio
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror, notch, assistant, appScale, radio, clipboard
     }
 
     public init(from decoder: Decoder) throws {
@@ -256,6 +286,7 @@ public struct AppSettings: Codable, Equatable {
         let assistant = try container.decodeIfPresent(AssistantSettings.self, forKey: .assistant) ?? AssistantSettings()
         let appScale = (try? container.decodeIfPresent(AppScale.self, forKey: .appScale)) ?? .standard
         let radio = (try? container.decodeIfPresent(RadioSettings.self, forKey: .radio)) ?? RadioSettings()
+        let clipboard = (try? container.decodeIfPresent(ClipboardSettings.self, forKey: .clipboard)) ?? ClipboardSettings()
         self.init(
             enabledModules: modules,
             focus: focus,
@@ -271,7 +302,8 @@ public struct AppSettings: Codable, Equatable {
             notch: notch,
             assistant: assistant,
             appScale: appScale,
-            radio: radio
+            radio: radio,
+            clipboard: clipboard
         )
     }
 }
