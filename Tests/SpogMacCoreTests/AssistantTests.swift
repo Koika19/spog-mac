@@ -15,7 +15,7 @@ final class AssistantTests: XCTestCase {
         var settings = defaults
         settings.applyPreset(.ollama)
         XCTAssertEqual(settings.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(settings.model, "qwen2.5:0.5b")
+        XCTAssertEqual(settings.model, "smollm2:135m")
     }
 
     func testSettingsDecodeLegacyAndCorruptFields() throws {
@@ -29,7 +29,7 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(partial.isEnabled)
         XCTAssertEqual(partial.preset, .ollama)
         XCTAssertEqual(partial.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(partial.model, "qwen2.5:0.5b")
+        XCTAssertEqual(partial.model, "smollm2:135m")
         XCTAssertFalse(partial.webSearchEnabled)
 
         let badPreset = try JSONDecoder().decode(

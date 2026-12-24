@@ -6289,19 +6289,19 @@ struct SpogMacApp: App {
 
                 if settings.assistant.preset == .ollama {
                     HStack(spacing: 8) {
-                        Text(utilityText("Мини-модель без лимитов:", "Unlimited mini model:"))
+                        Text(utilityText("Модель без лимитов:", "Unlimited model:"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
-                        Button("qwen2.5:0.5b") { setOllamaModel("qwen2.5:0.5b") }
+                        Button("smollm2:135m") { setOllamaModel("smollm2:135m") }
                             .buttonStyle(SoftPillButtonStyle())
-                        Button("qwen2.5:1.5b") { setOllamaModel("qwen2.5:1.5b") }
+                        Button("qwen2.5:0.5b") { setOllamaModel("qwen2.5:0.5b") }
                             .buttonStyle(SoftPillButtonStyle())
                         Spacer(minLength: 0)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     Text(utilityText(
-                        "Работает локально через Ollama: один раз установи Ollama и выполни в Терминале ollama pull qwen2.5:0.5b. Запросы бесплатны и без лимитов, но мини-модель слабее облачных и может ошибаться.",
-                        "Runs locally via Ollama: install Ollama once and run ollama pull qwen2.5:0.5b in Terminal. Requests are free and unlimited, but a mini model is weaker than cloud models and can be wrong."
+                        "smollm2:135m — самая лёгкая модель (~270 МБ), для простых вопросов; в русском тексте может ошибаться. qwen2.5:0.5b (~400 МБ) чуть умнее и лучше знает русский. Установка: ollama pull smollm2:135m. Запросы локальные, бесплатные и без лимитов.",
+                        "smollm2:135m is the lightest model (~270 MB) for basic questions; its Russian can be shaky. qwen2.5:0.5b (~400 MB) is a bit smarter and better at Russian. Install with: ollama pull smollm2:135m. Requests are local, free and unlimited."
                     ))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)

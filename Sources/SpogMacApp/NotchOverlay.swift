@@ -115,6 +115,8 @@ final class NotchController: ObservableObject {
     private var pollTimer: Timer?
     private var expandWorkItem: DispatchWorkItem?
     private var hideWorkItem: DispatchWorkItem?
+    private var collapseWorkItem: DispatchWorkItem?
+    private var resignKeyObserver: NSObjectProtocol?
     private var isStarted = false
 
     // Global event tap for the experimental trackpad trigger.
@@ -133,6 +135,10 @@ final class NotchController: ObservableObject {
         pollTimer?.invalidate()
         expandWorkItem?.cancel()
         hideWorkItem?.cancel()
+        collapseWorkItem?.cancel()
+        if let resignKeyObserver {
+            NotificationCenter.default.removeObserver(resignKeyObserver)
+        }
         if let eventTap {
             CGEvent.tapEnable(tap: eventTap, enable: false)
             CFMachPortInvalidate(eventTap)
@@ -257,7 +263,7 @@ final class NotchController: ObservableObject {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.isMovable = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
@@ -273,77 +279,84 @@ final class NotchController: ObservableObject {
         panel.contentView = host
         self.hostView = host
         self.panel = panel
+        resignKeyObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification,
+            object: panel,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.model.isExpanded, !self.model.isPinned else { return }
+                self.collapse()
+            }
+        }
+    }
+
+    private func cancelCollapse() {
+        collapseWorkItem?.cancel()
+        collapseWorkItem = nil
     }
 
     /// - Parameter sticky: opens the island pinned. Used for remote triggers
     ///   (corners, swipe, menu) where the pointer starts far from the top panel.
+    ///   The panel keeps its full expanded window frame while visible and the
+    ///   SwiftUI backdrop morphs from the notch pill to the island. This avoids
+    ///   AppKit window-frame animation fighting the SwiftUI spring layout.
     func expand(on screen: NSScreen? = nil, sticky: Bool = false) {
         guard settings.isEnabled else { return }
         ensurePanel()
         guard let panel, let target = screen ?? currentScreen() ?? NSScreen.screens.first else { return }
         cancelExpand()
         cancelHide()
+        cancelCollapse()
         if model.isExpanded {
             if sticky { model.isPinned = true }
             panel.orderFrontRegardless()
             return
         }
-        let collapsed = NotchGeometry.panelRect(in: target.frame, expanded: false)
         let expanded = NotchGeometry.panelRect(in: target.frame, expanded: true)
-        panel.setFrame(collapsed, display: false)
-        panel.alphaValue = 0
+        panel.setFrame(expanded, display: false)
+        panel.alphaValue = 1
         panel.ignoresMouseEvents = false
         panel.orderFrontRegardless()
-        model.isExpanded = true
+        // Let the collapsed notch backdrop lay out before animating open.
+        hostView?.layoutSubtreeIfNeeded()
         model.isPinned = sticky
-
-        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if reduceMotion {
-            panel.setFrame(expanded, display: true)
-            panel.alphaValue = 1
-            return
-        }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.24
-            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            panel.animator().setFrame(expanded, display: true)
-            panel.animator().alphaValue = 1
-        }
+        // The view was already rendered in its collapsed pill state, so this
+        // drives the SwiftUI spring directly (respecting Reduce Motion there).
+        model.isExpanded = true
     }
 
     func collapse(animated: Bool = true) {
         cancelExpand()
         cancelHide()
+        cancelCollapse()
         guard let panel else { return }
         guard model.isExpanded || panel.isVisible else { return }
         model.isExpanded = false
         model.isPinned = false
         model.isEditingText = false
+        panel.ignoresMouseEvents = true
 
-        let targetScreen = panel.screen ?? currentScreen()
-        let collapsed = targetScreen.map { NotchGeometry.panelRect(in: $0.frame, expanded: false) }
-            ?? panel.frame
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         if !animated || reduceMotion {
             panel.alphaValue = 0
-            panel.ignoresMouseEvents = true
             panel.orderOut(nil)
             return
         }
-        NSAnimationContext.runAnimationGroup({ context in
-            context.duration = 0.18
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            panel.animator().setFrame(collapsed, display: true)
-            panel.animator().alphaValue = 0
-        }, completionHandler: { [weak self, weak panel] in
+        // Keep the window visible while SwiftUI shrinks the backdrop back into
+        // the notch pill, then hide it so it stops intercepting clicks.
+        let work = DispatchWorkItem { [weak self, weak panel] in
             Task { @MainActor in
                 guard let self, let panel else { return }
-                if !self.model.isExpanded {
-                    panel.orderOut(nil)
-                    panel.ignoresMouseEvents = true
-                }
+                self.collapseWorkItem = nil
+                guard !self.model.isExpanded else { return }
+                panel.alphaValue = 0
+                panel.ignoresMouseEvents = true
+                panel.orderOut(nil)
             }
-        })
+        }
+        collapseWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: work)
     }
 
     // MARK: - Poll timer
@@ -442,7 +455,7 @@ final class NotchController: ObservableObject {
             }
         }
         hideWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.62, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.52, execute: work)
     }
 
     private func cancelHide() {
@@ -616,40 +629,54 @@ struct NotchIslandView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            header
-            if model.modules.focus {
-                focusRow
+        GeometryReader { proxy in
+            let expanded = model.isExpanded
+            ZStack(alignment: .top) {
+                // Native notch-like backdrop: near-black, flush with the top
+                // edge, square top corners and rounded bottom corners. It morphs
+                // from a small notch pill to the full island and back.
+                NotchIslandShape(bottomRadius: expanded ? 26 : 15)
+                    .fill(Color(red: 0.025, green: 0.027, blue: 0.033).opacity(expanded ? 0.99 : 0.96))
+                    .overlay {
+                        NotchIslandShape(bottomRadius: expanded ? 26 : 15)
+                            .stroke(Color.white.opacity(expanded ? 0.06 : 0), lineWidth: 0.6)
+                    }
+                    .frame(
+                        width: expanded ? proxy.size.width : min(220, proxy.size.width),
+                        height: expanded ? proxy.size.height : NotchGeometry.collapsedHeight
+                    )
+                    .frame(maxWidth: .infinity, alignment: .center)
+
+                VStack(alignment: .leading, spacing: 11) {
+                    header
+                    if model.modules.focus {
+                        focusRow
+                    }
+                    if model.modules.planner {
+                        tasksSection
+                    }
+                    if model.modules.notes {
+                        noteRow
+                    }
+                    if model.accessibilityNeeded {
+                        accessibilityNotice
+                    }
+                    actionsRow
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 11)
+                .padding(.bottom, 15)
+                .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                .opacity(expanded ? 1 : 0)
+                .scaleEffect(expanded || reduceMotion ? 1 : 0.97, anchor: .top)
+                .allowsHitTesting(expanded)
+                .accessibilityHidden(!expanded)
             }
-            if model.modules.planner {
-                tasksSection
-            }
-            if model.modules.notes {
-                noteRow
-            }
-            if model.accessibilityNeeded {
-                accessibilityNotice
-            }
-            actionsRow
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: expanded)
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 11)
-        .padding(.bottom, 15)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background {
-            NotchIslandShape(bottomRadius: 26)
-                .fill(Color(red: 0.045, green: 0.05, blue: 0.065).opacity(0.965))
-        }
-        .overlay {
-            NotchIslandShape(bottomRadius: 26)
-                .stroke(Color.white.opacity(0.11), lineWidth: 0.75)
-        }
-        .clipShape(NotchIslandShape(bottomRadius: 26))
         .environment(\.colorScheme, .dark)
         .tint(model.accent)
-        .scaleEffect(model.isExpanded || reduceMotion ? 1 : 0.95, anchor: .top)
-        .opacity(model.isExpanded ? 1 : 0)
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: model.isExpanded)
         .onChange(of: model.isExpanded) { expanded in
             if !expanded {
                 noteSaved = false
@@ -674,25 +701,11 @@ struct NotchIslandView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            ZStack {
-                Circle()
-                    .fill(model.accent.opacity(0.22))
-                    .frame(width: 20, height: 20)
-                Circle()
-                    .fill(model.accent)
-                    .frame(width: 7, height: 7)
-                    .shadow(color: model.accent.opacity(0.8), radius: 4)
-            }
-            Text("SPOG")
-                .font(.system(size: 10.5, weight: .heavy, design: .rounded))
-                .tracking(1.4)
-                .foregroundStyle(.white.opacity(0.75))
-            Spacer(minLength: 6)
             Text(dateText)
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.6))
             Text(clockText)
-                .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white)
             Spacer(minLength: 6)
             iconButton("pin\(model.isPinned ? ".fill" : "")", help: tr("Закрепить", "Pin"), active: model.isPinned) {
