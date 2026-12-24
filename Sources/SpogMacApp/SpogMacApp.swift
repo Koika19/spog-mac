@@ -106,7 +106,7 @@ struct SpogMacApp: App {
     @State private var warmUpReminder: WarmUpReminder
     @State private var selectedSection: AppSection = .home
     @StateObject private var clipboard = ClipboardSession()
-    @StateObject private var atmosphere = AtmospherePlayer()
+    @StateObject private var atmosphere: AtmospherePlayer
     @AppStorage("spog.showDailyQuote") private var showDailyQuote = true
     @State private var showStudyOverview = false
     @State private var quickNoteText = ""
@@ -221,6 +221,7 @@ struct SpogMacApp: App {
         let dir = appSupport.appendingPathComponent("SpogMac", isDirectory: true)
         self.dataDirectory = dir
         let loadedSettings = AppSettingsStore.load(from: dir.appendingPathComponent("settings.json"))
+        _atmosphere = StateObject(wrappedValue: AtmospherePlayer(storeURL: dir.appendingPathComponent("atmosphere.json")))
         _language = State(initialValue: loadedSettings.language ?? AppLanguage.current)
         self.plannerURL = dir.appendingPathComponent("planner.json")
         self.settingsURL = dir.appendingPathComponent("settings.json")
@@ -1364,6 +1365,8 @@ struct SpogMacApp: App {
     private var detail: some View {
         ZStack(alignment: .bottom) {
             detailContent
+                .id(selectedSection)
+                .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .bottom)))
             VStack(spacing: 10) {
                 if shouldShowWarmUpBanner {
                     warmUpDueBanner
@@ -1379,6 +1382,7 @@ struct SpogMacApp: App {
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: breakReminder.isDue)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: warmUpReminder.isDue)
+        .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: selectedSection)
     }
 
     private var shouldShowWarmUpBanner: Bool {
@@ -2660,6 +2664,7 @@ struct SpogMacApp: App {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .animation(listAnimation, value: selectedFilter)
+        .animation(listAnimation, value: visibleTasks.map(\.id))
     }
 
     // MARK: - Schedule
@@ -4152,14 +4157,18 @@ struct SpogMacApp: App {
                         LazyVStack(spacing: 6) {
                             ForEach(filteredNotes) { note in
                                 noteListRow(note)
+                                    .transition(.opacity.combined(with: .move(edge: .leading)))
                             }
                         }
                         .padding(.horizontal, 10)
                         .padding(.bottom, 12)
+                        .animation(listAnimation, value: filteredNotes.map(\.id))
                     }
+                    .animation(listAnimation, value: noteTagFilter)
                 }
             }
             .frame(width: 250)
+            .animation(listAnimation, value: notes.notes.map(\.id))
             .background {
                 VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
             }
@@ -4618,10 +4627,12 @@ struct SpogMacApp: App {
                         LazyVStack(spacing: 6) {
                             ForEach(materials.folders) { folder in
                                 materialFolderRow(folder)
+                                    .transition(.opacity.combined(with: .move(edge: .leading)))
                             }
                         }
                         .padding(.horizontal, 10)
                         .padding(.bottom, 12)
+                        .animation(listAnimation, value: materials.folders.map(\.id))
                     }
                 }
             }
@@ -4724,9 +4735,11 @@ struct SpogMacApp: App {
                                 LazyVStack(spacing: 8) {
                                     ForEach(materialEntries) { entry in
                                         materialEntryRow(entry)
+                                            .transition(.opacity.combined(with: .move(edge: .trailing)))
                                     }
                                 }
                                 .padding(.bottom, 18)
+                                .animation(listAnimation, value: materialEntries.map(\.id))
                             }
                         }
                     }
@@ -5106,8 +5119,10 @@ struct SpogMacApp: App {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         ForEach(work.items) { item in
                             workItemCard(item)
+                                .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                     }
+                    .animation(listAnimation, value: work.items.map(\.id))
                 }
             }
             .padding(.horizontal, 28)
@@ -6004,7 +6019,7 @@ struct SpogMacApp: App {
     private func deleteAllData() {
         let manager = FileManager.default
         do {
-            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL] {
+            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL, dataDirectory.appendingPathComponent("atmosphere.json")] {
                 if manager.fileExists(atPath: url.path) {
                     try manager.removeItem(at: url)
                 }
@@ -6015,7 +6030,7 @@ struct SpogMacApp: App {
             scheduleMessage = nil
             notes = NotesCollection()
             clipboard.enable(false)
-            atmosphere.stop()
+            atmosphere.reset()
             quickNoteText = ""
             quickNoteMessage = nil
             showDailyQuote = true

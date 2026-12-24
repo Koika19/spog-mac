@@ -382,77 +382,228 @@
     }
 
     final class AtmospherePlayer: ObservableObject {
-        @Published var kind: SoundKind = .rain
-        @Published var volume = 0.35 {
-            didSet { player?.volume = Float(volume) }
+        @Published private(set) var library: AtmosphereLibrary
+        @Published var volume: Double {
+            didSet {
+                applyVolumes()
+                persist()
+            }
         }
-        @Published var sleepMinutes = 0
+        @Published var sleepMinutes: Int {
+            didSet { persist() }
+        }
         @Published private(set) var playing = false
         @Published private(set) var isLoading = false
         @Published var error = false
-        private var player: AVAudioPlayer?
-        private var deadline: Date?
-        private var cache: [SoundKind: Data] = [:]
+
+        private let storeURL: URL?
+        private var players: [UUID: AVAudioPlayer] = [:]
+        private var scopedURLs: [UUID: URL] = [:]
+        private var loadingLayers = Set<UUID>()
+        private var renderCache: [SoundKind: Data] = [:]
         private var loadToken = 0
         private var pendingPlay = false
+        private var deadline: Date?
+        private var isResetting = false
+        private var saveGeneration = 0
+        private var saveWork: DispatchWorkItem?
         private let renderQueue = DispatchQueue(label: "com.koika19.spog.atmosphere", qos: .userInitiated)
 
-        func play() {
-            loadToken += 1
-            let token = loadToken
-            error = false
-            pendingPlay = true
-            if let data = cache[kind] {
-                start(data, token: token)
-                return
-            }
-            isLoading = true
-            let requestedKind = kind
-            renderQueue.async { [weak self] in
-                let data = SoundWAV.make(kind: requestedKind)
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    if !data.isEmpty { self.cache[requestedKind] = data }
-                    guard self.loadToken == token, self.pendingPlay else { return }
-                    guard !data.isEmpty else {
-                        self.isLoading = false
-                        self.error = true
-                        return
-                    }
-                    self.start(data, token: token)
-                }
+        init(storeURL: URL? = nil) {
+            self.storeURL = storeURL
+            let loaded = storeURL.map { AtmosphereLibraryStore.load(from: $0) } ?? AtmosphereLibrary()
+            self.library = loaded
+            self.volume = loaded.volume
+            self.sleepMinutes = loaded.current.sleepMinutes
+        }
+
+        /// Built-in sound of the current mix (kept for compact players).
+        var kind: SoundKind {
+            library.current.primaryKind ?? .rain
+        }
+
+        var layers: [AtmosphereLayer] {
+            library.current.layers
+        }
+
+        var savedMixes: [AtmosphereMix] {
+            library.savedMixes
+        }
+
+        var canAddLayer: Bool {
+            library.current.layers.count < AtmosphereMix.maxLayers
+        }
+
+        private func layerVolume(_ id: UUID) -> Double {
+            library.current.layers.first(where: { $0.id == id })?.volume ?? 1
+        }
+
+        private func applyVolumes() {
+            for (id, player) in players {
+                player.volume = Float(volume * layerVolume(id))
             }
         }
 
-        private func start(_ data: Data, token: Int) {
+        private func updateCurrent(_ body: (inout AtmosphereMix) -> Void) {
+            var mix = library.current
+            body(&mix)
+            mix = mix.normalized()
+            library.current = mix
+        }
+
+        private func persist() {
+            guard let url = storeURL, !isResetting else { return }
+            var snapshot = library
+            snapshot.volume = min(max(volume, 0), 1)
+            snapshot.current.sleepMinutes = min(max(sleepMinutes, 0), AtmosphereMix.maxSleepMinutes)
+            saveGeneration += 1
+            let generation = saveGeneration
+            saveWork?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self, self.saveGeneration == generation else { return }
+                try? AtmosphereLibraryStore.save(snapshot, to: url)
+            }
+            saveWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+        }
+
+        func play() {
+            let layers = library.current.layers
+            error = false
+            guard !layers.isEmpty else { return }
+            loadToken += 1
+            let token = loadToken
+            pendingPlay = true
+            stopPlayers()
+            loadingLayers.removeAll()
+            deadline = sleepMinutes > 0 ? Date().addingTimeInterval(Double(sleepMinutes) * 60) : nil
+
+            for layer in layers {
+                loadingLayers.insert(layer.id)
+                if let kind = layer.kind {
+                    if let data = renderCache[kind] {
+                        loadingLayers.remove(layer.id)
+                        startBuiltIn(data, layerID: layer.id, token: token)
+                    } else {
+                        renderQueue.async { [weak self] in
+                            let data = SoundWAV.make(kind: kind)
+                            DispatchQueue.main.async {
+                                guard let self else { return }
+                                if !data.isEmpty { self.renderCache[kind] = data }
+                                guard self.loadToken == token, self.pendingPlay,
+                                      let current = self.library.current.layers.first(where: { $0.id == layer.id }) else { return }
+                                self.loadingLayers.remove(layer.id)
+                                if data.isEmpty || current.kind != kind {
+                                    self.refreshState()
+                                } else {
+                                    self.startBuiltIn(data, layerID: layer.id, token: token)
+                                }
+                            }
+                        }
+                    }
+                } else if let bookmark = layer.bookmark {
+                    renderQueue.async { [weak self] in
+                        let url = LocalAudioBookmark.resolve(bookmark)
+                        DispatchQueue.main.async {
+                            guard let self else { return }
+                            guard self.loadToken == token, self.pendingPlay,
+                                  let current = self.library.current.layers.first(where: { $0.id == layer.id }) else { return }
+                            self.loadingLayers.remove(layer.id)
+                            guard let url else {
+                                self.error = true
+                                self.refreshState()
+                                return
+                            }
+                            self.startLocal(url, layerID: layer.id, token: token)
+                        }
+                    }
+                } else {
+                    loadingLayers.remove(layer.id)
+                }
+            }
+            refreshState()
+        }
+
+        private func startBuiltIn(_ data: Data, layerID: UUID, token: Int) {
             guard token == loadToken, pendingPlay else { return }
             do {
                 let newPlayer = try AVAudioPlayer(data: data)
                 newPlayer.numberOfLoops = -1
-                newPlayer.volume = Float(volume)
+                newPlayer.volume = Float(volume * layerVolume(layerID))
                 newPlayer.prepareToPlay()
                 guard newPlayer.play() else {
-                    isLoading = false
-                    self.error = true
+                    error = true
+                    refreshState()
                     return
                 }
-                player?.stop()
-                player = newPlayer
-                playing = true
-                isLoading = false
-                error = false
-                deadline = sleepMinutes > 0 ? Date().addingTimeInterval(Double(sleepMinutes) * 60) : nil
+                players[layerID]?.stop()
+                players[layerID] = newPlayer
+                refreshState()
             } catch {
-                isLoading = false
                 self.error = true
+                refreshState()
             }
+        }
+
+        private func startLocal(_ url: URL, layerID: UUID, token: Int) {
+            guard token == loadToken, pendingPlay else { return }
+            let accessed = url.startAccessingSecurityScopedResource()
+            do {
+                let newPlayer = try AVAudioPlayer(contentsOf: url)
+                newPlayer.numberOfLoops = -1
+                newPlayer.volume = Float(volume * layerVolume(layerID))
+                newPlayer.prepareToPlay()
+                guard newPlayer.play() else {
+                    if accessed { url.stopAccessingSecurityScopedResource() }
+                    error = true
+                    refreshState()
+                    return
+                }
+                if let old = scopedURLs[layerID] {
+                    old.stopAccessingSecurityScopedResource()
+                }
+                if accessed { scopedURLs[layerID] = url }
+                players[layerID]?.stop()
+                players[layerID] = newPlayer
+                refreshState()
+            } catch {
+                if accessed { url.stopAccessingSecurityScopedResource() }
+                self.error = true
+                refreshState()
+            }
+        }
+
+        private func refreshState() {
+            guard pendingPlay else {
+                playing = false
+                isLoading = false
+                return
+            }
+            playing = !players.isEmpty
+            isLoading = !loadingLayers.isEmpty
+            if loadingLayers.isEmpty && players.isEmpty {
+                pendingPlay = false
+                error = true
+                deadline = nil
+            }
+        }
+
+        private func stopPlayers() {
+            for player in players.values {
+                player.stop()
+            }
+            players.removeAll()
+            for url in scopedURLs.values {
+                url.stopAccessingSecurityScopedResource()
+            }
+            scopedURLs.removeAll()
         }
 
         func stop() {
             loadToken += 1
             pendingPlay = false
-            player?.stop()
-            player = nil
+            stopPlayers()
+            loadingLayers.removeAll()
             playing = false
             isLoading = false
             deadline = nil
@@ -467,29 +618,147 @@
         }
 
         func select(kind: SoundKind) {
-            guard self.kind != kind else { return }
-            let wasPlaying = playing || isLoading
-            self.kind = kind
+            let wasActive = playing || isLoading
             error = false
-            if wasPlaying {
-                play()
+            updateCurrent { mix in
+                mix.layers = [AtmosphereLayer(kind: kind, volume: 1)]
+                mix.name = ""
             }
+            persist()
+            if wasActive { play() }
         }
 
         func apply(kind: SoundKind, volume: Double, sleepMinutes: Int) {
             let wasActive = playing || isLoading
-            self.kind = kind
             self.volume = volume
             self.sleepMinutes = sleepMinutes
+            updateCurrent { mix in
+                mix.layers = [AtmosphereLayer(kind: kind, volume: 1)]
+                mix.name = ""
+                mix.sleepMinutes = sleepMinutes
+            }
+            persist()
             if wasActive { play() }
         }
 
+        @discardableResult
+        func addLayer(kind: SoundKind, volume: Double = 0.65) -> Bool {
+            guard canAddLayer else { return false }
+            guard !library.current.layers.contains(where: { $0.kind == kind }) else { return false }
+            let layer = AtmosphereLayer(kind: kind, volume: volume)
+            updateCurrent { mix in
+                mix.layers.append(layer)
+                mix.name = ""
+            }
+            persist()
+            if playing || isLoading { play() }
+            return true
+        }
+
+        @discardableResult
+        func addLocalLayer(from url: URL) -> Bool {
+            guard canAddLayer else { return false }
+            guard LocalAudioBookmark.isSupported(url: url) else { return false }
+            guard let bookmark = LocalAudioBookmark.make(from: url) else { return false }
+            let layer = AtmosphereLayer(
+                kind: nil,
+                localName: LocalAudioBookmark.displayName(for: url),
+                bookmark: bookmark,
+                volume: 0.7
+            )
+            updateCurrent { mix in
+                mix.layers.append(layer)
+                mix.name = ""
+            }
+            persist()
+            if playing || isLoading { play() }
+            return true
+        }
+
+        func removeLayer(id: UUID) {
+            guard library.current.layers.contains(where: { $0.id == id }) else { return }
+            updateCurrent { $0.layers.removeAll { $0.id == id } }
+            players[id]?.stop()
+            players.removeValue(forKey: id)
+            if let url = scopedURLs.removeValue(forKey: id) {
+                url.stopAccessingSecurityScopedResource()
+            }
+            loadingLayers.remove(id)
+            persist()
+            if pendingPlay {
+                if library.current.layers.isEmpty {
+                    stop()
+                } else {
+                    refreshState()
+                }
+            }
+        }
+
+        func setLayerVolume(id: UUID, volume newValue: Double) {
+            guard let index = library.current.layers.firstIndex(where: { $0.id == id }) else { return }
+            library.current.layers[index].volume = min(max(newValue, 0), 1)
+            players[id]?.volume = Float(volume * library.current.layers[index].volume)
+            persist()
+        }
+
+        @discardableResult
+        func saveCurrentMix(named rawName: String) -> Bool {
+            var copy = library
+            copy.current.sleepMinutes = min(max(sleepMinutes, 0), AtmosphereMix.maxSleepMinutes)
+            guard copy.saveCurrent(named: rawName) else { return false }
+            library = copy
+            persist()
+            return true
+        }
+
+        func applySavedMix(id: UUID) {
+            guard let saved = library.savedMixes.first(where: { $0.id == id }) else { return }
+            let wasActive = playing || isLoading
+            error = false
+            var mix = saved.normalized()
+            // Fresh layer ids so active players never share ids with a previous apply.
+            mix.layers = mix.layers.map { layer in
+                var copy = layer
+                copy.id = UUID()
+                return copy
+            }
+            mix.id = UUID()
+            library.current = mix
+            sleepMinutes = mix.sleepMinutes
+            persist()
+            if wasActive { play() }
+        }
+
+        func deleteSavedMix(id: UUID) {
+            var copy = library
+            if copy.removeSavedMix(id: id) {
+                library = copy
+                persist()
+            }
+        }
+
         func updateTimer() {
-            deadline = sleepMinutes > 0 && playing ? Date().addingTimeInterval(Double(sleepMinutes) * 60) : nil
+            deadline = sleepMinutes > 0 && (playing || isLoading)
+                ? Date().addingTimeInterval(Double(sleepMinutes) * 60)
+                : nil
         }
 
         func tick() {
             if let deadline, Date() >= deadline { stop() }
+        }
+
+        /// Clears the saved library and current mix (used by "Delete all data").
+        func reset() {
+            isResetting = true
+            stop()
+            saveWork?.cancel()
+            saveWork = nil
+            saveGeneration += 1
+            library = AtmosphereLibrary()
+            volume = 0.35
+            sleepMinutes = 0
+            error = false
+            isResetting = false
         }
     }
 
@@ -533,6 +802,8 @@
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hoveringPreset: String?
         @State private var hoveringKind: SoundKind?
+        @State private var mixName = ""
+        @State private var mixMessage: String?
 
         private func tr(_ ru: String, _ en: String) -> String { localized(language, ru, en) }
 
@@ -649,6 +920,7 @@
 
                     playerCard
                     presetsRow
+                    mixerCard
                     soundSection(
                         title: tr("Звуки природы", "Ambient soundscapes"),
                         kinds: SoundKind.ambientKinds
@@ -668,6 +940,248 @@
                 .frame(maxWidth: 960, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+
+        private var activeTitle: String {
+            if player.layers.count > 1 {
+                return tr("Микс из \(player.layers.count) слоёв", "Mix of \(player.layers.count) layers")
+            }
+            if let layer = player.layers.first {
+                if let kind = layer.kind { return title(kind) }
+                return layer.localName ?? tr("Аудиофайл", "Audio file")
+            }
+            return tr("Тишина", "Silence")
+        }
+
+        private func layerIcon(_ layer: AtmosphereLayer) -> String {
+            if let kind = layer.kind { return icon(kind) }
+            return "music.note"
+        }
+
+        private func layerTint(_ layer: AtmosphereLayer) -> Color {
+            if let kind = layer.kind { return tint(kind) }
+            return .purple
+        }
+
+        private func layerTitle(_ layer: AtmosphereLayer) -> String {
+            if let kind = layer.kind { return title(kind) }
+            return layer.localName ?? tr("Аудиофайл", "Audio file")
+        }
+
+        private func addLocalAudioFile() {
+            let panel = NSOpenPanel()
+            panel.allowsMultipleSelection = false
+            panel.canChooseDirectories = false
+            panel.canChooseFiles = true
+            panel.allowedContentTypes = [.audio]
+            panel.prompt = tr("Добавить", "Add")
+            panel.message = tr(
+                "Выбери аудиофайл. Он останется на месте и не будет загружен в сеть.",
+                "Choose an audio file. It stays in place and is never uploaded."
+            )
+            if panel.runModal() == .OK, let url = panel.url {
+                if player.addLocalLayer(from: url) {
+                    mixMessage = tr("Файл добавлен в микс", "File added to the mix")
+                } else {
+                    mixMessage = tr("Не удалось добавить файл: проверь формат или лимит слоёв.", "Could not add the file: check the format or layer limit.")
+                }
+            }
+        }
+
+        private func saveMix() {
+            let name = mixName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if player.saveCurrentMix(named: name) {
+                mixMessage = tr("Набор сохранён", "Mix saved")
+                mixName = name
+            } else {
+                mixMessage = tr("Введи название набора и добавь хотя бы один слой.", "Enter a mix name and add at least one layer.")
+            }
+        }
+
+        private var mixerCard: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 8) {
+                    Image(systemName: "slider.vertical.3")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                    Text(tr("Микшер", "Mixer"))
+                        .font(.system(size: 13.5, weight: .semibold))
+                    Text(tr("до \(AtmosphereMix.maxLayers) слоёв одновременно", "up to \(AtmosphereMix.maxLayers) layers at once"))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    Text("\(player.layers.count)/\(AtmosphereMix.maxLayers)")
+                        .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                Group {
+                    if player.layers.isEmpty {
+                        Text(tr("Слоёв пока нет — добавь звук или свой файл.", "No layers yet — add a sound or your own file."))
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .transition(.opacity)
+                    } else {
+                        VStack(spacing: 7) {
+                            ForEach(player.layers) { layer in
+                                layerRow(layer)
+                                    .transition(.opacity.combined(with: .move(edge: .top)))
+                            }
+                        }
+                    }
+                }
+                .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85), value: player.layers.map(\.id))
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(SoundKind.allCases, id: \.self) { kind in
+                            Button(title(kind)) {
+                                _ = player.addLayer(kind: kind)
+                            }
+                            .disabled(player.layers.contains(where: { $0.kind == kind }) || !player.canAddLayer)
+                        }
+                    } label: {
+                        Label(tr("Добавить слой", "Add layer"), systemImage: "plus")
+                            .font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .disabled(!player.canAddLayer)
+
+                    Button {
+                        addLocalAudioFile()
+                    } label: {
+                        Label(tr("Свой файл…", "Local file…"), systemImage: "folder.badge.plus")
+                            .font(.system(size: 11.5, weight: .semibold))
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .disabled(!player.canAddLayer)
+                    .help(tr("MP3, M4A, WAV, AIFF, FLAC, CAF — файл не копируется и не загружается", "MP3, M4A, WAV, AIFF, FLAC, CAF — file is not copied or uploaded"))
+
+                    if let mixMessage {
+                        Text(mixMessage)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                Divider()
+                HStack(spacing: 8) {
+                    TextField(tr("Название набора", "Mix name"), text: $mixName)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .frame(maxWidth: 220)
+                        .onSubmit { saveMix() }
+                    Button(tr("Сохранить набор", "Save mix")) {
+                        saveMix()
+                    }
+                    .buttonStyle(SoftPillButtonStyle())
+                    .disabled(mixName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || player.layers.isEmpty)
+                    Spacer(minLength: 0)
+                }
+                if !player.savedMixes.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(player.savedMixes) { mix in
+                                HStack(spacing: 5) {
+                                    Button {
+                                        player.applySavedMix(id: mix.id)
+                                        if !(player.playing || player.isLoading) { player.play() }
+                                        mixName = mix.name
+                                        mixMessage = tr("Набор применён", "Mix applied")
+                                    } label: {
+                                        HStack(spacing: 6) {
+                                            Image(systemName: mix.layers.first.map { layerIcon($0) } ?? "music.note")
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                            Text(mix.name)
+                                                .font(.system(size: 11.5, weight: .semibold))
+                                            Text("\(mix.layers.count)")
+                                                .font(.system(size: 9.5, weight: .bold).monospacedDigit())
+                                                .foregroundStyle(.tertiary)
+                                        }
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                .fill(Color.primary.opacity(0.055))
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(tr("Применить набор", "Apply mix"))
+                                    Button {
+                                        player.deleteSavedMix(id: mix.id)
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(.tertiary)
+                                            .frame(width: 16, height: 16)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(tr("Удалить набор", "Delete mix"))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Color(nsColor: .controlBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 1)
+            )
+        }
+
+        private func layerRow(_ layer: AtmosphereLayer) -> some View {
+            HStack(spacing: 10) {
+                IconTile(systemImage: layerIcon(layer), tint: layerTint(layer), size: 28, cornerRadius: 8)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(layerTitle(layer))
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                    Text(layer.isLocal ? tr("Локальный файл", "Local file") : tr("Генератор Spog", "Spog generator"))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 8)
+                Slider(
+                    value: Binding(
+                        get: { layer.volume },
+                        set: { player.setLayerVolume(id: layer.id, volume: $0) }
+                    ),
+                    in: 0...1
+                )
+                .frame(width: 120)
+                .controlSize(.small)
+                Text("\(Int(layer.volume * 100))%")
+                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .frame(width: 34, alignment: .trailing)
+                Button {
+                    player.removeLayer(id: layer.id)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(tr("Убрать слой", "Remove layer"))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(Color.primary.opacity(0.035))
+            )
         }
 
         private var playerCard: some View {
@@ -696,7 +1210,7 @@
                             .tracking(0.9)
                             .foregroundStyle(player.playing ? activeTint : Color.secondary)
                     }
-                    Text(title(player.kind))
+                    Text(activeTitle)
                         .font(.system(size: 25, weight: .bold))
                         .contentTransition(.opacity)
 

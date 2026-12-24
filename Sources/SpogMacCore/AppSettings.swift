@@ -124,6 +124,8 @@ public struct AppSettings: Codable, Equatable {
     public var home: HomeLayoutSettings
     /// Explicit interface language; nil follows the system locale.
     public var language: AppLanguage?
+    /// Camera mirror preferences (camera starts only on a click).
+    public var mirror: MirrorSettings
 
     public init(
         enabledModules: [AppModule] = AppModule.defaultEnabled,
@@ -135,7 +137,8 @@ public struct AppSettings: Codable, Equatable {
         warmUp: WarmUpSettings = WarmUpSettings(),
         layout: LayoutSettings = LayoutSettings(),
         home: HomeLayoutSettings = HomeLayoutSettings(),
-        language: AppLanguage? = nil
+        language: AppLanguage? = nil,
+        mirror: MirrorSettings = MirrorSettings()
     ) {
         self.enabledModules = Self.unique(enabledModules)
         self.focus = focus.clamped()
@@ -147,6 +150,7 @@ public struct AppSettings: Codable, Equatable {
         self.layout = layout.clamped()
         self.home = home
         self.language = language
+        self.mirror = mirror
     }
 
     public func isEnabled(_ module: AppModule) -> Bool {
@@ -169,7 +173,7 @@ public struct AppSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language
+        case enabledModules, focus, appearance, accentPalette, shortcuts, breakReminder, warmUp, layout, home, language, mirror
     }
 
     public init(from decoder: Decoder) throws {
@@ -184,6 +188,7 @@ public struct AppSettings: Codable, Equatable {
         let layout = try container.decodeIfPresent(LayoutSettings.self, forKey: .layout) ?? LayoutSettings()
         let home = try container.decodeIfPresent(HomeLayoutSettings.self, forKey: .home) ?? HomeLayoutSettings()
         let language = try container.decodeIfPresent(AppLanguage.self, forKey: .language)
+        let mirror = try container.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
         self.init(
             enabledModules: modules,
             focus: focus,
@@ -194,7 +199,8 @@ public struct AppSettings: Codable, Equatable {
             warmUp: warmUp,
             layout: layout,
             home: home,
-            language: language
+            language: language,
+            mirror: mirror
         )
     }
 }
