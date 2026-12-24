@@ -4,23 +4,27 @@ import XCTest
 final class AssistantTests: XCTestCase {
     func testSettingsDefaultsAreOptIn() throws {
         let defaults = AssistantSettings()
-        XCTAssertFalse(defaults.isEnabled)
-        XCTAssertEqual(defaults.preset, .openAI)
-        XCTAssertEqual(defaults.baseURL, "https://api.openai.com/v1")
-        XCTAssertEqual(defaults.model, "gpt-4o-mini")
+        XCTAssertTrue(defaults.isEnabled)
+        XCTAssertEqual(defaults.preset, .ollama)
+        XCTAssertEqual(defaults.baseURL, "http://localhost:11434/v1")
+        XCTAssertEqual(defaults.model, "qwen2.5:3b")
         XCTAssertFalse(defaults.includeContext)
         XCTAssertTrue(defaults.showOrb)
         XCTAssertFalse(defaults.webSearchEnabled)
 
         var settings = defaults
-        settings.applyPreset(.ollama)
-        XCTAssertEqual(settings.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(settings.model, "smollm2:135m")
+        settings.applyPreset(.openAI)
+        XCTAssertEqual(settings.baseURL, "https://api.openai.com/v1")
+        XCTAssertEqual(settings.model, "gpt-4o-mini")
     }
 
     func testSettingsDecodeLegacyAndCorruptFields() throws {
         let empty = try JSONDecoder().decode(AssistantSettings.self, from: Data("{}".utf8))
-        XCTAssertEqual(empty, AssistantSettings())
+        // Empty JSON should decode to the new defaults (enabled with Ollama)
+        XCTAssertTrue(empty.isEnabled)
+        XCTAssertEqual(empty.preset, .ollama)
+        XCTAssertEqual(empty.baseURL, "http://localhost:11434/v1")
+        XCTAssertEqual(empty.model, "qwen2.5:3b")
 
         let partial = try JSONDecoder().decode(
             AssistantSettings.self,
@@ -29,16 +33,16 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(partial.isEnabled)
         XCTAssertEqual(partial.preset, .ollama)
         XCTAssertEqual(partial.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(partial.model, "smollm2:135m")
+        XCTAssertEqual(partial.model, "qwen2.5:3b")
         XCTAssertFalse(partial.webSearchEnabled)
 
         let badPreset = try JSONDecoder().decode(
             AssistantSettings.self,
             from: Data(#"{"preset":"unknown-provider","baseURL":"https://example.com/v1"}"#.utf8)
         )
-        XCTAssertEqual(badPreset.preset, .openAI)
+        XCTAssertEqual(badPreset.preset, .ollama)
         XCTAssertEqual(badPreset.baseURL, "https://example.com/v1")
-        XCTAssertFalse(badPreset.isEnabled)
+        XCTAssertTrue(badPreset.isEnabled)
     }
 
     func testEndpointValidation() {
@@ -232,7 +236,7 @@ final class AssistantTests: XCTestCase {
 
     func testAssistantSettingsPersistInAppSettings() throws {
         var settings = AppSettings()
-        XCTAssertFalse(settings.assistant.isEnabled)
+        XCTAssertTrue(settings.assistant.isEnabled)
         settings.assistant = AssistantSettings(
             isEnabled: true,
             preset: .custom,

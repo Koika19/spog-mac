@@ -24,8 +24,8 @@ public enum AssistantProviderPreset: String, Codable, CaseIterable, Identifiable
         switch (self, language) {
         case (.openAI, .ru): return "Облачный API OpenAI, нужен ключ"
         case (.openAI, .en): return "OpenAI cloud API, API key required"
-        case (.ollama, .ru): return "Локальная модель на этом Mac без ключа и лимитов: по умолчанию самая лёгкая smollm2:135m (~270 МБ); поиск в интернете включается ниже"
-        case (.ollama, .en): return "Local model on this Mac with no key or request limits: the lightest smollm2:135m (~270 MB) by default; web search can be enabled below"
+        case (.ollama, .ru): return "Локальная модель на этом Mac без ключа и лимитов: по умолчанию qwen2.5:3b (~1.9 ГБ); поиск в интернете включается ниже"
+        case (.ollama, .en): return "Local model on this Mac with no key or request limits: qwen2.5:3b (~1.9 GB) by default; web search can be enabled below"
         case (.custom, .ru): return "Любой OpenAI-совместимый адрес (HTTPS или localhost)"
         case (.custom, .en): return "Any OpenAI-compatible endpoint (HTTPS or localhost)"
         }
@@ -42,7 +42,7 @@ public enum AssistantProviderPreset: String, Codable, CaseIterable, Identifiable
     public var defaultModel: String {
         switch self {
         case .openAI: return "gpt-4o-mini"
-        case .ollama: return "smollm2:135m"
+        case .ollama: return "qwen2.5:3b"
         case .custom: return ""
         }
     }
@@ -72,8 +72,8 @@ public struct AssistantSettings: Codable, Equatable {
     public var webSearchEnabled: Bool
 
     public init(
-        isEnabled: Bool = false,
-        preset: AssistantProviderPreset = .openAI,
+        isEnabled: Bool = true,
+        preset: AssistantProviderPreset = .ollama,
         baseURL: String? = nil,
         model: String? = nil,
         includeContext: Bool = false,
@@ -105,8 +105,8 @@ public struct AssistantSettings: Codable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
-        let preset = (try? container.decodeIfPresent(AssistantProviderPreset.self, forKey: .preset)) ?? .openAI
+        let isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
+        let preset = (try? container.decodeIfPresent(AssistantProviderPreset.self, forKey: .preset)) ?? .ollama
         let baseURL = try container.decodeIfPresent(String.self, forKey: .baseURL) ?? preset.defaultBaseURL
         let model = try container.decodeIfPresent(String.self, forKey: .model) ?? preset.defaultModel
         let includeContext = try container.decodeIfPresent(Bool.self, forKey: .includeContext) ?? false
@@ -325,22 +325,26 @@ public enum AssistantRequestBuilder {
     ) -> String {
         var lines: [String] = []
         if language == .ru {
-            lines.append("Ты — Помощник в приложении Spog Mac для учёбы и работы. Отвечай кратко, по делу и дружелюбно, на русском языке.")
-            lines.append("Не выдумывай факты, оценки, сроки и ссылки. Если данных не хватает, скажи об этом и задай один уточняющий вопрос. Разбивай сложные задачи на небольшие шаги.")
+            lines.append("Ты — интеллектуальный помощник Spog Mac, созданный для поддержки учебы и продуктивной работы. Отвечай информативно, структурированно и дружелюбно на русском языке.")
+            lines.append("Твоя цель — помогать пользователю решать задачи, отвечать на вопросы и предоставлять полезную информацию. Будь точным в фактах, но не бойся признавать, если чего-то не знаешь.")
+            lines.append("Представляй сложные темы в виде четких, логически связанных пунктов. Если задача требует нескольких шагов, предоставь пошаговый план.")
+            lines.append("Сохраняйте баланс между полнотой ответа и его лаконичностью — давай достаточно информации, но не перегружай пользователя деталями.")
             if includeContext {
-                lines.append("Пользователь разрешил приложить краткий контекст. Используй его только как подсказку, не раскрывай его без нужды.")
+                lines.append("Пользователь предоставил контекст из приложения Spog Mac. Используй эту информацию для более релевантных ответов, но не пересказывай ее дословно без необходимости.")
             }
             if let webContext, !webContext.isEmpty {
-                lines.append("Ниже свежие результаты поиска в интернете. Опирайся на них для фактов, указывай источники по номерам или ссылкам и честно говори, если в результатах нет ответа.")
+                lines.append("Ниже приведены актуальные результаты поиска в интернете. Опирайся на них при формировании ответов, указывай источники и указывай, если в результатах нет нужной информации.")
             }
         } else {
-            lines.append("You are the Assistant inside the Spog Mac study and work app. Reply concisely, helpfully and in a friendly tone, in English.")
-            lines.append("Do not invent facts, grades, deadlines or links. If information is missing, say so and ask one clarifying question. Break complex tasks into small steps.")
+            lines.append("You are the intelligent Spog Mac assistant designed to support learning and productive work. Respond informatively, structured and friendly in English.")
+            lines.append("Your goal is to help users solve problems, answer questions, and provide useful information. Be factual but don't hesitate to admit when you don't know something.")
+            lines.append("Present complex topics as clear, logically connected points. If a task requires multiple steps, provide a step-by-step plan.")
+            lines.append("Maintain a balance between completeness and conciseness — provide enough information but don't overwhelm the user with unnecessary details.")
             if includeContext {
-                lines.append("The user allowed attaching a short context summary. Use it only as a hint and do not repeat it unnecessarily.")
+                lines.append("The user provided context from the Spog Mac app. Use this information for more relevant responses but don't repeat it verbatim without purpose.")
             }
             if let webContext, !webContext.isEmpty {
-                lines.append("Below are fresh web search results. Ground factual answers in them, cite sources by number or link, and say honestly when the results do not contain the answer.")
+                lines.append("Below are current web search results. Ground your responses in them, cite sources, and indicate when the results don't contain the answer.")
             }
         }
         if includeContext, let rendered = context?.rendered(language: language) {

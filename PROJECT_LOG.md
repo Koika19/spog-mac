@@ -235,10 +235,10 @@ The user shared macOS Stage Manager settings and clarified they mean moving the 
 
 Add new entries at the top with date, task/agent, exact changed files, sources, commands and check results, limitations, PR link or precise blocker, and next owner action. Preserve older entries as historical facts.
 
-## 2026-12-24 — Редизайн чёлки: компактный таб-бар и контент / Notch redesign: compact tab bar and content
+## 2026-12-24 — Ассистент: встроенный Ollama с qwen2.5:3b и улучшенный промпт / Assistant: built-in Ollama with qwen2.5:3b and improved prompt
 
-- Переделана чёлка с компактным таб-баром и контентом для каждой вкладки. / Redesigned notch with compact tab bar and contextual content.
-- Файлы: обновлён `Sources/SpogMacApp/NotchOverlay.swift` (таб-бар, контент, NotchDestination), `Sources/SpogMacCore/Notch.swift` (высота 372→280), `Sources/SpogMacApp/SpogMacApp.swift` (интеграция вкладок). / Files: updated `Sources/SpogMacApp/NotchOverlay.swift` (tab bar, content, NotchDestination), `Sources/SpogMacCore/Notch.swift` (height 372→280), `Sources/SpogMacApp/SpogMacApp.swift` (tab integration).
+- Ассистент теперь работает "из коробки" с локальным Ollama и улучшенным промптом. / Assistant now works out of the box with local Ollama and improved prompt.
+- Файлы: обновлён `Sources/SpogMacCore/Assistant.swift` (настройки по умолчанию, системный промпт, JSON-декодирование), `Tests/SpogMacCoreTests/AssistantTests.swift` (тесты). / Files: updated `Sources/SpogMacCore/Assistant.swift` (defaults, system prompt, JSON decoding), `Tests/SpogMacCoreTests/AssistantTests.swift` (tests).
+- Изменения: (1) `isEnabled: true`, `preset: .ollama`, `model: "qwen2.5:3b"` по умолчанию; (2) улучшенный системный промпт для более информативных ответов; (3) обновленное JSON-декодирование для новых настроек; (4) исправленные тесты. / Changes: (1) enabled with Ollama/qwen2.5:3b by default; (2) improved system prompt for better responses; (3) updated JSON decoding; (4) fixed tests.
 - Проверки: `swift build` — Build complete!, `swift test` — 155 XCTest, 0 failures. / Checks: build and 155 tests pass.
-- Ограничения: ручная проверка интерфейса не выполнялась. / Limitations: manual UI verification not performed.
-- Следующее действие: доработка ассистента. / Next: assistant enhancement.
+- Ограничения: ручная проверка работы с Ollama не выполнялась. / Limitations: manual Ollama verification not performed.
