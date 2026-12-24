@@ -118,9 +118,12 @@ public struct NotchSettings: Codable, Equatable {
 /// Geometry helpers for the notch panel and its hover zones.
 /// All rectangles use Cocoa screen coordinates (origin at the bottom-left, Y grows upwards).
 public enum NotchGeometry {
-    public static let expandedHeight: CGFloat = 340
+    public static let expandedHeight: CGFloat = 372
     public static let collapsedHeight: CGFloat = 30
     public static let maxExpandedWidth: CGFloat = 480
+    /// Fallback collapsed pill for screens without a hardware notch.
+    public static let fallbackPillWidth: CGFloat = 190
+    public static let fallbackPillHeight: CGFloat = 26
 
     /// Hover zone for a pointer-driven trigger, or nil for gesture triggers.
     public static func hoverRect(for trigger: NotchTrigger, in screen: CGRect) -> CGRect? {
@@ -187,6 +190,20 @@ public enum NotchGeometry {
         let x = screen.midX - width / 2
         let y = screen.maxY - height
         return CGRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// Frame of the collapsed pill attached to the top edge and centred.
+    /// On notched Macs pass the measured notch size so the pill sits exactly
+    /// behind the hardware notch and blends with it; otherwise a small pill
+    /// is returned. The result never exceeds the screen.
+    public static func collapsedPillRect(in screen: CGRect, notchSize: CGSize? = nil) -> CGRect {
+        let safeWidth = max(screen.width, 1)
+        let safeHeight = max(screen.height, 1)
+        let rawWidth = notchSize?.width ?? fallbackPillWidth
+        let rawHeight = notchSize?.height ?? fallbackPillHeight
+        let width = min(max(rawWidth, 1), safeWidth)
+        let height = min(max(rawHeight, 1), safeHeight)
+        return CGRect(x: screen.midX - width / 2, y: screen.maxY - height, width: width, height: height)
     }
 
     /// True when the expanded panel overlaps the given hover zone, so the pointer
