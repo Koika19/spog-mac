@@ -10,7 +10,7 @@ private enum PlannerFilter: Hashable {
     case all
 }
 
-private enum AppSection: Hashable {
+enum AppSection: Hashable {
     case home
     case planner
     case focus
@@ -6144,7 +6144,14 @@ struct SpogMacApp: App {
             onToggleFocus: { toggleFocusFromNotch() },
             onOpen: { destination in openFromNotch(destination) },
             onSaveNote: { text in addQuickNote(text) },
-            onRequestAccessibility: { notch.requestAccessibility() }
+            onRequestAccessibility: { notch.requestAccessibility() },
+            onSwitchTab: { destination in 
+                // Switch to the selected tab in the main app
+                selectedSection = destination.appSection
+                if !notch.model.isPinned {
+                    notch.collapse()
+                }
+            }
         )
         notch.setSettings(settings.notch)
         notch.start()
@@ -6182,8 +6189,11 @@ struct SpogMacApp: App {
         case .settings:
             selectedSection = .settings
         }
-        notch.collapse()
-        openMainWindow()
+        // Only collapse if not switching tabs within the notch
+        if notch.model.activeTab != destination {
+            notch.collapse()
+            openMainWindow()
+        }
     }
 
     private func syncNotchData() {

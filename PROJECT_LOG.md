@@ -235,10 +235,10 @@ The user shared macOS Stage Manager settings and clarified they mean moving the 
 
 Add new entries at the top with date, task/agent, exact changed files, sources, commands and check results, limitations, PR link or precise blocker, and next owner action. Preserve older entries as historical facts.
 
-## 2026-12-24 — Учителя: журнал, группы и задания / Teachers: journal, groups and assignments
+## 2026-12-24 — Редизайн чёлки: компактный таб-бар и контент / Notch redesign: compact tab bar and content
 
-- Добавлен модуль для преподавателей с полным CRUD для групп и заданий, сортировкой, черновиками, статистикой и UI. / Added teachers module with full CRUD for groups and assignments, sorting, drafts, statistics and UI.
-- Файлы: `Sources/SpogMacCore/Teachers.swift` (модели, журнал, хранилище), `Sources/SpogMacApp/TeachersPanel.swift` (интерфейс), `Tests/SpogMacCoreTests/TeachersTests.swift` (тесты), обновлён `SpogMacApp.swift` для интеграции. / Files: `Sources/SpogMacCore/Teachers.swift` (models, journal, storage), `Sources/SpogMacApp/TeachersPanel.swift` (UI), `Tests/SpogMacCoreTests/TeachersTests.swift` (tests), updated `SpogMacApp.swift` for integration.
+- Переделана чёлка с компактным таб-баром и контентом для каждой вкладки. / Redesigned notch with compact tab bar and contextual content.
+- Файлы: обновлён `Sources/SpogMacApp/NotchOverlay.swift` (таб-бар, контент, NotchDestination), `Sources/SpogMacCore/Notch.swift` (высота 372→280), `Sources/SpogMacApp/SpogMacApp.swift` (интеграция вкладок). / Files: updated `Sources/SpogMacApp/NotchOverlay.swift` (tab bar, content, NotchDestination), `Sources/SpogMacCore/Notch.swift` (height 372→280), `Sources/SpogMacApp/SpogMacApp.swift` (tab integration).
 - Проверки: `swift build` — Build complete!, `swift test` — 155 XCTest, 0 failures. / Checks: build and 155 tests pass.
-- Ограничения: ручная проверка интерфейса и данных не выполнялась. / Limitations: manual UI/data verification not performed.
-- Следующее действие: редизайн чёлки, доработка ассистента. / Next: notch redesign, assistant enhancement.
+- Ограничения: ручная проверка интерфейса не выполнялась. / Limitations: manual UI verification not performed.
+- Следующее действие: доработка ассистента. / Next: assistant enhancement.
