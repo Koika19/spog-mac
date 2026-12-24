@@ -6287,6 +6287,27 @@ struct SpogMacApp: App {
                     }
                 }
 
+                if settings.assistant.preset == .ollama {
+                    HStack(spacing: 8) {
+                        Text(utilityText("Мини-модель без лимитов:", "Unlimited mini model:"))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Button("qwen2.5:0.5b") { setOllamaModel("qwen2.5:0.5b") }
+                            .buttonStyle(SoftPillButtonStyle())
+                        Button("qwen2.5:1.5b") { setOllamaModel("qwen2.5:1.5b") }
+                            .buttonStyle(SoftPillButtonStyle())
+                        Spacer(minLength: 0)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Text(utilityText(
+                        "Работает локально через Ollama: один раз установи Ollama и выполни в Терминале ollama pull qwen2.5:0.5b. Запросы бесплатны и без лимитов, но мини-модель слабее облачных и может ошибаться.",
+                        "Runs locally via Ollama: install Ollama once and run ollama pull qwen2.5:0.5b in Terminal. Requests are free and unlimited, but a mini model is weaker than cloud models and can be wrong."
+                    ))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+
                 VStack(alignment: .leading, spacing: 5) {
                     Text(utilityText("API-ключ (хранится в связке ключей macOS)", "API key (stored in the macOS Keychain)"))
                         .font(.system(size: 11, weight: .semibold))
@@ -6355,6 +6376,26 @@ struct SpogMacApp: App {
                 ))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
+
+                Toggle(utilityText("Искать в интернете", "Search the web"), isOn: Binding(
+                    get: { settings.assistant.webSearchEnabled },
+                    set: { newValue in
+                        var updated = settings.assistant
+                        updated.webSearchEnabled = newValue
+                        settings.assistant = updated
+                        saveSettings()
+                        syncAssistant()
+                    }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                Text(utilityText(
+                    "Перед ответом вопрос ищется в бесплатных Wikipedia и DuckDuckGo (без ключа и регистрации). Запрос уходит этим сервисам, а найденные фрагменты — выбранному провайдеру. По умолчанию выключено; если результатов нет, помощник отвечает без них.",
+                    "Before answering, the question is looked up on free Wikipedia and DuckDuckGo (no key or sign-up). The query goes to those services and the snippets go to your chosen provider. Off by default; if nothing is found, the assistant answers without results."
+                ))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
                 Toggle(utilityText("Плавающий шарик помощника", "Floating assistant orb"), isOn: Binding(
                     get: { settings.assistant.showOrb },
@@ -6446,6 +6487,13 @@ struct SpogMacApp: App {
             tint: accentColor
         )
         .fixedSize()
+    }
+
+    private func setOllamaModel(_ name: String) {
+        guard settings.assistant.model != name else { return }
+        settings.assistant.model = name
+        saveSettings()
+        syncAssistant()
     }
 
     private func setAppScale(_ scale: AppScale) {

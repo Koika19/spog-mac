@@ -10,11 +10,12 @@ final class AssistantTests: XCTestCase {
         XCTAssertEqual(defaults.model, "gpt-4o-mini")
         XCTAssertFalse(defaults.includeContext)
         XCTAssertTrue(defaults.showOrb)
+        XCTAssertFalse(defaults.webSearchEnabled)
 
         var settings = defaults
         settings.applyPreset(.ollama)
         XCTAssertEqual(settings.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(settings.model, "llama3.2")
+        XCTAssertEqual(settings.model, "qwen2.5:0.5b")
     }
 
     func testSettingsDecodeLegacyAndCorruptFields() throws {
@@ -28,7 +29,8 @@ final class AssistantTests: XCTestCase {
         XCTAssertTrue(partial.isEnabled)
         XCTAssertEqual(partial.preset, .ollama)
         XCTAssertEqual(partial.baseURL, "http://localhost:11434/v1")
-        XCTAssertEqual(partial.model, "llama3.2")
+        XCTAssertEqual(partial.model, "qwen2.5:0.5b")
+        XCTAssertFalse(partial.webSearchEnabled)
 
         let badPreset = try JSONDecoder().decode(
             AssistantSettings.self,
@@ -237,7 +239,8 @@ final class AssistantTests: XCTestCase {
             baseURL: "https://example.com/v1",
             model: "my-model",
             includeContext: true,
-            showOrb: false
+            showOrb: false,
+            webSearchEnabled: true
         )
         let data = try JSONEncoder().encode(settings)
         let decoded = try JSONDecoder().decode(AppSettings.self, from: data)

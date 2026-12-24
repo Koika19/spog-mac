@@ -63,6 +63,18 @@ final class NotchTests: XCTestCase {
         XCTAssertEqual(rect.midX, screen.midX, accuracy: 0.001)
         XCTAssertEqual(rect.maxY, screen.maxY, accuracy: 0.001)
         XCTAssertTrue(rect.contains(CGPoint(x: screen.midX, y: screen.maxY - 1)))
+        // Notch / menu-bar band is covered, not only the top 9 pt strip.
+        XCTAssertEqual(rect.height, 40, accuracy: 0.001)
+        XCTAssertTrue(rect.contains(CGPoint(x: screen.midX, y: screen.maxY - 20)))
+        XCTAssertTrue(rect.contains(CGPoint(x: screen.midX, y: screen.maxY - 38)))
+        XCTAssertFalse(rect.contains(CGPoint(x: screen.midX, y: screen.maxY - 50)))
+    }
+
+    func testTopCenterZoneClampsToTinyScreenHeight() {
+        let tiny = CGRect(x: 0, y: 0, width: 200, height: 24)
+        let rect = NotchGeometry.hoverRect(for: .topCenter, in: tiny)!
+        XCTAssertTrue(tiny.contains(rect))
+        XCTAssertEqual(rect.height, 24, accuracy: 0.001)
     }
 
     func testBottomCornerZonesSitInCorners() {

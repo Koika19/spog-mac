@@ -24,8 +24,8 @@ public enum AssistantProviderPreset: String, Codable, CaseIterable, Identifiable
         switch (self, language) {
         case (.openAI, .ru): return "Облачный API OpenAI, нужен ключ"
         case (.openAI, .en): return "OpenAI cloud API, API key required"
-        case (.ollama, .ru): return "Локальная модель на этом Mac, без ключа и интернета"
-        case (.ollama, .en): return "Local model on this Mac, no key or internet needed"
+        case (.ollama, .ru): return "Локальная модель на этом Mac, без ключа и лимитов запросов; поиск в интернете можно включить ниже"
+        case (.ollama, .en): return "Local model on this Mac, no key or request limits; internet search can be enabled below"
         case (.custom, .ru): return "Любой OpenAI-совместимый адрес (HTTPS или localhost)"
         case (.custom, .en): return "Any OpenAI-compatible endpoint (HTTPS or localhost)"
         }
@@ -42,7 +42,7 @@ public enum AssistantProviderPreset: String, Codable, CaseIterable, Identifiable
     public var defaultModel: String {
         switch self {
         case .openAI: return "gpt-4o-mini"
-        case .ollama: return "llama3.2"
+        case .ollama: return "qwen2.5:0.5b"
         case .custom: return ""
         }
     }
@@ -67,6 +67,9 @@ public struct AssistantSettings: Codable, Equatable {
     public var includeContext: Bool
     /// Floating assistant orb on screen while the assistant is enabled.
     public var showOrb: Bool
+    /// When true, the latest message is looked up on the web (Wikipedia and
+    /// DuckDuckGo, no API key) before the request is sent to the provider.
+    public var webSearchEnabled: Bool
 
     public init(
         isEnabled: Bool = false,
@@ -74,7 +77,8 @@ public struct AssistantSettings: Codable, Equatable {
         baseURL: String? = nil,
         model: String? = nil,
         includeContext: Bool = false,
-        showOrb: Bool = true
+        showOrb: Bool = true,
+        webSearchEnabled: Bool = false
     ) {
         self.isEnabled = isEnabled
         self.preset = preset
@@ -82,6 +86,7 @@ public struct AssistantSettings: Codable, Equatable {
         self.model = model ?? preset.defaultModel
         self.includeContext = includeContext
         self.showOrb = showOrb
+        self.webSearchEnabled = webSearchEnabled
     }
 
     public mutating func applyPreset(_ newPreset: AssistantProviderPreset) {
@@ -95,7 +100,7 @@ public struct AssistantSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case isEnabled, preset, baseURL, model, includeContext, showOrb
+        case isEnabled, preset, baseURL, model, includeContext, showOrb, webSearchEnabled
     }
 
     public init(from decoder: Decoder) throws {
@@ -106,13 +111,15 @@ public struct AssistantSettings: Codable, Equatable {
         let model = try container.decodeIfPresent(String.self, forKey: .model) ?? preset.defaultModel
         let includeContext = try container.decodeIfPresent(Bool.self, forKey: .includeContext) ?? false
         let showOrb = try container.decodeIfPresent(Bool.self, forKey: .showOrb) ?? true
+        let webSearchEnabled = try container.decodeIfPresent(Bool.self, forKey: .webSearchEnabled) ?? false
         self.init(
             isEnabled: isEnabled,
             preset: preset,
             baseURL: baseURL,
             model: model,
             includeContext: includeContext,
-            showOrb: showOrb
+            showOrb: showOrb,
+            webSearchEnabled: webSearchEnabled
         )
     }
 }
@@ -310,7 +317,12 @@ public enum AssistantError: Error, Equatable, LocalizedError {
 public enum AssistantRequestBuilder {
     public static let timeout: TimeInterval = 120
 
-    public static func systemPrompt(language: AppLanguage, includeContext: Bool, context: AssistantContext?) -> String {
+    public static func systemPrompt(
+        language: AppLanguage,
+        includeContext: Bool,
+        context: AssistantContext?,
+        webContext: String? = nil
+    ) -> String {
         var lines: [String] = []
         if language == .ru {
             lines.append("Ты — Помощник в приложении Spog Mac для учёбы и работы. Отвечай кратко, по делу и дружелюбно, на русском языке.")
@@ -318,17 +330,28 @@ public enum AssistantRequestBuilder {
             if includeContext {
                 lines.append("Пользователь разрешил приложить краткий контекст. Используй его только как подсказку, не раскрывай его без нужды.")
             }
+            if let webContext, !webContext.isEmpty {
+                lines.append("Ниже свежие результаты поиска в интернете. Опирайся на них для фактов, указывай источники по номерам или ссылкам и честно говори, если в результатах нет ответа.")
+            }
         } else {
             lines.append("You are the Assistant inside the Spog Mac study and work app. Reply concisely, helpfully and in a friendly tone, in English.")
             lines.append("Do not invent facts, grades, deadlines or links. If information is missing, say so and ask one clarifying question. Break complex tasks into small steps.")
             if includeContext {
                 lines.append("The user allowed attaching a short context summary. Use it only as a hint and do not repeat it unnecessarily.")
             }
+            if let webContext, !webContext.isEmpty {
+                lines.append("Below are fresh web search results. Ground factual answers in them, cite sources by number or link, and say honestly when the results do not contain the answer.")
+            }
         }
         if includeContext, let rendered = context?.rendered(language: language) {
             lines.append("")
             lines.append(language == .ru ? "КОНТЕКСТ ПРИЛОЖЕНИЯ:" : "APP CONTEXT:")
             lines.append(rendered)
+        }
+        if let webContext, !webContext.isEmpty {
+            lines.append("")
+            lines.append(language == .ru ? "РЕЗУЛЬТАТЫ ПОИСКА В ИНТЕРНЕТЕ:" : "WEB SEARCH RESULTS:")
+            lines.append(webContext)
         }
         return lines.joined(separator: "\n")
     }
@@ -338,6 +361,7 @@ public enum AssistantRequestBuilder {
         apiKey: String,
         history: [AssistantChatMessage],
         context: AssistantContext? = nil,
+        webContext: String? = nil,
         language: AppLanguage
     ) throws -> URLRequest {
         let model = settings.model.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -358,7 +382,8 @@ public enum AssistantRequestBuilder {
                 "content": systemPrompt(
                     language: language,
                     includeContext: settings.includeContext,
-                    context: settings.includeContext ? context : nil
+                    context: settings.includeContext ? context : nil,
+                    webContext: settings.webSearchEnabled ? webContext : nil
                 ),
             ],
         ]

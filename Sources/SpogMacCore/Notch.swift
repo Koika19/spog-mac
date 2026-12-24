@@ -39,8 +39,8 @@ public enum NotchTrigger: String, Codable, CaseIterable, Identifiable {
 
     public func details(for language: AppLanguage) -> String {
         switch (self, language) {
-        case (.topCenter, .ru): return "Зона у верхнего края по центру экрана"
-        case (.topCenter, .en): return "Zone at the top edge in the centre of the screen"
+        case (.topCenter, .ru): return "Верхняя полоса по центру экрана — область выреза или меню-бара"
+        case (.topCenter, .en): return "Top band in the centre of the screen — the notch or menu-bar area"
         case (.topLeft, .ru): return "Зона у верхнего левого угла"
         case (.topLeft, .en): return "Zone at the top-left corner of the screen"
         case (.topRight, .ru): return "Зона у верхнего правого угла"
@@ -127,8 +127,12 @@ public enum NotchGeometry {
         guard screen.width > 0, screen.height > 0 else { return nil }
         switch trigger {
         case .topCenter:
+            // Cover the whole menu-bar / notch band, not just the last few
+            // pixels: on notched Macs the pointer cannot reliably reach the
+            // very top edge above the camera housing, so a 9 pt strip never
+            // fired even though corner zones did.
             let width = min(300, max(80, screen.width * 0.36))
-            let height: CGFloat = 9
+            let height = min(40, max(9, screen.height))
             return CGRect(x: screen.midX - width / 2, y: screen.maxY - height, width: width, height: height)
         case .topLeft:
             let width = min(140, max(60, screen.width * 0.12))

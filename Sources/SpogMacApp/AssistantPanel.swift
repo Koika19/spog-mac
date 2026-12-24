@@ -81,6 +81,7 @@ final class AssistantStore: ObservableObject {
     private var streamTask: Task<Void, Never>?
     private var stopRequested = false
     private var keySaveFailed = false
+    private var searchWarning: String?
 
     init(historyURL: URL) {
         self.historyURL = historyURL
@@ -164,9 +165,9 @@ final class AssistantStore: ObservableObject {
         history.append(placeholder)
         saveHistory()
 
-        let request: URLRequest
+        // Validate provider settings before doing an optional web lookup.
         do {
-            request = try AssistantRequestBuilder.makeRequest(
+            _ = try AssistantRequestBuilder.makeRequest(
                 settings: settings,
                 apiKey: apiKey,
                 history: history.messages,
@@ -181,10 +182,58 @@ final class AssistantStore: ObservableObject {
             return
         }
 
+        let searchEnabled = settings.webSearchEnabled
         isStreaming = true
         streamTask = Task { [weak self] in
-            await self?.run(request: request, assistantID: placeholder.id)
+            await self?.prepareAndRun(
+                query: text,
+                searchEnabled: searchEnabled,
+                assistantID: placeholder.id
+            )
         }
+    }
+
+    /// Optionally looks up the question on the web, then sends the chat request.
+    private func prepareAndRun(query: String, searchEnabled: Bool, assistantID: UUID) async {
+        var webContext: String?
+        searchWarning = nil
+
+        if searchEnabled, query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 {
+            statusMessage = language == .ru ? "Ищу в интернете…" : "Searching the web…"
+            statusIsError = false
+            let results = await AssistantWebFetcher.search(query: query, language: language)
+            if Task.isCancelled || stopRequested {
+                finishCancelled(assistantID: assistantID, content: "")
+                return
+            }
+            statusMessage = nil
+            if results.isEmpty {
+                searchWarning = language == .ru
+                    ? "Поиск в интернете ничего не нашёл — отвечаю без него."
+                    : "Web search found nothing — answering without it."
+            } else {
+                webContext = AssistantWebSearch.renderContext(results, language: language)
+            }
+        }
+
+        let request: URLRequest
+        do {
+            request = try AssistantRequestBuilder.makeRequest(
+                settings: settings,
+                apiKey: apiKey,
+                history: history.messages,
+                context: settings.includeContext ? contextProvider() : nil,
+                webContext: webContext,
+                language: language
+            )
+        } catch let error as AssistantError {
+            finishWithError(error.message(for: language), assistantID: assistantID, content: "")
+            return
+        } catch {
+            finishWithError(error.localizedDescription, assistantID: assistantID, content: "")
+            return
+        }
+        await run(request: request, assistantID: assistantID)
     }
 
     private func run(request: URLRequest, assistantID: UUID) async {
@@ -276,6 +325,14 @@ final class AssistantStore: ObservableObject {
         isStreaming = false
         streamTask = nil
         stopRequested = false
+        if let warning = searchWarning {
+            statusMessage = warning
+            statusIsError = false
+        } else {
+            statusMessage = nil
+            statusIsError = false
+        }
+        searchWarning = nil
     }
 
     private func finishCancelled(assistantID: UUID, content: String) {
@@ -290,6 +347,7 @@ final class AssistantStore: ObservableObject {
         stopRequested = false
         statusMessage = language == .ru ? "Ответ остановлен." : "Reply stopped."
         statusIsError = false
+        searchWarning = nil
     }
 
     private func finishWithError(_ message: String, assistantID: UUID, content: String) {
@@ -303,6 +361,7 @@ final class AssistantStore: ObservableObject {
         streamTask = nil
         stopRequested = false
         errorMessage = message
+        searchWarning = nil
     }
 
     private func failBeforeStream(_ message: String, placeholderID: UUID) {
@@ -325,6 +384,7 @@ final class AssistantStore: ObservableObject {
         errorMessage = nil
         statusMessage = nil
         statusIsError = false
+        searchWarning = nil
     }
 
     func resetAll() {
@@ -530,6 +590,16 @@ struct AssistantPanel: View {
                     .background(accent.opacity(0.12), in: Capsule())
                     .help(tr("К сообщению прикладываются ближайшие задачи и последние заметки",
                              "Upcoming tasks and recent notes are attached to your message"))
+            }
+            if settings.webSearchEnabled {
+                Label(tr("Интернет", "Web"), systemImage: "globe")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(accent.opacity(0.12), in: Capsule())
+                    .help(tr("Перед ответом вопрос ищется в Wikipedia и DuckDuckGo",
+                             "The question is looked up on Wikipedia and DuckDuckGo before answering"))
             }
             Button {
                 store.clear()
@@ -811,10 +881,15 @@ struct AssistantPanel: View {
             HStack(spacing: 6) {
                 Image(systemName: "lock.fill")
                     .font(.system(size: 8.5, weight: .semibold))
-                Text(tr(
-                    "Сообщения уходят только выбранному провайдеру по нажатию «Отправить». История хранится на этом Mac.",
-                    "Messages go only to your chosen provider when you press Send. History stays on this Mac."
-                ))
+                Text(settings.webSearchEnabled
+                     ? tr(
+                        "Сообщения уходят только выбранному провайдеру по нажатию «Отправить». Поиск отправляет запрос в Wikipedia и DuckDuckGo. История хранится на этом Mac.",
+                        "Messages go only to your chosen provider when you press Send. Web search sends the query to Wikipedia and DuckDuckGo. History stays on this Mac."
+                     )
+                     : tr(
+                        "Сообщения уходят только выбранному провайдеру по нажатию «Отправить». История хранится на этом Mac.",
+                        "Messages go only to your chosen provider when you press Send. History stays on this Mac."
+                     ))
                 .lineLimit(2)
                 Spacer(minLength: 0)
                 if settings.includeContext {
