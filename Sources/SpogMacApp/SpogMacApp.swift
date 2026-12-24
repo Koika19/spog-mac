@@ -20,6 +20,7 @@ private enum AppSection: Hashable {
     case clipboard
     case atmosphere
     case radio
+    case teachers
     case displays
     case assistant
     case settings
@@ -92,6 +93,7 @@ private struct MaterialEntry: Identifiable, Hashable {
 @main
 struct SpogMacApp: App {
     @State private var planner: SemesterPlanner
+    @State private var teacherJournal: TeacherJournal
     @State private var settings: AppSettings
     @State private var notes: NotesCollection
     @State private var materials: MaterialsLibrary
@@ -219,6 +221,7 @@ struct SpogMacApp: App {
     private let workURL: URL
     private let displaysURL: URL
     private let focusHistoryURL: URL
+    private let teachersURL: URL
 
     private var listAnimation: Animation? {
         reduceMotion ? nil : .easeInOut(duration: 0.2)
@@ -241,6 +244,8 @@ struct SpogMacApp: App {
         self.workURL = dir.appendingPathComponent("work.json")
         self.displaysURL = dir.appendingPathComponent("displays.json")
         self.focusHistoryURL = dir.appendingPathComponent("focus-history.json")
+        self.teachersURL = dir.appendingPathComponent("teachers.json")
+        _teacherJournal = State(initialValue: TeacherStore.load(from: dir.appendingPathComponent("teachers.json")))
 
         let loadedSchedule = ScheduleStore.load(from: dir.appendingPathComponent("schedule.json"))
         _schedule = State(initialValue: loadedSchedule)
@@ -898,6 +903,9 @@ struct SpogMacApp: App {
         addSection(utilityText("Радио", "Radio"), utilityText("Онлайн-станции: учёба, работа, кодинг, отдых, бодрое", "Online stations: study, work, coding, chill, upbeat"), "dot.radiowaves.left.and.right") {
             selectedSection = .radio
         }
+        addSection(utilityText("Преподавателям", "For teachers"), utilityText("Группы и задания: сроки, баллы, черновики", "Groups and assignments: due dates, points, drafts"), "person.2.fill") {
+            selectedSection = .teachers
+        }
         if settings.isEnabled(.displays) {
             addSection(strings.moduleDisplays, utilityText("Пресеты расстановки", "Display presets"), "display") {
                 selectedSection = .displays
@@ -1149,6 +1157,7 @@ struct SpogMacApp: App {
                 bottomNavButton(.clipboard, title: utilityText("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard")
                 bottomNavButton(.atmosphere, title: utilityText("Атмосфера", "Atmosphere"), icon: "waveform")
                 bottomNavButton(.radio, title: utilityText("Радио", "Radio"), icon: "dot.radiowaves.left.and.right")
+                bottomNavButton(.teachers, title: utilityText("Преподавателям", "For teachers"), icon: "person.2.fill")
                 bottomNavButton(.guide, title: strings.moduleGuide, icon: "questionmark.circle.fill")
                 bottomNavButton(.settings, title: strings.moduleSettings, icon: "gearshape.fill")
             }
@@ -1306,6 +1315,13 @@ struct SpogMacApp: App {
                               badge: atmosphere.playing ? "♪" : nil)
                     navButton(.radio, title: utilityText("Радио", "Radio"), icon: "dot.radiowaves.left.and.right",
                               badge: radio.isPlaying ? "♪" : nil)
+                    navButton(
+                        .teachers,
+                        title: utilityText("Преподавателям", "For teachers"),
+                        icon: "person.2.fill",
+                        badge: teacherJournal.groups.isEmpty ? nil : "\(teacherJournal.publishedCount)",
+                        badgeColor: accentColor
+                    )
                     navButton(.assistant, title: utilityText("Помощник", "Assistant"), icon: "sparkles",
                               badge: assistant.isStreaming ? "…" : nil,
                               badgeColor: accentColor)
@@ -1593,6 +1609,13 @@ struct SpogMacApp: App {
             AtmospherePanel(player: atmosphere, language: language)
         case .radio:
             RadioPanel(player: radio, language: language)
+        case .teachers:
+            TeachersPanel(
+                journal: $teacherJournal,
+                language: language,
+                accent: accentColor,
+                onSave: { saveTeachers($0) }
+            )
         case .displays:
             if settings.isEnabled(.displays) {
                 displaysView
@@ -6720,15 +6743,25 @@ struct SpogMacApp: App {
         settingsMessage = strings.settingsImported(tasks: planner.tasks.count, classes: schedule.meetings.count)
     }
 
+    private func saveTeachers(_ updated: TeacherJournal) -> String? {
+        do {
+            try TeacherStore.save(updated, to: teachersURL)
+            return nil
+        } catch {
+            return strings.genericError(error.localizedDescription)
+        }
+    }
+
     private func deleteAllData() {
         let manager = FileManager.default
         do {
-            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL, dataDirectory.appendingPathComponent("atmosphere.json"), dataDirectory.appendingPathComponent("assistant.json")] {
+            for url in [plannerURL, notesURL, materialsURL, settingsURL, scheduleURL, workURL, displaysURL, focusHistoryURL, teachersURL, dataDirectory.appendingPathComponent("atmosphere.json"), dataDirectory.appendingPathComponent("assistant.json")] {
                 if manager.fileExists(atPath: url.path) {
                     try manager.removeItem(at: url)
                 }
             }
             planner = SemesterPlanner(semesterName: strings.defaultSemester)
+            teacherJournal = TeacherJournal()
             schedule = ClassSchedule()
             resetClassForm()
             scheduleMessage = nil

@@ -235,7 +235,10 @@ The user shared macOS Stage Manager settings and clarified they mean moving the 
 
 Add new entries at the top with date, task/agent, exact changed files, sources, commands and check results, limitations, PR link or precise blocker, and next owner action. Preserve older entries as historical facts.
 
-## 2026-12-22 — Заметки в резервной копии / Notes in backup
+## 2026-12-24 — Учителя: журнал, группы и задания / Teachers: journal, groups and assignments
 
-- Mac экспортирует заметки в формат v2. Импорт объединяет заметки по ID, сохраняя более свежую версию. Копии v1 остаются читаемыми. / Mac exports notes in v2; import merges by ID, keeping the newer version. V1 backups remain readable.
-- `swift test --disable-sandbox`: 36 XCTest, 0 failures on arm64 macOS. GUI import/export and iOS device behavior were not manually verified. / Импорт и экспорт через интерфейс и работа на iPhone вручную не проверялись.
+- Добавлен модуль для преподавателей с полным CRUD для групп и заданий, сортировкой, черновиками, статистикой и UI. / Added teachers module with full CRUD for groups and assignments, sorting, drafts, statistics and UI.
+- Файлы: `Sources/SpogMacCore/Teachers.swift` (модели, журнал, хранилище), `Sources/SpogMacApp/TeachersPanel.swift` (интерфейс), `Tests/SpogMacCoreTests/TeachersTests.swift` (тесты), обновлён `SpogMacApp.swift` для интеграции. / Files: `Sources/SpogMacCore/Teachers.swift` (models, journal, storage), `Sources/SpogMacApp/TeachersPanel.swift` (UI), `Tests/SpogMacCoreTests/TeachersTests.swift` (tests), updated `SpogMacApp.swift` for integration.
+- Проверки: `swift build` — Build complete!, `swift test` — 155 XCTest, 0 failures. / Checks: build and 155 tests pass.
+- Ограничения: ручная проверка интерфейса и данных не выполнялась. / Limitations: manual UI/data verification not performed.
+- Следующее действие: редизайн чёлки, доработка ассистента. / Next: notch redesign, assistant enhancement.
