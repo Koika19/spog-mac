@@ -1,5 +1,7 @@
 # Очередь задач / Agent task queue
 
+**2026-12-26 · Чёлка и главная / Island and Home** — Текущая или следующая пара, адаптивная сетка, локальные вкладки и быстрые действия. Проверен diff, сборка ожидается. / Current or next class, adaptive grid, local tabs and quick actions. Diff checked, build pending.
+
 **2026-12-25 · В работе / In progress** — Главная, интерактивный прогресс семестра, навигация и общие стили обновлены в ветке `codex/spog-visual-refresh`. Требуется сборка на Mac и проверка обеих тем, узкого окна и перехода к заданиям. / Home, semester progress, sidebar and shared styles updated on the feature branch. Mac build, appearance, narrow window and task navigation checks pending.
 
 Владелец хочет простое приложение для студентов и людей, которым не хочется разбираться в технике: сначала Mac, затем — если проверка и ресурсы позволят — Windows, Linux, Android, iOS и iPadOS. Начинай с PROJECT_LOG.md, затем читай FEATURE_ROADMAP.md, SECURITY.md и AGENTS.md. Один запуск — один ограниченный результат. Не заявляй о реализованных функциях без кода и проверок.
