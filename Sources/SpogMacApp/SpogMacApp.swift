@@ -23,6 +23,7 @@ enum AppSection: Hashable {
     case teachers
     case displays
     case mirror
+    case photo
     case assistant
     case settings
     case guide
@@ -922,6 +923,9 @@ struct SpogMacApp: App {
         addSection(utilityText("Зеркальце", "Mirror"), utilityText("Предпросмотр камеры только по нажатию", "Camera preview only on demand"), "camera.fill") {
             selectedSection = .mirror
         }
+        addSection(utilityText("Фото", "Photo"), utilityText("Кадрирование и размер без сети", "Crop and resize offline"), "photo.on.rectangle.angled") {
+            selectedSection = .photo
+        }
         addSection(utilityText("Преподавателям", "For teachers"), utilityText("Группы и задания: сроки, баллы, черновики", "Groups and assignments: due dates, points, drafts"), "person.2.fill") {
             selectedSection = .teachers
         }
@@ -1360,6 +1364,7 @@ struct SpogMacApp: App {
                     navButton(.mirror, title: utilityText("Зеркальце", "Mirror"), icon: "camera.fill",
                               badge: mirror.status == .running ? "●" : nil,
                               badgeColor: .green)
+                    navButton(.photo, title: utilityText("Фото", "Photo"), icon: "photo.on.rectangle.angled")
 
                     sidebarSectionLabel(strings.sidebarMore)
                         .padding(.top, 12)
@@ -1695,6 +1700,8 @@ struct SpogMacApp: App {
             }
         case .mirror:
             MirrorSectionView(controller: mirror, accent: accentColor)
+        case .photo:
+            PhotoToolsView(accent: accentColor, language: language)
         case .assistant:
             assistantView
         case .settings:

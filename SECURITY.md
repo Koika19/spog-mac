@@ -44,6 +44,7 @@ Reduce risk through a small attack surface, clear user choices, and minimal data
 | Mirror / Зеркальце | Camera on only after a click; visible preview; no recording, saving, or transmission. / Камера включается только нажатием; видимый предпросмотр; без записи, сохранения и передачи. |
 | Equalizer / Эквалайзер | No recording or streaming; ask system-audio permission only while this module is enabled. / Без записи и передачи аудио; разрешение на захват звука запрашивать только при включённом модуле. |
 | Document/media editors / Редакторы | Treat every file as hostile input; never run embedded macros or scripts; preserve originals unless the user chooses overwrite. / Считать любой файл потенциально опасным; не запускать макросы и скрипты; сохранять оригинал, пока пользователь явно не выбрал перезапись. |
+| Photo / Фото | Local-only ImageIO/CoreGraphics processing, no network and no extra permissions; limits (40 MB file, 64 MP, 24,000 px side) are checked before decoding; source is never overwritten; the exported copy is re-encoded without EXIF/GPS metadata. / Локальная обработка через ImageIO/CoreGraphics, без сети и новых разрешений; лимиты (файл 40 МБ, 64 Мп, сторона 24 000 px) проверяются до декодирования; исходник не перезаписывается; копия кодируется заново без EXIF/GPS. |
 | AI helper / AI-помощник | Explicit per-request consent and content preview; clear data destination and retention policy. / Явное согласие на каждый запрос и предпросмотр содержимого; сообщать адресата и срок хранения. |
 
 ## Before any public release / Перед публичным выпуском
