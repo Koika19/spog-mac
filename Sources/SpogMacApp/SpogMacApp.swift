@@ -397,9 +397,9 @@ struct SpogMacApp: App {
         strings.settingsLanguageHint
     }
 
-    /// Monochrome app tint inspired by the notch UI. The chosen palette accent is reserved for the notch.
+    /// Restrained app accent (soft sky). The user's chosen palette is reserved for the notch.
     private var accentColor: Color {
-        Color.primary
+        SpogTheme.accent
     }
 
     private var notchAccent: Color {
@@ -1222,21 +1222,22 @@ struct SpogMacApp: App {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 9) {
-                BrandMark(tint: accentColor, size: 28)
-                VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                BrandMark(tint: accentColor, size: 30)
+                VStack(alignment: .leading, spacing: 1) {
                     Text("Spog")
                         .font(.system(size: 15, weight: .semibold))
+                        .tracking(-0.1)
                         .foregroundStyle(.primary)
                     Text(strings.sidebarTagline)
-                        .font(.system(size: 10, weight: .regular))
+                        .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 46)
+            .padding(.top, 44)
             .padding(.bottom, 10)
 
             Button {
@@ -1254,23 +1255,32 @@ struct SpogMacApp: App {
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .foregroundStyle(.tertiary)
                 }
-                .padding(.horizontal, 9)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.45), lineWidth: 0.75)
+                .background(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.primary.opacity(0.075), Color.primary.opacity(0.035)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
                 )
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
-            .padding(.bottom, 10)
+            .padding(.bottom, 8)
             .focusable(false)
             .help(utilityText("Быстрый поиск по всему приложению (⌘K)", "Search everything (⌘K)"))
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     sidebarSectionLabel(strings.sidebarWorkspace)
                     navButton(.home, title: strings.moduleHome, icon: "house.fill")
                     if settings.isEnabled(.planner) {
@@ -1329,12 +1339,14 @@ struct SpogMacApp: App {
                     }
 
                     sidebarSectionLabel(utilityText("Инструменты", "Tools"))
-                        .padding(.top, 14)
+                        .padding(.top, 12)
                     navButton(.clipboard, title: utilityText("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard")
                     navButton(.atmosphere, title: utilityText("Атмосфера", "Atmosphere"), icon: "waveform",
-                              badge: atmosphere.playing ? "♪" : nil)
+                              badge: atmosphere.playing ? "♪" : nil,
+                              badgeColor: accentColor)
                     navButton(.radio, title: utilityText("Радио", "Radio"), icon: "dot.radiowaves.left.and.right",
-                              badge: radio.isPlaying ? "♪" : nil)
+                              badge: radio.isPlaying ? "♪" : nil,
+                              badgeColor: accentColor)
                     navButton(
                         .teachers,
                         title: utilityText("Преподавателям", "For teachers"),
@@ -1350,42 +1362,41 @@ struct SpogMacApp: App {
                               badgeColor: .green)
 
                     sidebarSectionLabel(strings.sidebarMore)
-                        .padding(.top, 14)
+                        .padding(.top, 12)
                     navButton(.guide, title: strings.moduleGuide, icon: "questionmark.circle.fill")
                     navButton(.settings, title: strings.moduleSettings, icon: "gearshape.fill")
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 10)
             }
-
-            Spacer(minLength: 0)
 
             if settings.isEnabled(.focus) {
                 sidebarFocusCard
                     .padding(.horizontal, 12)
+                    .padding(.top, 6)
                     .padding(.bottom, 14)
             }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background {
-            AppCanvasBackground(accent: accentColor)
-                .ignoresSafeArea()
+            SidebarCanvas()
         }
         .overlay(alignment: .trailing) {
             Rectangle()
-                .fill(Color.primary.opacity(0.075))
+                .fill(Color.primary.opacity(0.08))
                 .frame(width: 0.75)
                 .ignoresSafeArea()
         }
     }
 
     private func sidebarSectionLabel(_ title: String) -> some View {
-        Text(title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.secondary)
+        Text(title.uppercased())
+            .font(.system(size: 9.5, weight: .bold))
+            .tracking(0.9)
+            .foregroundStyle(.secondary.opacity(0.85))
             .padding(.horizontal, 9)
             .padding(.top, 4)
-            .padding(.bottom, 2)
+            .padding(.bottom, 4)
     }
 
     private func navButton(
@@ -1405,99 +1416,123 @@ struct SpogMacApp: App {
                 }
             }
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
-                    .frame(width: 20)
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .frame(width: 18)
+                    .foregroundStyle(isSelected ? accentColor : Color.secondary)
                 Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.78))
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.74))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge {
-                    let tone: Color = badgeColor == .red ? .red : (badgeColor == .green ? .green : .secondary)
+                    let tone: Color = badgeColor == .red ? .red : (badgeColor == .green ? .green : accentColor)
                     Text(badge)
-                        .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(isSelected ? Color.primary : tone)
-                        .padding(.horizontal, 5)
+                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .foregroundStyle(tone)
+                        .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
-                        .background(
-                            (isSelected ? Color.primary.opacity(0.10) : tone.opacity(0.10)),
-                            in: Capsule()
-                        )
+                        .background(tone.opacity(0.16), in: Capsule())
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5.5)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.09))
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.primary.opacity(0.15), Color.primary.opacity(0.07)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75)
+                        )
+                        .shadow(color: Color.black.opacity(0.20), radius: 4, y: 1.5)
                         .matchedGeometryEffect(id: "navSelection", in: navNamespace)
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(SidebarButtonStyle(isSelected: isSelected))
         .focusable(false)
     }
 
     private var sidebarFocusCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        HStack(spacing: 9) {
+            ZStack {
                 Circle()
-                    .fill(focusSession.isRunning ? Color.green : Color.secondary.opacity(0.45))
-                    .frame(width: 7, height: 7)
-                Text(strings.sidebarFocus.uppercased())
-                    .font(.system(size: 9.5, weight: .bold))
-                    .tracking(0.7)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
+                    .stroke(Color.primary.opacity(0.14), lineWidth: 2.5)
+                Circle()
+                    .trim(from: 0, to: max(focusSession.progress, 0.04))
+                    .stroke(
+                        SpogTheme.accent,
+                        style: StrokeStyle(lineWidth: 2.5, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(SpogTheme.accent)
+            }
+            .frame(width: 26, height: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(focusSession.phase.displayTitle(for: language))
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .lineLimit(1)
+                Text(focusSession.isRunning
+                     ? formattedTime(focusSession.remainingSeconds)
+                     : (selectedFocusTask.map { $0.course } ?? strings.focusNoTask))
+                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                    .foregroundStyle(focusSession.isRunning ? SpogTheme.accent : .secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Button {
                 if focusSession.isRunning {
-                    Text(formattedTime(focusSession.remainingSeconds))
-                        .font(.system(size: 12, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.primary)
+                    focusSession.pause()
+                } else {
+                    focusSession.start()
                 }
+            } label: {
+                Image(systemName: focusSession.isRunning ? "pause.fill" : "play.fill")
+                    .font(.system(size: 10.5, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 27, height: 27)
+                    .background(
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [SpogTheme.accent, SpogTheme.accentDeep],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                    )
+                    .shadow(color: SpogTheme.accent.opacity(0.35), radius: 5, y: 2)
             }
-            HStack(spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(focusSession.phase.displayTitle(for: language))
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .lineLimit(1)
-                    Text(selectedFocusTask.map { $0.course } ?? strings.focusNoTask)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                Button {
-                    if focusSession.isRunning {
-                        focusSession.pause()
-                    } else {
-                        focusSession.start()
-                    }
-                } label: {
-                    Image(systemName: focusSession.isRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(Color.primary.opacity(0.90)))
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .help(focusSession.isRunning ? strings.focusPause : strings.focusStart)
-            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help(focusSession.isRunning ? strings.focusPause : strings.focusStart)
         }
         .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
-        )
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.primary.opacity(0.085), Color.primary.opacity(0.035)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+        }
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
         )
         .onTapGesture {
             selectedSection = .focus
@@ -1685,7 +1720,8 @@ struct SpogMacApp: App {
     private func pageHeader(_ title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 25, weight: .bold))
+                .font(.system(size: 28, weight: .bold))
+                .tracking(-0.6)
                 .foregroundStyle(.primary)
             if let subtitle {
                 Text(subtitle)
@@ -1775,9 +1811,9 @@ struct SpogMacApp: App {
         let visiblePanels = visibleHomePanels
         let rows = homePanelRows(visiblePanels)
         return GeometryReader { proxy in
-            let contentWidth = max(min(proxy.size.width - 56, 1160), 320)
+            let contentWidth = max(min(proxy.size.width - 72, 1120), 320)
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
                     homeHero
 
                     if !anyModuleEnabled {
@@ -1825,10 +1861,10 @@ struct SpogMacApp: App {
                         }
                     }
                 }
-                .padding(.horizontal, 28)
-                .padding(.top, 42)
-                .padding(.bottom, 32)
-                .frame(maxWidth: 1160, alignment: .leading)
+                .padding(.horizontal, 36)
+                .padding(.top, 28)
+                .padding(.bottom, 30)
+                .frame(maxWidth: 1120, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
@@ -1927,22 +1963,41 @@ struct SpogMacApp: App {
     }
 
     private var quoteCard: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "quote.opening")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(accentColor)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(SpogTheme.accent.opacity(0.9))
+            Spacer(minLength: 0)
             Text(SpogQuotes.quote(dayIndex: SpogQuotes.todayIndex(date: now), language: language))
-                .font(.system(size: 13.5, weight: .medium))
-                .lineSpacing(3)
+                .font(.system(size: 16, weight: .medium, design: .serif))
+                .lineSpacing(5)
+                .foregroundStyle(.primary.opacity(0.96))
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Text(utilityText("Цитата дня", "Daily quote"))
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(.tertiary)
+            HStack(spacing: 7) {
+                Rectangle()
+                    .fill(Color.primary.opacity(0.18))
+                    .frame(width: 16, height: 0.75)
+                Text(utilityText("Цитата дня", "Daily quote").uppercased())
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .tracking(1.0)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .glassCard(padding: 16)
+        .glassCard(padding: 18)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(
+                    RadialGradient(
+                        colors: [SpogTheme.accent.opacity(0.07), .clear],
+                        center: .topLeading,
+                        startRadius: 4,
+                        endRadius: 220
+                    )
+                )
+                .allowsHitTesting(false)
+        }
         .transition(.opacity)
     }
 
@@ -2077,31 +2132,48 @@ struct SpogMacApp: App {
         .glassCard(padding: 14)
     }
 
+    private var greetingText: String {
+        let hour = Calendar.current.component(.hour, from: now)
+        switch hour {
+        case 5..<12: return utilityText("Доброе утро", "Good morning")
+        case 12..<18: return utilityText("Добрый день", "Good afternoon")
+        case 18..<23: return utilityText("Добрый вечер", "Good evening")
+        default: return utilityText("Доброй ночи", "Good night")
+        }
+    }
+
     private var homeHero: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
-                Text(shortDateLine.uppercased())
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(0.9)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(SpogTheme.accent)
+                        .frame(width: 5, height: 5)
+                        .shadow(color: SpogTheme.accent.opacity(0.6), radius: 3)
+                    Text(shortDateLine.uppercased())
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(.secondary)
+                }
                 Spacer(minLength: 8)
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 8) { homeQuickActions }
                     VStack(alignment: .trailing, spacing: 6) { homeQuickActions }
                 }
             }
-            Text(strings.homeGreeting)
-                .font(.system(size: 28, weight: .semibold))
-                .tracking(-0.4)
+            Text(greetingText)
+                .font(.system(size: 31, weight: .bold))
+                .tracking(-0.8)
                 .foregroundStyle(.primary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
+                .padding(.top, 2)
             Text(strings.homeSubtitle)
-                .font(.system(size: 13.5, weight: .regular))
+                .font(.system(size: 14, weight: .regular))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, 2)
     }
 
     @ViewBuilder
@@ -2153,7 +2225,7 @@ struct SpogMacApp: App {
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], alignment: .leading, spacing: 14) {
             StatTile(
                 icon: "sun.max.fill",
-                tint: .orange,
+                tint: SpogTheme.accent,
                 title: strings.homeStatToday,
                 value: "\(todayCount)",
                 subtitle: strings.homeStatTodaySub,
@@ -2177,7 +2249,7 @@ struct SpogMacApp: App {
             )
             StatTile(
                 icon: "calendar",
-                tint: accentColor,
+                tint: SpogTheme.accent,
                 title: strings.homeStatWeek,
                 value: "\(weekCount)",
                 subtitle: strings.homeStatWeekSub,
@@ -2189,7 +2261,7 @@ struct SpogMacApp: App {
             )
             StatTile(
                 icon: "chart.line.uptrend.xyaxis",
-                tint: .green,
+                tint: SpogTheme.positive,
                 title: strings.homeStatProgress,
                 value: "\(Int((progress * 100).rounded()))%",
                 subtitle: "\(doneCount) / \(planner.tasks.count)",
@@ -2246,7 +2318,7 @@ struct SpogMacApp: App {
 
     private var todayPlanCard: some View {
         let entries = todayEntries
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 IconTile(systemImage: "sun.max.fill", tint: .orange, size: 30, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 1) {
@@ -2276,8 +2348,12 @@ struct SpogMacApp: App {
                     }
                     Spacer()
                 }
-                .padding(12)
-                .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(10)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.75)
+                )
             } else {
                 VStack(spacing: 6) {
                     ForEach(entries) { entry in
@@ -2296,7 +2372,7 @@ struct SpogMacApp: App {
                     .foregroundStyle(accentColor)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
-                    .background(accentColor.opacity(0.12), in: Capsule())
+                    .background(accentColor.opacity(0.16), in: Capsule())
                 Spacer()
                 Button {
                     plannerTab = .tasks
@@ -2322,7 +2398,7 @@ struct SpogMacApp: App {
                 }
             }
         }
-        .glassCard(padding: 18)
+        .glassCard(padding: 14)
         .animation(listAnimation, value: entries.map(\.id))
     }
 
@@ -2450,7 +2526,7 @@ struct SpogMacApp: App {
 
     private var plannerSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            moduleCardHeader(strings.modulePlanner, icon: "graduationcap.fill", tint: accentColor)
+            moduleCardHeader(strings.modulePlanner, icon: "graduationcap.fill", tint: SpogTheme.accent)
             if priorityTasks.isEmpty {
                 Text(strings.homeNoUpcoming)
                     .font(.system(size: 12.5, weight: .medium))
@@ -2505,26 +2581,31 @@ struct SpogMacApp: App {
 
     private var focusSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            moduleCardHeader(strings.moduleFocus, icon: "timer", tint: accentColor)
+            moduleCardHeader(strings.moduleFocus, icon: "timer", tint: SpogTheme.accent)
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
-                        .stroke(Color.primary.opacity(0.08), lineWidth: 5)
+                        .stroke(Color.primary.opacity(0.08), lineWidth: 4.5)
                     Circle()
-                        .trim(from: 0, to: max(focusSession.progress, 0.015))
+                        .trim(from: 0, to: max(focusSession.progress, 0.03))
                         .stroke(
-                            accentColor,
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round)
+                            AngularGradient(
+                                colors: [SpogTheme.accent, SpogTheme.accentDeep, SpogTheme.accent],
+                                center: .center
+                            ),
+                            style: StrokeStyle(lineWidth: 4.5, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
+                        .shadow(color: SpogTheme.accent.opacity(0.4), radius: 4)
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(accentColor)
+                        .foregroundStyle(SpogTheme.accent)
                 }
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(formattedTime(focusSession.remainingSeconds))
-                        .font(.system(size: 20, weight: .bold).monospacedDigit())
+                        .font(.system(size: 21, weight: .bold, design: .rounded).monospacedDigit())
+                        .tracking(-0.3)
                     Text(focusSession.isRunning ? focusSession.phase.displayTitle(for: language) : strings.homeFocusIdle)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -2563,7 +2644,7 @@ struct SpogMacApp: App {
 
     private var notesSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            moduleCardHeader(strings.moduleNotes, icon: "note.text", tint: .purple)
+            moduleCardHeader(strings.moduleNotes, icon: "note.text", tint: Color(red: 0.72, green: 0.56, blue: 1.0))
             if notes.notes.isEmpty {
                 Text(strings.homeNoNotes)
                     .font(.system(size: 12.5, weight: .medium))
@@ -2603,7 +2684,7 @@ struct SpogMacApp: App {
 
     private var materialsSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            moduleCardHeader(strings.moduleMaterials, icon: "folder.fill", tint: .orange)
+            moduleCardHeader(strings.moduleMaterials, icon: "folder.fill", tint: SpogTheme.warning)
             Text(strings.homeMaterialsSummary(materials.folders.count))
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.secondary)
