@@ -10,8 +10,8 @@ import SpogMacCore
 enum SpogTheme {
     static let accent = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 0.63, green: 0.71, blue: 1, alpha: 1)
-            : NSColor(srgbRed: 0.23, green: 0.29, blue: 0.76, alpha: 1)
+            ? NSColor(srgbRed: 0.49, green: 0.86, blue: 0.94, alpha: 1)
+            : NSColor(srgbRed: 0.025, green: 0.38, blue: 0.48, alpha: 1)
     })
     static let accentDeep = Color(red: 0.29, green: 0.48, blue: 0.96)
     static let positive = Color(red: 0.30, green: 0.80, blue: 0.58)
@@ -20,19 +20,19 @@ enum SpogTheme {
 
     static func darkCanvas(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.061, green: 0.069, blue: 0.098)
-            : Color(red: 0.949, green: 0.957, blue: 0.978)
+            ? Color(red: 0.043, green: 0.046, blue: 0.055)
+            : Color(red: 0.953, green: 0.958, blue: 0.963)
     }
 
     static func cardTop(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.135, green: 0.148, blue: 0.192)
+            ? Color(red: 0.121, green: 0.13, blue: 0.144)
             : Color.white
     }
 
     static func cardBottom(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.106, green: 0.114, blue: 0.15)
+            ? Color(red: 0.095, green: 0.10, blue: 0.114)
             : Color(red: 0.985, green: 0.985, blue: 0.990)
     }
 }
@@ -150,6 +150,7 @@ private struct PillButtonBody<Label: View>: View {
     let kind: Kind
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovering = false
 
     var body: some View {
@@ -163,10 +164,10 @@ private struct PillButtonBody<Label: View>: View {
             .background {
                 switch kind {
                 case .primary:
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    Capsule()
                         .fill(primaryFill(dark: dark))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            Capsule()
                                 .strokeBorder(
                                     dark ? Color.white.opacity(0.55) : Color.white.opacity(0.12),
                                     lineWidth: 0.75
@@ -180,10 +181,10 @@ private struct PillButtonBody<Label: View>: View {
                         )
                         .opacity(isPressed ? 0.86 : 1)
                 case .soft:
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    Capsule()
                         .fill(Color.primary.opacity(isPressed ? 0.14 : (hovering ? 0.105 : 0.06)))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            Capsule()
                                 .strokeBorder(
                                     LinearGradient(
                                         colors: [
@@ -199,24 +200,20 @@ private struct PillButtonBody<Label: View>: View {
                 }
             }
             .opacity(isEnabled ? 1 : 0.42)
-            .scaleEffect(isPressed ? 0.97 : 1)
+            .scaleEffect(isPressed && !reduceMotion ? 0.97 : 1)
             .animation(.easeOut(duration: 0.14), value: isPressed)
             .animation(.easeOut(duration: 0.14), value: hovering)
             .onHover { hovering = $0 }
     }
 
     private func primaryFill(dark: Bool) -> LinearGradient {
-        LinearGradient(
-            colors: [Color(red: 0.31, green: 0.38, blue: 0.88),
-                     Color(red: 0.22, green: 0.25, blue: 0.73)],
-            startPoint: .topLeading, endPoint: .bottomTrailing
-        )
+        let base = dark ? Color.white : Color(white: 0.09)
+        return LinearGradient(colors: [base, base.opacity(hovering ? 0.82 : 0.94)],
+                              startPoint: .top, endPoint: .bottom)
     }
 
     private func primaryForeground(dark: Bool) -> Color {
-        kind == .primary
-            ? Color.white
-            : Color.primary.opacity(0.92)
+        kind == .primary ? (dark ? Color.black : Color.white) : Color.primary.opacity(0.92)
     }
 }
 
@@ -281,12 +278,15 @@ struct PillSegmentedControl<Value: Hashable>: View {
     let tint: Color
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.colorScheme) private var scheme
+    @Namespace private var selectionSpace
+
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options) { option in
                 let isSelected = selection == option.value
                 Button {
-                    selection = option.value
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { selection = option.value }
                 } label: {
                     HStack(spacing: 5) {
                         if let icon = option.icon {
@@ -298,35 +298,26 @@ struct PillSegmentedControl<Value: Hashable>: View {
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .foregroundStyle(isSelected ? (scheme == .dark ? Color.black : Color.white) : Color.secondary)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 5)
                     .background {
                         if isSelected {
-                            RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.primary.opacity(0.16), Color.primary.opacity(0.09)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                                        .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
-                                )
-                                .shadow(color: Color.black.opacity(0.18), radius: 3, y: 1)
+                            Capsule()
+                                .fill(Color.primary)
+                                .matchedGeometryEffect(id: "selection", in: selectionSpace)
                         }
                     }
-                    .contentShape(RoundedRectangle(cornerRadius: 6.5, style: .continuous))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(2.5)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .background(Color.primary.opacity(0.05), in: Capsule())
         .overlay(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            Capsule()
                 .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.6)
         )
         .fixedSize(horizontal: true, vertical: false)
@@ -567,8 +558,8 @@ struct SidebarCanvas: View {
     var body: some View {
         LinearGradient(
             colors: colorScheme == .dark
-                ? [Color(red: 0.112, green: 0.128, blue: 0.19), Color(red: 0.074, green: 0.08, blue: 0.118)]
-                : [Color(red: 0.89, green: 0.915, blue: 0.974), Color(red: 0.937, green: 0.943, blue: 0.963)],
+                ? [Color(red: 0.08, green: 0.09, blue: 0.105), Color(red: 0.032, green: 0.033, blue: 0.04)]
+                : [Color(red: 0.89, green: 0.92, blue: 0.93), Color(red: 0.925, green: 0.93, blue: 0.94)],
             startPoint: .topLeading, endPoint: .bottomTrailing
         )
         .ignoresSafeArea()
