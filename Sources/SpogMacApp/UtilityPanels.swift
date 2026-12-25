@@ -163,7 +163,7 @@
                 HStack(spacing: 12) {
                     IconTile(
                         systemImage: session.enabled ? "doc.on.clipboard.fill" : "doc.on.clipboard",
-                        tint: Color.accentColor,
+                        tint: Color.primary,
                         size: 36,
                         cornerRadius: 10
                     )
@@ -172,7 +172,7 @@
                             .font(.system(size: 14, weight: .semibold))
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(session.enabled ? (session.paused ? Color.orange : Color.green) : Color.secondary.opacity(0.5))
+                                .fill(session.enabled ? (session.paused ? Color.secondary : Color.green) : Color.secondary.opacity(0.5))
                                 .frame(width: 6, height: 6)
                             Text(
                                 session.enabled
@@ -200,7 +200,7 @@
                                 systemImage: session.paused ? "play.fill" : "pause.fill"
                             )
                         }
-                        .buttonStyle(PrimaryPillButtonStyle(tint: Color.accentColor))
+                        .buttonStyle(PrimaryPillButtonStyle(tint: Color.primary))
                         Picker(tr("Хранить", "Keep"), selection: $session.retentionHours) {
                             Text(tr("1 час", "1 hour")).tag(1)
                             Text(tr("24 часа", "24 hours")).tag(24)
@@ -225,10 +225,10 @@
                         .font(.system(size: 13, weight: .semibold))
                     Text("\(session.history.items.count)")
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.primary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1.5)
-                        .background(Color.accentColor.opacity(0.12), in: Capsule())
+                        .background(Color.primary.opacity(0.12), in: Capsule())
                     Spacer()
                 }
                 if session.history.items.isEmpty {
@@ -328,7 +328,7 @@
                             HStack(spacing: 10) {
                                 Image(systemName: "link")
                                     .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Color.primary)
                                     .frame(width: 20)
                                 Text(item.preview)
                                     .font(.system(size: 12.5, weight: .medium))
@@ -521,7 +521,7 @@
                         DispatchQueue.main.async {
                             guard let self else { return }
                             guard self.loadToken == token, self.pendingPlay,
-                                  let current = self.library.current.layers.first(where: { $0.id == layer.id }) else { return }
+                                  self.library.current.layers.contains(where: { $0.id == layer.id }) else { return }
                             self.loadingLayers.remove(layer.id)
                             guard let url else {
                                 self.error = true
@@ -875,24 +875,7 @@
         }
 
         private func tint(_ kind: SoundKind) -> Color {
-            switch kind {
-            case .white: return .gray
-            case .pink: return .pink
-            case .brown: return .orange
-            case .rain: return .blue
-            case .ocean: return .cyan
-            case .wind: return Color(red: 0.45, green: 0.62, blue: 0.72)
-            case .forest: return .green
-            case .fire: return Color(red: 0.95, green: 0.42, blue: 0.18)
-            case .stream: return Color(red: 0.24, green: 0.68, blue: 0.86)
-            case .night: return Color(red: 0.42, green: 0.42, blue: 0.82)
-            case .cafe: return Color(red: 0.68, green: 0.48, blue: 0.32)
-            case .study: return Color(red: 0.36, green: 0.56, blue: 0.86)
-            case .coding: return Color(red: 0.48, green: 0.42, blue: 0.86)
-            case .work: return Color(red: 0.15, green: 0.66, blue: 0.54)
-            case .cleaning: return Color(red: 0.94, green: 0.55, blue: 0.2)
-            case .piano: return Color(red: 0.56, green: 0.5, blue: 0.82)
-            }
+            Color.primary
         }
 
         private struct Preset: Identifiable {
@@ -1017,7 +1000,7 @@
                 HStack(spacing: 8) {
                     Image(systemName: "slider.vertical.3")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.primary)
                     Text(tr("Микшер", "Mixer"))
                         .font(.system(size: 13.5, weight: .semibold))
                     Text(tr("до \(AtmosphereMix.maxLayers) слоёв одновременно", "up to \(AtmosphereMix.maxLayers) layers at once"))
@@ -1109,7 +1092,7 @@
                                         HStack(spacing: 6) {
                                             Image(systemName: mix.layers.first.map { layerIcon($0) } ?? "music.note")
                                                 .font(.system(size: 10.5, weight: .semibold))
-                                                .foregroundStyle(Color.accentColor)
+                                                .foregroundStyle(Color.primary)
                                             Text(mix.name)
                                                 .font(.system(size: 11.5, weight: .semibold))
                                             Text("\(mix.layers.count)")
@@ -1213,7 +1196,7 @@
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 6) {
                         Circle()
-                            .fill(player.playing ? activeTint : (player.isLoading ? Color.orange : Color.secondary.opacity(0.5)))
+                            .fill(player.playing ? activeTint : Color.secondary.opacity(0.5))
                             .frame(width: 6, height: 6)
                         Text(
                             player.isLoading
@@ -1246,8 +1229,7 @@
                             .frame(width: 42, height: 42)
                             .background(
                                 Circle()
-                                    .fill(Color.accentColor)
-                                    .shadow(color: Color.accentColor.opacity(active ? 0.45 : 0.18), radius: active ? 10 : 4, x: 0, y: 3)
+                                    .fill(Color.primary)
                             )
                             .contentShape(Circle())
                         }
@@ -1280,12 +1262,12 @@
                             } label: {
                                 Text(minutes == 0 ? tr("Выкл.", "Off") : tr("\(minutes) мин", "\(minutes) min"))
                                     .font(.system(size: 11, weight: selected ? .semibold : .regular))
-                                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                                    .foregroundStyle(selected ? Color.primary : Color.secondary)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
                                     .background(
                                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                            .fill(selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.05))
+                                            .fill(selected ? Color.primary.opacity(0.14) : Color.primary.opacity(0.05))
                                     )
                             }
                             .buttonStyle(.plain)
@@ -1296,27 +1278,14 @@
             }
             .padding(20)
             .background {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color(nsColor: .controlBackgroundColor))
-                    if player.playing {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(
-                                RadialGradient(
-                                    colors: [activeTint.opacity(0.18), Color.clear],
-                                    center: .leading,
-                                    startRadius: 10,
-                                    endRadius: 460
-                                )
-                            )
-                    }
-                }
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
             }
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(
-                        player.playing ? activeTint.opacity(0.40) : Color(nsColor: .separatorColor).opacity(0.6),
-                        lineWidth: 1
+                        player.playing ? Color.primary.opacity(0.22) : Color.primary.opacity(0.08),
+                        lineWidth: 0.75
                     )
             )
             .animation(.easeInOut(duration: 0.35), value: player.playing)
@@ -1356,7 +1325,7 @@
                             if active {
                                 Image(systemName: "checkmark.circle.fill")
                                     .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Color.primary)
                             }
                         }
                         .padding(11)
@@ -1368,7 +1337,7 @@
                         .overlay(
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(
-                                    active ? Color.accentColor.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.55),
+                                    active ? Color.primary.opacity(0.55) : Color(nsColor: .separatorColor).opacity(0.55),
                                     lineWidth: active ? 1.2 : 0.75
                                 )
                         )

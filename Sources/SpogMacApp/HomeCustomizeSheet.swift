@@ -115,10 +115,10 @@ struct HomeCustomizeSheet: View {
         HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.14))
+                    .fill(Color.primary.opacity(0.14))
                 Image(systemName: "square.grid.2x2.fill")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.primary)
             }
             .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: 2) {
@@ -152,7 +152,7 @@ struct HomeCustomizeSheet: View {
             Button(tr("Готово", "Done")) {
                 onClose()
             }
-            .buttonStyle(PrimaryPillButtonStyle(tint: .accentColor))
+            .buttonStyle(PrimaryPillButtonStyle(tint: .primary))
             .keyboardShortcut(.defaultAction)
         }
         .padding(.horizontal, 16)
@@ -225,12 +225,12 @@ struct HomeCustomizeSheet: View {
                                 .lineLimit(1)
                         }
                     }
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.primary)
                     .padding(.horizontal, 6)
                     .frame(width: width, height: 22, alignment: .leading)
                     .background(
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
+                            .fill(Color.primary.opacity(0.12))
                     )
                 }
             }
@@ -336,10 +336,10 @@ struct HomeCustomizeSheet: View {
             HStack(alignment: .top, spacing: 4) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(isHidden ? Color.primary.opacity(0.06) : Color.accentColor.opacity(0.16))
+                        .fill(isHidden ? Color.primary.opacity(0.06) : Color.primary.opacity(0.16))
                     Image(systemName: panel.iconName)
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(isHidden ? Color.secondary : Color.accentColor)
+                        .foregroundStyle(isHidden ? Color.secondary : Color.primary)
                 }
                 .frame(width: 28, height: 28)
                 Spacer(minLength: 0)
@@ -349,11 +349,11 @@ struct HomeCustomizeSheet: View {
                 } label: {
                     Image(systemName: isHidden ? "plus" : "minus")
                         .font(.system(size: 9.5, weight: .heavy))
-                        .foregroundStyle(isHidden ? Color.accentColor : Color.primary.opacity(0.75))
+                        .foregroundStyle(isHidden ? Color.primary : Color.primary.opacity(0.75))
                         .frame(width: 20, height: 20)
                         .background(
                             Circle()
-                                .fill(isHidden ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.09))
+                                .fill(isHidden ? Color.primary.opacity(0.14) : Color.primary.opacity(0.09))
                         )
                         .contentShape(Circle())
                 }
@@ -390,7 +390,7 @@ struct HomeCustomizeSheet: View {
                 .strokeBorder(
                     isHidden
                         ? Color(nsColor: .separatorColor).opacity(0.45)
-                        : Color.accentColor.opacity(isHovering ? 0.45 : 0.22),
+                        : Color.primary.opacity(isHovering ? 0.45 : 0.22),
                     style: StrokeStyle(lineWidth: isHovering ? 1.2 : 0.9, dash: isHidden ? [4, 3] : [])
                 )
         )
@@ -440,7 +440,7 @@ struct HomeCustomizeSheet: View {
         if isHidden {
             return Color.primary.opacity(isHovering ? 0.055 : 0.025)
         }
-        return Color.accentColor.opacity(isHovering ? 0.16 : 0.09)
+        return Color.primary.opacity(isHovering ? 0.16 : 0.09)
     }
 
     private func widthLabel(_ panel: HomePanel) -> String {

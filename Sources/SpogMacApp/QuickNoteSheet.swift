@@ -28,10 +28,10 @@ struct QuickNoteSheet: View {
             HStack(spacing: 11) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.14))
+                        .fill(Color.primary.opacity(0.14))
                     Image(systemName: "square.and.pencil")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.primary)
                 }
                 .frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 2) {
@@ -91,7 +91,7 @@ struct QuickNoteSheet: View {
                         ForEach(recent) { note in
                             HStack(spacing: 7) {
                                 Circle()
-                                    .fill(Color.accentColor.opacity(0.6))
+                                    .fill(Color.primary.opacity(0.6))
                                     .frame(width: 4, height: 4)
                                 Button {
                                     onOpenNote(note)
@@ -141,7 +141,7 @@ struct QuickNoteSheet: View {
                     Label(tr("Сохранить", "Save"), systemImage: "arrow.up")
                         .frame(minWidth: 92)
                 }
-                .buttonStyle(PrimaryPillButtonStyle(tint: .accentColor))
+                .buttonStyle(PrimaryPillButtonStyle(tint: .primary))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(trimmed.isEmpty)
             }

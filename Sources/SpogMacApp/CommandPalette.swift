@@ -193,10 +193,10 @@ struct CommandPaletteView: View {
             HStack(spacing: 10) {
                 Image(systemName: item.icon)
                     .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
                     .frame(width: 22, height: 22)
                     .background(
-                        (selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.05)),
+                        (selected ? Color.primary.opacity(0.14) : Color.primary.opacity(0.05)),
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous)
                     )
                 VStack(alignment: .leading, spacing: 1) {
@@ -215,7 +215,7 @@ struct CommandPaletteView: View {
                 Text(item.category.uppercased())
                     .font(.system(size: 9, weight: .bold))
                     .tracking(0.5)
-                    .foregroundStyle(selected ? Color.accentColor : Color.secondary.opacity(0.8))
+                    .foregroundStyle(selected ? Color.primary : Color.secondary.opacity(0.8))
                 if selected {
                     Image(systemName: "return")
                         .font(.system(size: 9.5, weight: .semibold))
@@ -227,7 +227,7 @@ struct CommandPaletteView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.11) : Color.clear)
+                    .fill(selected ? Color.primary.opacity(0.11) : Color.clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }

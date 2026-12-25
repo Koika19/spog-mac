@@ -198,7 +198,7 @@ struct StudyDashboardCards: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 8) {
                 Image(systemName: icon)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.primary)
                     .accessibilityHidden(true)
                 Text(title)
                     .accessibilityAddTraits(.isHeader)

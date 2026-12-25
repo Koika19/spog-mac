@@ -24,7 +24,7 @@ final class MirrorController: ObservableObject {
     @Published private(set) var isPanelOpen = false
     @Published private(set) var isMirrored: Bool = true
     @Published private(set) var language: AppLanguage = .current
-    @Published private(set) var accent: Color = .accentColor
+    @Published private(set) var accent: Color = .primary
 
     let session = AVCaptureSession()
 
@@ -403,8 +403,8 @@ struct MirrorPanelView: View {
     private var statusColor: Color {
         switch controller.status {
         case .running: return .green
-        case .requesting, .starting: return .orange
-        case .denied, .noCamera, .failed: return .orange
+        case .requesting, .starting: return .secondary
+        case .denied, .noCamera, .failed: return .red
         case .off: return .secondary
         }
     }

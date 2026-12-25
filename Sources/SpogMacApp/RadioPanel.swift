@@ -337,13 +337,7 @@ final class RadioPlayer: ObservableObject {
 
 private struct RadioStationTint {
     static func color(_ station: RadioStation) -> Color {
-        switch station {
-        case .study: return Color(red: 0.28, green: 0.52, blue: 0.88)
-        case .work: return Color(red: 0.14, green: 0.62, blue: 0.52)
-        case .coding: return Color(red: 0.48, green: 0.40, blue: 0.88)
-        case .chill: return Color(red: 0.34, green: 0.36, blue: 0.72)
-        case .upbeat: return Color(red: 0.94, green: 0.52, blue: 0.20)
-        }
+        Color.primary
     }
 }
 
@@ -439,24 +433,19 @@ struct RadioPanel: View {
         let activeTint = tint
         return HStack(alignment: .center, spacing: 20) {
             ZStack {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [activeTint, activeTint.opacity(0.55)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75)
                 VStack(spacing: 12) {
                     Image(systemName: station.iconName)
-                        .font(.system(size: 30, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.95))
-                    RadioBars(isPlaying: player.isPlaying && !player.isLoading, tint: activeTint, reduceMotion: reduceMotion)
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(Color.primary.opacity(0.86))
+                    RadioBars(isPlaying: player.isPlaying && !player.isLoading, tint: Color.primary, reduceMotion: reduceMotion)
                         .frame(width: 76, height: 26)
                 }
             }
             .frame(width: 132, height: 132)
-            .shadow(color: activeTint.opacity(player.isPlaying ? 0.35 : 0.12), radius: 14, y: 6)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: player.isPlaying)
             .accessibilityHidden(true)
 

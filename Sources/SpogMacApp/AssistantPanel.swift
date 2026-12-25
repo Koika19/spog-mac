@@ -573,7 +573,7 @@ struct AssistantPanel: View {
                     .font(.system(size: 17, weight: .bold))
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(store.isStreaming ? accent : (store.errorMessage == nil ? Color.green : Color.orange))
+                        .fill(store.isStreaming ? accent : (store.errorMessage == nil ? Color.secondary : Color.red))
                         .frame(width: 6, height: 6)
                     Text(subtitle)
                         .font(.system(size: 11.5, weight: .medium))
@@ -802,7 +802,7 @@ struct AssistantPanel: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.red)
                     Text(error)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.primary.opacity(0.85))
@@ -817,11 +817,11 @@ struct AssistantPanel: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             } else if let status = store.statusMessage {
                 Text(status)
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(store.statusIsError ? Color.orange : Color.secondary)
+                    .foregroundStyle(store.statusIsError ? Color.red : Color.secondary)
                     .lineLimit(2)
             }
 
@@ -939,36 +939,19 @@ struct AssistantOrbMark: View {
     let language: AppLanguage
     var size: CGFloat = 28
     var pulsing: Bool = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var glow = false
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [accent, accent.opacity(0.72), Color(red: 0.36, green: 0.30, blue: 0.92)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
+                .fill(Color.black)
             Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [Color.white.opacity(0.55), Color.white.opacity(0)],
-                        center: .topLeading,
-                        startRadius: 0,
-                        endRadius: size * 0.75
-                    )
-                )
+                .strokeBorder(Color.white.opacity(0.16), lineWidth: max(0.75, size * 0.02))
             Image(systemName: "sparkles")
-                .font(.system(size: size * 0.4, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: size * 0.36, weight: .medium))
+                .foregroundStyle(Color.white.opacity(0.92))
         }
         .frame(width: size, height: size)
-        .shadow(color: accent.opacity(pulsing && !reduceMotion ? 0.55 : 0.32), radius: size * 0.26)
-        .scaleEffect(pulsing && !reduceMotion ? 1.04 : 1)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulsing)
+        .shadow(color: Color.black.opacity(0.22), radius: size * 0.08, x: 0, y: size * 0.04)
         .accessibilityHidden(true)
     }
 }
@@ -1000,11 +983,11 @@ struct AssistantOrbView: View {
         ZStack {
             Circle()
                 .fill(Color.black.opacity(0.01))
-            AssistantOrbMark(accent: accent, language: language, size: 42, pulsing: true)
-                .scaleEffect(hovering && !reduceMotion ? 1.08 : 1)
-                .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: hovering)
+            AssistantOrbMark(accent: accent, language: language, size: 40, pulsing: false)
+                .scaleEffect(hovering && !reduceMotion ? 1.03 : 1)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: hovering)
         }
-        .frame(width: 58, height: 58)
+        .frame(width: 44, height: 44)
         .contentShape(Circle())
         .onHover { hovering = $0 }
         .gesture(
@@ -1038,12 +1021,12 @@ final class AssistantOrbController: ObservableObject {
     private var panel: AssistantOrbPanel?
     private var host: NSHostingView<AssistantOrbView>?
     private var language: AppLanguage = .current
-    private var accent: Color = .accentColor
+    private var accent: Color = .primary
     private var onOpen: () -> Void = {}
     private var isShown = false
 
-    private let originKey = "spog.assistant.orbOrigin"
-    private let orbSize: CGFloat = 58
+    private let originKey = "spog.assistant.orbOrigin.v2"
+    private let orbSize: CGFloat = 44
 
     func configure(language: AppLanguage, accent: Color, onOpen: @escaping () -> Void) {
         self.language = language
@@ -1139,7 +1122,7 @@ final class AssistantOrbController: ObservableObject {
 
     private func defaultOrigin() -> CGPoint {
         let frame = (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        return CGPoint(x: frame.maxX - orbSize - 26, y: frame.minY + 96)
+        return CGPoint(x: frame.maxX - orbSize - 20, y: frame.maxY - orbSize - 20)
     }
 
     private func savedOrigin() -> CGPoint? {

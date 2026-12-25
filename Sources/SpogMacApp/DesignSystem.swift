@@ -10,19 +10,18 @@ private struct GlassCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        let r = min(radius, 10)
+        let r = min(radius, 12)
+        let fill = colorScheme == .dark ? Color.white.opacity(0.04) : Color.black.opacity(0.025)
+        let stroke = colorScheme == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.08)
         return content
             .padding(padding)
             .background {
                 RoundedRectangle(cornerRadius: r, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
+                    .fill(fill)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: r, style: .continuous)
-                    .strokeBorder(
-                        Color(nsColor: .separatorColor).opacity(colorScheme == .dark ? 0.55 : 0.5),
-                        lineWidth: 0.75
-                    )
+                    .strokeBorder(stroke, lineWidth: 0.75)
             }
     }
 }
@@ -38,26 +37,13 @@ extension View {
 }
 
 private struct HoverLiftModifier: ViewModifier {
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     func body(content: Content) -> some View {
         content
-            .scaleEffect(hovering && !reduceMotion ? 1.012 : 1)
-            .offset(y: hovering && !reduceMotion ? -2 : 0)
-            .shadow(
-                color: Color.black.opacity(hovering ? 0.10 : 0),
-                radius: hovering ? 10 : 0,
-                x: 0,
-                y: hovering ? 5 : 0
-            )
-            .animation(.spring(response: 0.28, dampingFraction: 0.8), value: hovering)
-            .onHover { hovering = $0 }
     }
 }
 
 struct PressScaleButtonStyle: ButtonStyle {
-    var scale: CGFloat = 0.93
+    var scale: CGFloat = 0.97
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -129,21 +115,21 @@ private struct PillButtonBody<Label: View>: View {
     var body: some View {
         label
             .font(.system(size: 12.5, weight: .medium))
-            .foregroundStyle(kind == .primary ? Color.white : Color.primary.opacity(0.88))
+            .foregroundStyle(kind == .primary ? Color(nsColor: .windowBackgroundColor) : Color.primary.opacity(0.90))
             .padding(.horizontal, 11)
             .padding(.vertical, 6)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .background {
                 switch kind {
                 case .primary:
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(tint.opacity(isPressed ? 0.80 : 1))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(isPressed ? 0.78 : 0.94))
                 case .soft:
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color.primary.opacity(isPressed ? 0.11 : 0.055))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(isPressed ? 0.12 : 0.06))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.75)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75)
                         )
                 }
             }
@@ -177,18 +163,18 @@ private struct HeroButtonBody<Label: View>: View {
     var body: some View {
         label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(kind == .primary ? tint : Color.white)
+            .foregroundStyle(kind == .primary ? Color(nsColor: .windowBackgroundColor) : Color.primary)
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background {
                 switch kind {
                 case .primary:
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Color.white)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary)
                 case .glass:
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Color.white.opacity(isPressed ? 0.24 : 0.14))
-                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.white.opacity(0.24), lineWidth: 1))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(isPressed ? 0.14 : 0.07))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 1))
                 }
             }
             .opacity(isEnabled ? (isPressed ? 0.85 : 1) : 0.45)
@@ -235,8 +221,7 @@ struct PillSegmentedControl<Value: Hashable>: View {
                     .background {
                         if isSelected {
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Color(nsColor: .controlBackgroundColor))
-                                .shadow(color: Color.black.opacity(0.10), radius: 1.5, x: 0, y: 0.5)
+                                .fill(Color.primary.opacity(0.10))
                         }
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -245,7 +230,7 @@ struct PillSegmentedControl<Value: Hashable>: View {
             }
         }
         .padding(2.5)
-        .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .fixedSize(horizontal: true, vertical: false)
     }
 }
@@ -261,16 +246,16 @@ struct TagChip: View {
         HStack(spacing: 3.5) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9, weight: .semibold))
             }
             Text(text)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 11, weight: .medium))
                 .lineLimit(1)
         }
-        .foregroundStyle(color)
+        .foregroundStyle(Color.primary.opacity(0.82))
         .padding(.horizontal, 7)
         .padding(.vertical, 2.5)
-        .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 }
 
@@ -281,13 +266,18 @@ struct IconTile: View {
     var cornerRadius: CGFloat = 10
 
     var body: some View {
+        let r = min(cornerRadius, 8)
         Image(systemName: systemImage)
-            .font(.system(size: size * 0.43, weight: .semibold))
-            .foregroundStyle(tint)
+            .font(.system(size: size * 0.42, weight: .medium))
+            .foregroundStyle(Color.primary.opacity(0.82))
             .frame(width: size, height: size)
             .background(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(tint.opacity(0.12))
+                RoundedRectangle(cornerRadius: r, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: r, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.75)
             )
     }
 }
@@ -301,14 +291,12 @@ struct StatTile: View {
     var progress: Double?
     var action: (() -> Void)?
 
-    @State private var hovering = false
-
     var body: some View {
         let body = VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(tint)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
                 Text(title)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
@@ -322,15 +310,15 @@ struct StatTile: View {
                 if let progress {
                     GeometryReader { geometry in
                         ZStack(alignment: .leading) {
-                            Capsule().fill(Color.primary.opacity(0.07))
+                            Capsule().fill(Color.primary.opacity(0.08))
                             Capsule()
-                                .fill(tint)
+                                .fill(Color.primary.opacity(0.78))
                                 .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
                         }
                     }
-                    .frame(height: 4)
+                    .frame(height: 3)
                 } else {
-                    Color.clear.frame(height: 4)
+                    Color.clear.frame(height: 3)
                 }
             }
             Text(subtitle)
@@ -339,14 +327,11 @@ struct StatTile: View {
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .glassCard(padding: 13, radius: 12)
-        .scaleEffect(hovering && action != nil ? 1.018 : 1)
-        .animation(.spring(response: 0.28, dampingFraction: 0.8), value: hovering)
+        .glassCard(padding: 13, radius: 10)
 
         if let action {
             Button(action: action) { body }
                 .buttonStyle(.plain)
-                .onHover { hovering = $0 }
         } else {
             body
         }
@@ -361,11 +346,11 @@ struct BrandMark: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-                .fill(tint)
+            RoundedRectangle(cornerRadius: size * 0.28, style: .continuous)
+                .fill(Color.primary.opacity(0.92))
             Text("S")
-                .font(.system(size: size * 0.52, weight: .heavy))
-                .foregroundStyle(.white)
+                .font(.system(size: size * 0.5, weight: .bold))
+                .foregroundStyle(Color(nsColor: .windowBackgroundColor))
         }
         .frame(width: size, height: size)
     }
@@ -415,7 +400,7 @@ struct AppCanvasBackground: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Color(nsColor: .windowBackgroundColor)
+        (colorScheme == .dark ? Color(red: 0.025, green: 0.025, blue: 0.028) : Color(nsColor: .windowBackgroundColor))
             .ignoresSafeArea()
     }
 }
@@ -445,12 +430,12 @@ func duePhrase(
     if dayDiff == 0 {
         let minutes = Int(date.timeIntervalSince(now) / 60)
         if minutes < 60 {
-            return DuePhrase(text: strings.dueInMinutes(max(minutes, 1)), color: .orange)
+            return DuePhrase(text: strings.dueInMinutes(max(minutes, 1)), color: .secondary)
         }
-        return DuePhrase(text: strings.dueToday, color: .orange)
+        return DuePhrase(text: strings.dueToday, color: .secondary)
     }
     if dayDiff == 1 {
-        return DuePhrase(text: strings.dueTomorrow, color: .orange)
+        return DuePhrase(text: strings.dueTomorrow, color: .secondary)
     }
     return DuePhrase(text: strings.dueInDays(dayDiff), color: .secondary)
 }

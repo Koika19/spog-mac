@@ -397,7 +397,12 @@ struct SpogMacApp: App {
         strings.settingsLanguageHint
     }
 
+    /// Monochrome app tint inspired by the notch UI. The chosen palette accent is reserved for the notch.
     private var accentColor: Color {
+        Color.primary
+    }
+
+    private var notchAccent: Color {
         settings.accentPalette.color
     }
 
@@ -471,9 +476,8 @@ struct SpogMacApp: App {
                     syncMirror()
                     radio.language = language
                 }
-                .onChange(of: accentColor) { _ in
-                    syncAssistant()
-                    syncMirror()
+                .onChange(of: settings.accentPalette) { _ in
+                    syncNotchData()
                 }
             }
             .ignoresSafeArea()
@@ -1179,7 +1183,7 @@ struct SpogMacApp: App {
             .padding(.horizontal, 12)
         }
         .frame(maxWidth: .infinity)
-        .background(VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow))
+        .background(AppCanvasBackground(accent: accentColor))
     }
 
     private func bottomNavButton(_ section: AppSection, title: String, icon: String) -> some View {
@@ -1262,6 +1266,7 @@ struct SpogMacApp: App {
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
+            .focusable(false)
             .help(utilityText("Быстрый поиск по всему приложению (⌘K)", "Search everything (⌘K)"))
 
             ScrollView(.vertical, showsIndicators: false) {
@@ -1363,7 +1368,13 @@ struct SpogMacApp: App {
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .background {
-            VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
+            AppCanvasBackground(accent: accentColor)
+                .ignoresSafeArea()
+        }
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Color.primary.opacity(0.075))
+                .frame(width: 0.75)
                 .ignoresSafeArea()
         }
     }
@@ -1396,22 +1407,23 @@ struct SpogMacApp: App {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .frame(width: 20)
-                    .foregroundStyle(isSelected ? accentColor : Color.secondary)
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                 Text(title)
-                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.80))
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.78))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge {
+                    let tone: Color = badgeColor == .red ? .red : (badgeColor == .green ? .green : .secondary)
                     Text(badge)
                         .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(isSelected ? accentColor : badgeColor)
+                        .foregroundStyle(isSelected ? Color.primary : tone)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1.5)
                         .background(
-                            (isSelected ? accentColor.opacity(0.16) : badgeColor.opacity(0.12)),
+                            (isSelected ? Color.primary.opacity(0.10) : tone.opacity(0.10)),
                             in: Capsule()
                         )
                 }
@@ -1421,21 +1433,22 @@ struct SpogMacApp: App {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(accentColor.opacity(0.15))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(0.09))
                         .matchedGeometryEffect(id: "navSelection", in: navNamespace)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(SidebarButtonStyle(isSelected: isSelected))
+        .focusable(false)
     }
 
     private var sidebarFocusCard: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(focusSession.isRunning ? Color.green : accentColor.opacity(0.55))
+                    .fill(focusSession.isRunning ? Color.green : Color.secondary.opacity(0.45))
                     .frame(width: 7, height: 7)
                 Text(strings.sidebarFocus.uppercased())
                     .font(.system(size: 9.5, weight: .bold))
@@ -1467,19 +1480,24 @@ struct SpogMacApp: App {
                     }
                 } label: {
                     Image(systemName: focusSession.isRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
                         .frame(width: 26, height: 26)
-                        .background(Circle().fill(accentColor))
+                        .background(Circle().fill(Color.primary.opacity(0.90)))
                 }
                 .buttonStyle(.plain)
+                .focusable(false)
                 .help(focusSession.isRunning ? strings.focusPause : strings.focusStart)
             }
         }
         .padding(10)
         .background(
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.055))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.75)
         )
         .onTapGesture {
             selectedSection = .focus
@@ -1546,8 +1564,8 @@ struct SpogMacApp: App {
         }
         .glassCard(padding: 12, radius: 16)
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75)
         )
     }
 
@@ -1581,8 +1599,8 @@ struct SpogMacApp: App {
         }
         .glassCard(padding: 12, radius: 16)
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.green.opacity(0.35), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.18), lineWidth: 0.75)
         )
     }
 
@@ -1688,7 +1706,7 @@ struct SpogMacApp: App {
     private var deadlineWarningPanel: some View {
         let tasks = Array(soonDeadlineTasks.prefix(4))
         let hasOverdue = soonDeadlineTasks.contains { $0.dueDate < now }
-        let tint: Color = hasOverdue ? .red : .orange
+        let tint: Color = hasOverdue ? .red : .secondary
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -1975,12 +1993,12 @@ struct SpogMacApp: App {
                     saveQuickNote()
                 } label: {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
                         .frame(width: 28, height: 28)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(accentColor.opacity(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.32 : 1))
+                                .fill(Color.primary.opacity(quickNoteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.28 : 0.92))
                         )
                 }
                 .buttonStyle(PressScaleButtonStyle())
@@ -2063,8 +2081,8 @@ struct SpogMacApp: App {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 12) {
                 Text(shortDateLine.uppercased())
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(0.8)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .tracking(0.9)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 ViewThatFits(in: .horizontal) {
@@ -2073,12 +2091,13 @@ struct SpogMacApp: App {
                 }
             }
             Text(strings.homeGreeting)
-                .font(.system(size: 30, weight: .bold))
+                .font(.system(size: 28, weight: .semibold))
+                .tracking(-0.4)
                 .foregroundStyle(.primary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
             Text(strings.homeSubtitle)
-                .font(.system(size: 14, weight: .regular))
+                .font(.system(size: 13.5, weight: .regular))
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
         }
@@ -2216,7 +2235,7 @@ struct SpogMacApp: App {
         let parts = Calendar.current.dateComponents([.hour, .minute], from: now)
         let minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
         if minutes >= meeting.startMinutes && minutes < meeting.endMinutes {
-            return (strings.homeTimelineNow, .green)
+            return (strings.homeTimelineNow, .primary)
         }
         let until = meeting.startMinutes - minutes
         if until > 0 && until <= 120 {
@@ -2554,8 +2573,8 @@ struct SpogMacApp: App {
                     ForEach(notes.notes.prefix(3)) { note in
                         HStack(spacing: 8) {
                             Image(systemName: "doc.text")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.purple)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
                                 .frame(width: 16)
                             Text(note.effectiveTitle.isEmpty ? strings.notesUntitled : note.effectiveTitle)
                                 .font(.system(size: 12.5, weight: .medium))
@@ -3353,35 +3372,22 @@ struct SpogMacApp: App {
                 VStack(spacing: 16) {
                     ZStack {
                         Circle()
-                            .fill(accentColor.opacity(focusSession.isRunning ? 0.16 : 0.05))
-                            .frame(width: 150, height: 150)
-                            .blur(radius: 26)
-                            .scaleEffect(focusSession.isRunning && !reduceMotion ? (breathPhase ? 1.16 : 0.9) : 1)
-                            .animation(
-                                reduceMotion ? nil : .easeInOut(duration: 2.6).repeatForever(autoreverses: true),
-                                value: breathPhase
-                            )
-                        Circle()
-                            .stroke(Color.primary.opacity(0.07), lineWidth: 12)
+                            .stroke(Color.primary.opacity(0.07), lineWidth: 10)
                         Circle()
                             .trim(from: 0, to: max(focusSession.progress, 0.004))
                             .stroke(
-                                AngularGradient(
-                                    colors: [accentColor, accentColor.opacity(0.55), accentColor],
-                                    center: .center
-                                ),
-                                style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                                Color.primary.opacity(0.88),
+                                style: StrokeStyle(lineWidth: 10, lineCap: .round)
                             )
                             .rotationEffect(.degrees(-90))
-                            .shadow(color: accentColor.opacity(focusSession.isRunning ? 0.35 : 0.12), radius: focusSession.isRunning ? 9 : 3)
                             .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
                         VStack(spacing: 5) {
                             Text(focusSession.phase.displayTitle(for: language).uppercased())
-                                .font(.system(size: 10, weight: .bold))
-                                .tracking(0.9)
-                                .foregroundStyle(accentColor)
+                                .font(.system(size: 10, weight: .semibold))
+                                .tracking(1.0)
+                                .foregroundStyle(.secondary)
                             Text(formattedTime(focusSession.remainingSeconds))
-                                .font(.system(size: 46, weight: .bold).monospacedDigit())
+                                .font(.system(size: 44, weight: .semibold).monospacedDigit())
                                 .foregroundStyle(.primary)
                                 .contentTransition(.opacity)
                             Text(strings.focusCycle(focusSession.cycleNumber, of: focusSession.settings.cyclesBeforeLongBreak))
@@ -3517,30 +3523,26 @@ struct SpogMacApp: App {
 
     private var countdownPane: some View {
         let isFinished = countdown.hasFinished
-        let ringColor: Color = isFinished ? .green : accentColor
         return HStack(alignment: .top, spacing: 18) {
             VStack(spacing: 16) {
                 ZStack {
                     Circle()
-                        .stroke(Color.primary.opacity(0.07), lineWidth: 12)
+                        .stroke(Color.primary.opacity(0.07), lineWidth: 10)
                     Circle()
                         .trim(from: 0, to: max(countdown.progress, 0.004))
                         .stroke(
-                            AngularGradient(
-                                colors: [ringColor, ringColor.opacity(0.55), ringColor],
-                                center: .center
-                            ),
-                            style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                            Color.primary.opacity(0.88),
+                            style: StrokeStyle(lineWidth: 10, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
                         .animation(reduceMotion ? nil : .linear(duration: 0.25), value: countdown.progress)
                     VStack(spacing: 5) {
                         Text(isFinished ? strings.timerFinished.uppercased() : strings.timerLabel.uppercased())
-                            .font(.system(size: 10, weight: .bold))
-                            .tracking(0.9)
-                            .foregroundStyle(ringColor)
+                            .font(.system(size: 10, weight: .semibold))
+                            .tracking(1.0)
+                            .foregroundStyle(.secondary)
                         Text(formattedTime(countdown.remainingSeconds))
-                            .font(.system(size: 46, weight: .bold).monospacedDigit())
+                            .font(.system(size: 44, weight: .semibold).monospacedDigit())
                             .foregroundStyle(.primary)
                         Text("\(countdown.totalMinutes) min")
                             .font(.system(size: 11.5, weight: .medium))
@@ -3753,25 +3755,22 @@ struct SpogMacApp: App {
                             .stroke(Color.primary.opacity(0.07), lineWidth: 8)
                         if isDue {
                             Circle()
-                                .fill(Color.orange.opacity(0.14))
+                                .fill(Color.primary.opacity(0.08))
                             Image(systemName: "figure.cooldown")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(.orange)
+                                .font(.system(size: 22, weight: .medium))
+                                .foregroundStyle(.primary)
                         } else {
                             Circle()
                                 .trim(from: 0, to: max(warmUpReminder.progress, 0.006))
                                 .stroke(
-                                    AngularGradient(
-                                        colors: [Color.orange, Color.orange.opacity(0.55), Color.orange],
-                                        center: .center
-                                    ),
+                                    Color.primary.opacity(0.88),
                                     style: StrokeStyle(lineWidth: 8, lineCap: .round)
                                 )
                                 .rotationEffect(.degrees(-90))
                                 .animation(reduceMotion ? nil : .linear(duration: 0.25), value: warmUpReminder.progress)
                             VStack(spacing: 2) {
                                 Text(formattedTime(warmUpReminder.remainingSeconds))
-                                    .font(.system(size: 19, weight: .bold).monospacedDigit())
+                                    .font(.system(size: 19, weight: .semibold).monospacedDigit())
                                 Text(utilityText("до разминки", "until warm-up"))
                                     .font(.system(size: 8.5, weight: .semibold))
                                     .foregroundStyle(.secondary)
@@ -3871,7 +3870,7 @@ struct SpogMacApp: App {
     private var eyeRestStatusCard: some View {
         let inQuiet = breakReminder.isInQuietHours(at: now)
         let isDue = breakReminder.isDue
-        let ringColor: Color = isDue ? .green : accentColor
+        let ringColor: Color = Color.primary
         let statusTitle: String = {
             if isDue { return strings.eyeRestDueTitle }
             if breakReminder.isPaused { return strings.eyeRestPaused }
@@ -3881,15 +3880,12 @@ struct SpogMacApp: App {
         return VStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .stroke(Color.primary.opacity(0.07), lineWidth: 12)
+                    .stroke(Color.primary.opacity(0.07), lineWidth: 10)
                 Circle()
                     .trim(from: 0, to: max(breakReminder.progress, 0.004))
                     .stroke(
-                        AngularGradient(
-                            colors: [ringColor, ringColor.opacity(0.55), ringColor],
-                            center: .center
-                        ),
-                        style: StrokeStyle(lineWidth: 12, lineCap: .round)
+                        ringColor.opacity(0.88),
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
                     .animation(reduceMotion ? nil : .linear(duration: 0.25), value: breakReminder.progress)
@@ -3898,7 +3894,7 @@ struct SpogMacApp: App {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(ringColor)
                     Text(isDue ? formattedTime(0) : formattedTime(breakReminder.remainingSeconds))
-                        .font(.system(size: isDue ? 40 : 42, weight: .bold).monospacedDigit())
+                        .font(.system(size: isDue ? 40 : 42, weight: .semibold).monospacedDigit())
                         .foregroundStyle(.primary)
                 }
             }
@@ -6116,7 +6112,7 @@ struct SpogMacApp: App {
                 HStack(spacing: 10) {
                     Image(systemName: gestureReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(gestureReady ? Color.green : Color.orange)
+                        .foregroundStyle(gestureReady ? Color.secondary : Color.red)
                     Text(gestureReady
                          ? utilityText("Доступ «Универсальный доступ» выдан — свайп работает.", "Accessibility access granted — swipe works.")
                          : utilityText("Для свайпа нужен доступ «Универсальный доступ» в системных настройках. Приложение только слушает свайп и ничего не отправляет.", "The swipe needs Accessibility access in System Settings. The app only listens for the swipe and sends nothing."))
@@ -6160,7 +6156,7 @@ struct SpogMacApp: App {
     private func startNotch() {
         notch.configure(
             language: language,
-            accent: accentColor,
+            accent: notchAccent,
             onToggleFocus: { toggleFocusFromNotch() },
             onOpen: { destination in openFromNotch(destination) },
             onSaveNote: { text in addQuickNote(text) },
@@ -6227,7 +6223,7 @@ struct SpogMacApp: App {
         }
         notch.updateContent(
             language: language,
-            accent: accentColor,
+            accent: notchAccent,
             focusRunning: focusSession.isRunning,
             focusRemainingSeconds: focusSession.remainingSeconds,
             focusTotalSeconds: focusSession.totalSeconds,
@@ -6460,7 +6456,7 @@ struct SpogMacApp: App {
                     if let status = assistant.statusMessage {
                         Text(status)
                             .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(assistant.statusIsError ? Color.orange : Color.secondary)
+                            .foregroundStyle(assistant.statusIsError ? Color.red : Color.secondary)
                             .lineLimit(2)
                     }
                     Spacer(minLength: 0)
@@ -7082,33 +7078,17 @@ private struct TaskCardBackgroundModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.045 : 0.34),
-                                        Color.white.opacity(0),
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    }
-                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.05), radius: isHovering ? 12 : 6, x: 0, y: isHovering ? 5 : 2)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.035) : Color.black.opacity(0.025))
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(
-                        isHovering ? accent.opacity(0.35) : Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.06),
-                        lineWidth: isHovering ? 1.2 : 1
+                        isHovering ? Color.primary.opacity(0.22) : Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.07),
+                        lineWidth: 0.75
                     )
             }
-            .opacity(isDone ? 0.62 : 1)
-            .offset(y: isHovering ? -1 : 0)
-            .animation(.easeOut(duration: 0.15), value: isHovering)
+            .opacity(isDone ? 0.55 : 1)
     }
 }
 
@@ -7341,11 +7321,7 @@ private extension AssessmentKind {
     }
 
     var tint: Color {
-        switch self {
-        case .exam: return .orange
-        case .test: return .blue
-        case .coursework: return .purple
-        }
+        Color.primary.opacity(0.82)
     }
 }
 
@@ -7360,8 +7336,8 @@ private extension TaskStatus {
 
     var tint: Color {
         switch self {
-        case .pending: return .orange
-        case .inProgress: return .blue
+        case .pending: return .secondary
+        case .inProgress: return .primary
         case .done: return .green
         }
     }
@@ -7413,11 +7389,7 @@ private extension MaterialCategory {
     }
 
     func tint(accent: Color) -> Color {
-        switch self {
-        case .submission: return accent
-        case .theory: return .purple
-        case .other: return .secondary
-        }
+        Color.primary.opacity(0.82)
     }
 }
 
@@ -7548,10 +7520,10 @@ private struct MenuBarMiniApp: View {
         HStack(spacing: 9) {
             ZStack {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.accentColor)
+                    .fill(Color.primary.opacity(0.92))
                 Text("S")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(Color(nsColor: .windowBackgroundColor))
             }
             .frame(width: 28, height: 28)
             VStack(alignment: .leading, spacing: 0) {
@@ -7593,7 +7565,7 @@ private struct MenuBarMiniApp: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.primary)
                 Text(title)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -7632,7 +7604,7 @@ private struct MenuBarMiniApp: View {
                         .stroke(Color.primary.opacity(0.08), lineWidth: 4)
                     Circle()
                         .trim(from: 0, to: max(focusSession.progress, 0.004))
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                        .stroke(Color.primary, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusSession.progress)
                     Button {
@@ -7644,7 +7616,7 @@ private struct MenuBarMiniApp: View {
                     } label: {
                         Image(systemName: focusSession.isRunning ? "pause.fill" : "play.fill")
                             .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Color.primary)
                             .frame(width: 40, height: 40)
                             .contentShape(Circle())
                     }
@@ -7796,7 +7768,7 @@ private struct MenuBarMiniApp: View {
                 } label: {
                     Text(tr("Открыть планер", "Open planner"))
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.primary)
                 }
                 .buttonStyle(.plain)
             }
@@ -7820,11 +7792,11 @@ private struct MenuBarMiniApp: View {
                 } label: {
                     Image(systemName: "arrow.up")
                         .font(.system(size: 10.5, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Color(nsColor: .windowBackgroundColor))
                         .frame(width: 26, height: 26)
                         .background(
                             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.accentColor.opacity(quickNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.32 : 1))
+                                .fill(Color.primary.opacity(quickNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.28 : 0.92))
                         )
                 }
                 .buttonStyle(PressScaleButtonStyle(scale: 0.9))
@@ -7858,7 +7830,7 @@ private struct MenuBarMiniApp: View {
             HStack(spacing: 8) {
                 Image(systemName: soundIcon(atmosphere.kind))
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.primary)
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(soundTitle(atmosphere.kind))
@@ -7891,12 +7863,12 @@ private struct MenuBarMiniApp: View {
                                 Text(soundTitle(kind))
                                     .font(.system(size: 10.5, weight: selected ? .semibold : .medium))
                             }
-                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(selected ? Color.primary : Color.secondary)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 5)
                             .background(
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.05))
+                                    .fill(selected ? Color.primary.opacity(0.14) : Color.primary.opacity(0.05))
                             )
                         }
                         .buttonStyle(.plain)
@@ -7910,7 +7882,7 @@ private struct MenuBarMiniApp: View {
         panel(tr("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard") {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(clipboard.enabled ? (clipboard.paused ? Color.orange : Color.green) : Color.secondary.opacity(0.4))
+                    .fill(clipboard.enabled ? (clipboard.paused ? Color.secondary : Color.green) : Color.secondary.opacity(0.4))
                     .frame(width: 6, height: 6)
                 Text(
                     clipboard.enabled
@@ -7951,7 +7923,7 @@ private struct MenuBarMiniApp: View {
                         VStack(spacing: 4) {
                             Image(systemName: item.icon)
                                 .font(.system(size: 13.5, weight: .medium))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(Color.primary)
                                 .frame(height: 18)
                             Text(item.title)
                                 .font(.system(size: 9.5, weight: .medium))

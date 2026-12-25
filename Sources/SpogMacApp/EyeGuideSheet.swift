@@ -149,10 +149,10 @@ struct EyeGuideSheet: View {
             HStack(alignment: .top, spacing: 9) {
                 Image(systemName: exercise.icon)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(isCurrent ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(isCurrent ? Color.primary : Color.secondary)
                     .frame(width: 24, height: 24)
                     .background(
-                        (isCurrent ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.05)),
+                        (isCurrent ? Color.primary.opacity(0.14) : Color.primary.opacity(0.05)),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                     )
                 VStack(alignment: .leading, spacing: 2) {
@@ -178,11 +178,11 @@ struct EyeGuideSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(isCurrent ? Color.accentColor.opacity(0.09) : Color.primary.opacity(0.03))
+                    .fill(isCurrent ? Color.primary.opacity(0.09) : Color.primary.opacity(0.03))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(isCurrent ? Color.accentColor.opacity(0.35) : Color.clear, lineWidth: 0.75)
+                    .strokeBorder(isCurrent ? Color.primary.opacity(0.35) : Color.clear, lineWidth: 0.75)
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
@@ -223,18 +223,15 @@ struct EyeGuideSheet: View {
                     Circle()
                         .trim(from: 0, to: max(stepProgress, 0.006))
                         .stroke(
-                            AngularGradient(
-                                colors: [Color.green, Color.green.opacity(0.55), Color.green],
-                                center: .center
-                            ),
+                            Color.primary.opacity(0.88),
                             style: StrokeStyle(lineWidth: 10, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
                         .animation(reduceMotion ? nil : .linear(duration: 0.25), value: stepProgress)
                     VStack(spacing: 4) {
                         Image(systemName: current.icon)
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundStyle(.green)
+                            .font(.system(size: 24, weight: .medium))
+                            .foregroundStyle(.primary)
                         Text("\(remaining)")
                             .font(.system(size: 38, weight: .bold).monospacedDigit())
                             .foregroundStyle(.primary)
@@ -320,7 +317,7 @@ struct EyeGuideSheet: View {
                 isRunning = false
                 onClose()
             }
-            .buttonStyle(PrimaryPillButtonStyle(tint: .accentColor))
+            .buttonStyle(PrimaryPillButtonStyle(tint: .primary))
             .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 16)
@@ -438,10 +435,10 @@ struct EyeExerciseGuideCard: View {
                 ForEach(EyeExercise.warmUpMoves) { exercise in
                     HStack(alignment: .top, spacing: 9) {
                         Image(systemName: exercise.icon)
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(.orange)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.primary.opacity(0.82))
                             .frame(width: 22, height: 22)
-                            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 6) {
                                 Text(exercise.title(for: language))
