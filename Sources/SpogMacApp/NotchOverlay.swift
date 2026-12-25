@@ -79,6 +79,17 @@ struct NotchModuleAvailability: Equatable {
     var clipboard = true
     /// True while clipboard history is recording (enabled and not paused).
     var clipboardActive = false
+
+    var tabs: [NotchDestination] {
+        var result: [NotchDestination] = [.home]
+        if planner { result.append(.planner) }
+        if focus { result.append(.focus) }
+        if notes { result.append(.notes) }
+        if work { result.append(.work) }
+        if clipboard { result.append(.clipboard) }
+        result.append(.settings)
+        return result
+    }
 }
 
 @MainActor
@@ -111,7 +122,8 @@ final class NotchModel: ObservableObject {
     var onSaveNote: (String) -> String? = { _ in nil }
     var onRequestAccessibility: () -> Void = {}
     var onCollapse: () -> Void = {}
-    var onSwitchTab: (NotchDestination) -> Void = { _ in }
+    @Published var classLine: String?
+    var onSchedule: () -> Void = {}
 }
 
 private final class NotchPanel: NSPanel {
@@ -215,7 +227,7 @@ final class NotchController: ObservableObject {
         onOpen: @escaping (NotchDestination) -> Void,
         onSaveNote: @escaping (String) -> String?,
         onRequestAccessibility: @escaping () -> Void,
-        onSwitchTab: @escaping (NotchDestination) -> Void
+        onSchedule: @escaping () -> Void
     ) {
         model.language = language
         model.accent = accent
@@ -223,7 +235,7 @@ final class NotchController: ObservableObject {
         model.onOpen = onOpen
         model.onSaveNote = onSaveNote
         model.onRequestAccessibility = onRequestAccessibility
-        model.onSwitchTab = onSwitchTab
+        model.onSchedule = onSchedule
     }
 
     func updateContent(
@@ -246,9 +258,12 @@ final class NotchController: ObservableObject {
         if model.focusPhaseTitle != focusPhaseTitle { model.focusPhaseTitle = focusPhaseTitle }
         if model.focusTaskTitle != focusTaskTitle { model.focusTaskTitle = focusTaskTitle }
         if model.tasks != tasks { model.tasks = tasks }
-        if model.modules != modules { model.modules = modules }
+        if model.modules != modules {
+            model.modules = modules
+            if !modules.tabs.contains(model.activeTab) { model.activeTab = .home }
+        }
         // Refresh the clock once a minute without publishing every second.
-        if abs(model.now.timeIntervalSince(now)) > 20 { model.now = now }
+        if !Calendar.current.isDate(model.now, equalTo: now, toGranularity: .minute) { model.now = now }
     }
 
     func start() {
@@ -761,6 +776,8 @@ struct NotchIslandView: View {
 
                 VStack(spacing: 0) {
                     header
+                        .padding(.horizontal, 16)
+                        .frame(height: max(36, model.notchSize.height))
                     
                     // Tab bar
                     tabBar
@@ -811,425 +828,94 @@ struct NotchIslandView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(NotchDestination.allCases, id: \.self) { destination in
-                let isActive = model.activeTab == destination
+        HStack(spacing: 4) {
+            ForEach(model.modules.tabs, id: \.self) { item in
+                let selected = item == model.activeTab
+                let title = tr(item.titleKey, item.titleKeyEn)
                 Button {
-                    model.activeTab = destination
-                    model.onSwitchTab(destination)
-                } label: {
-                    VStack(spacing: 2) {
-                        Image(systemName: destination.icon)
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(isActive ? model.accent : Color.white.opacity(0.6))
-                        
-                        Text(tr(destination.titleKey, destination.titleKeyEn))
-                            .font(.system(size: 8, weight: .medium))
-                            .foregroundStyle(isActive ? model.accent : Color.white.opacity(0.6))
-                            .lineLimit(1)
+                    noteFocused = false
+                    model.isEditingText = false
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                        model.activeTab = item
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(
-                        isActive ? model.accent.opacity(0.15) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    )
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: item.icon)
+                        if selected { Text(title).lineLimit(1) }
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.76))
+                    .padding(.horizontal, selected ? 12 : 0)
+                    .frame(minWidth: 30, maxWidth: selected ? nil : .infinity, minHeight: 32)
+                    .background(selected ? Color.white : Color.clear, in: Capsule())
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(tr(destination.titleKey, destination.titleKeyEn))
+                .help(title)
+                .accessibilityLabel(title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 2)
+        .padding(4)
+        .background(Color.white.opacity(0.08), in: Capsule())
     }
-    
+
     private var tabContent: some View {
-        Group {
-            switch model.activeTab {
-            case .home:
-                homeTabContent
-            case .planner:
-                plannerTabContent
-            case .focus:
-                focusTabContent
-            case .notes:
-                notesTabContent
-            case .work:
-                workTabContent
-            case .clipboard:
-                clipboardTabContent
-            case .settings:
-                settingsTabContent
-            }
-        }
-    }
-    
-    private var homeTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !model.tasks.isEmpty {
-                Text(tr("Ближайшие задачи", "Upcoming tasks"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                
-                ForEach(model.tasks.prefix(3)) { task in
-                    HStack {
-                        Text(task.title)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Spacer()
-                        Text(task.due)
-                            .font(.system(size: 9, weight: .regular))
-                            .foregroundStyle(.white.opacity(0.6))
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 10) {
+                switch model.activeTab {
+                case .home:
+                    if model.modules.focus { focusRow }
+                    if let line = model.classLine {
+                        shortcut("calendar", line, action: model.onSchedule)
+                    } else if let task = model.tasks.first {
+                        shortcut("graduationcap.fill", task.title + " · " + task.due) { model.activeTab = .planner }
+                    } else if model.modules.planner {
+                        shortcut("calendar", tr("Расписание", "Schedule"), action: model.onSchedule)
+                    } else {
+                        shortcut("house.fill", "Spog Mac") { model.onOpen(.home) }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    if model.modules.notes { noteRow }
+                case .planner:
+                    tasksSection
+                    shortcut("calendar", model.classLine ?? tr("Расписание", "Schedule"), action: model.onSchedule)
+                case .focus:
+                    focusRow
+                    ProgressView(value: focusProgress).tint(.mint)
+                    shortcut("timer", tr("Настроить сеанс", "Session options")) { model.onOpen(.focus) }
+                case .notes:
+                    noteRow
+                    shortcut("note.text", tr("Все заметки", "All notes")) { model.onOpen(.notes) }
+                case .work:
+                    shortcut("briefcase.fill", tr("Открыть рабочий планер", "Open work planner")) { model.onOpen(.work) }
+                case .clipboard:
+                    Text(model.modules.clipboardActive ? tr("Запись включена", "Recording is on") : tr("Запись выключена", "Recording is off"))
+                        .foregroundStyle(.secondary)
+                    shortcut("doc.on.clipboard", tr("История буфера", "Clipboard history")) { model.onOpen(.clipboard) }
+                case .settings:
+                    shortcut("gearshape.fill", tr("Настройки Spog Mac", "Spog Mac settings")) { model.onOpen(.settings) }
+                    if model.accessibilityNeeded { accessibilityNotice }
                 }
             }
-            
-            if model.modules.clipboard && model.modules.clipboardActive {
-                HStack {
-                    Image(systemName: "doc.on.clipboard.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(model.accent)
-                    Text(tr("Буфер обмена активен", "Clipboard history is on"))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white)
-                    Spacer()
-                    Button {
-                        model.onOpen(.clipboard)
-                    } label: {
-                        Text(tr("Открыть", "Open"))
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(model.accent)
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(model.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
+            .padding(.vertical, 4)
         }
     }
-    
-    private var plannerTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if !model.tasks.isEmpty {
-                Text(tr("Задачи планера", "Planner tasks"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                
-                ForEach(model.tasks.prefix(2)) { task in
-                    HStack {
-                        Text(task.title)
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Spacer()
-                        Text(task.due)
-                            .font(.system(size: 9, weight: .regular))
-                            .foregroundStyle(.white.opacity(0.6))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
+
+    private func shortcut(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(Color.cyan)
+                Text(title).lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
             }
-            
-            Button {
-                model.onOpen(.planner)
-            } label: {
-                HStack {
-                    Spacer()
-                    Text(tr("Все задачи", "All tasks"))
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white)
-                    Spacer()
-                }
-                .padding(.vertical, 8)
-                .background(model.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            .buttonStyle(.plain)
+            .font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 12)
+            .frame(height: 38)
+            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
         }
-    }
-    
-    private var focusTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(tr("Фокус-сессия", "Focus session"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Spacer()
-                Button {
-                    model.onToggleFocus()
-                } label: {
-                    HStack(spacing: 4) {
-                        if model.focusRunning {
-                            Image(systemName: "pause.fill")
-                                .font(.system(size: 9, weight: .semibold))
-                        } else {
-                            Image(systemName: "play.fill")
-                                .font(.system(size: 9, weight: .semibold))
-                        }
-                        Text(model.focusRunning ? tr("Пауза", "Pause") : tr("Старт", "Start"))
-                            .font(.system(size: 9, weight: .semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(model.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-            
-            if model.focusRunning {
-                HStack {
-                    Spacer()
-                    Text(formatTime(model.focusRemainingSeconds))
-                        .font(.system(size: 16, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.white)
-                    Spacer()
-                }
-                .padding(.vertical, 8)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-            
-            if !model.focusTaskTitle.isEmpty {
-                Text(model.focusTaskTitle)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 10)
-            }
-        }
-    }
-    
-    private var notesTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(tr("Быстрая заметка", "Quick note"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Spacer()
-                Button {
-                    model.onOpen(.notes)
-                } label: {
-                    Text(tr("Все заметки", "All notes"))
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(model.accent)
-                }
-                .buttonStyle(.plain)
-            }
-            
-            if model.isEditingText {
-                TextField("", text: $noteText, prompt: Text(tr("Введите заметку...", "Enter note...")))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .textFieldStyle(.plain)
-                    .focused($noteFocused)
-                    .onSubmit {
-                        if let error = model.onSaveNote(noteText) {
-                            noteError = error
-                        } else {
-                            noteSaved = true
-                            noteText = ""
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-                                noteSaved = false
-                            }
-                        }
-                    }
-            } else {
-                Button {
-                    model.isEditingText = true
-                    noteFocused = true
-                } label: {
-                    HStack {
-                        Image(systemName: "plus")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.6))
-                        Text(tr("Добавить заметку", "Add note"))
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
-            
-            if noteError != nil {
-                Text(noteError ?? "")
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundStyle(.red)
-                    .padding(.horizontal, 10)
-            }
-            
-            if noteSaved {
-                HStack {
-                    Spacer()
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.green)
-                    Spacer()
-                }
-                .padding(.vertical, 4)
-            }
-        }
-    }
-    
-    private var workTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(tr("Рабочие материалы", "Work materials"))
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
-            
-            HStack {
-                Image(systemName: "folder.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Text(tr("Проекты", "Projects"))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            
-            HStack {
-                Image(systemName: "doc.text.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Text(tr("Документы", "Documents"))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-    }
-    
-    private var clipboardTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(tr("История буфера", "Clipboard history"))
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Spacer()
-                Button {
-                    model.onOpen(.clipboard)
-                } label: {
-                    Text(tr("Открыть", "Open"))
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(model.accent)
-                }
-                .buttonStyle(.plain)
-            }
-            
-            if model.modules.clipboardActive {
-                HStack {
-                    Image(systemName: "doc.on.clipboard.fill")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(model.accent)
-                    Text(tr("Запись включена", "Recording is on"))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white)
-                    Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(model.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            } else {
-                HStack {
-                    Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
-                    Text(tr("Запись выключена", "Recording is off"))
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
-                    Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-        }
-    }
-    
-    private func formatTime(_ seconds: Int) -> String {
-        let minutes = seconds / 60
-        let remainingSeconds = seconds % 60
-        return String(format: "%02d:%02d", minutes, remainingSeconds)
-    }
-    
-    private var settingsTabContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Text(tr("Настройки приложения", "App settings"))
-                    .font(.system(size: 10, weight: .medium))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            
-            HStack {
-                Image(systemName: "moon.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.8))
-                Text(tr("Тёмная тема", "Dark mode"))
-                    .font(.system(size: 10, weight: .medium))
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.6))
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            
-            if model.accessibilityNeeded {
-                HStack {
-                    Image(systemName: "hand.tap.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(model.accent)
-                    Text(tr("Требуется доступность", "Accessibility needed"))
-                        .font(.system(size: 10, weight: .medium))
-                    Spacer()
-                    Button {
-                        model.onRequestAccessibility()
-                    } label: {
-                        Text(tr("Включить", "Enable"))
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white)
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(model.accent, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(model.accent.opacity(0.15), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            }
-        }
+        .buttonStyle(.plain)
+        .help(title)
     }
 
     private var header: some View {
@@ -1241,7 +927,7 @@ struct NotchIslandView: View {
                 .font(.system(size: 13, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white)
             Spacer(minLength: 6)
-            iconButton("pin\(model.isPinned ? ".fill" : "")", help: tr("Закрепить", "Pin"), active: model.isPinned) {
+            iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
                 model.isPinned.toggle()
             }
             iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
@@ -1299,12 +985,12 @@ struct NotchIslandView: View {
             }
             Spacer(minLength: 6)
             Text(focusTimeText)
-                .font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 26, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(model.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.75)
@@ -1315,7 +1001,7 @@ struct NotchIslandView: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text(tr("СКОРО", "UPCOMING"))
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 11, weight: .bold))
                     .tracking(1.0)
                     .foregroundStyle(.white.opacity(0.42))
                 Spacer(minLength: 0)
@@ -1460,84 +1146,5 @@ struct NotchIslandView: View {
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
-    private var actionsRow: some View {
-        HStack(spacing: 4) {
-            if model.modules.focus {
-                actionButton(.focus, icon: "timer", title: tr("Фокус", "Focus"))
-            }
-            if model.modules.planner {
-                actionButton(.planner, icon: "checklist", title: tr("Планер", "Planner"))
-            }
-            if model.modules.notes {
-                actionButton(.notes, icon: "note.text", title: tr("Заметки", "Notes"))
-            }
-            if model.modules.work {
-                actionButton(.work, icon: "briefcase.fill", title: tr("Работа", "Work"))
-            }
-            if model.modules.clipboard {
-                clipboardActionButton
-            }
-            Spacer(minLength: 0)
-            actionButton(.settings, icon: "gearshape.fill", title: tr("Настройки", "Settings"))
-        }
-    }
-
-    private var clipboardActionButton: some View {
-        let title = tr("Буфер", "Clipboard")
-        let active = model.modules.clipboardActive
-        return Button {
-            model.onOpen(.clipboard)
-        } label: {
-            HStack(spacing: 4) {
-                ZStack(alignment: .topTrailing) {
-                    Image(systemName: active ? "doc.on.clipboard.fill" : "doc.on.clipboard")
-                        .font(.system(size: 9.5, weight: .semibold))
-                    if active {
-                        Circle()
-                            .fill(model.accent)
-                            .frame(width: 4.5, height: 4.5)
-                            .offset(x: 3, y: -2)
-                    }
-                }
-                Text(title)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(active ? Color.white : Color.white.opacity(0.82))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
-            .background(
-                (active ? model.accent.opacity(0.22) : Color.white.opacity(0.075)),
-                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .help(active
-              ? tr("Буфер обмена включён — открыть", "Clipboard history is on — open")
-              : tr("Открыть буфер обмена", "Open clipboard"))
-        .accessibilityLabel(title)
-    }
-
-    private func actionButton(_ destination: NotchDestination, icon: String, title: String) -> some View {
-        Button {
-            model.onOpen(destination)
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 10.5, weight: .semibold))
-            }
-            .foregroundStyle(.white.opacity(0.82))
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
-            .background(Color.white.opacity(0.075), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .help(title)
-        .accessibilityLabel(title)
-    }
 }
 #endif

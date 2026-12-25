@@ -341,6 +341,7 @@ struct SpogMacApp: App {
 
     private var shortDateLine: String {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: language == .ru ? "ru_RU" : "en_US")
         formatter.setLocalizedDateFormatFromTemplate("EEEE, d MMMM")
         let text = formatter.string(from: now)
         return text.prefix(1).uppercased() + text.dropFirst()
@@ -1812,12 +1813,13 @@ struct SpogMacApp: App {
     private var homeView: some View {
         let anyModuleEnabled = AppModule.allCases.contains { settings.isEnabled($0) }
         let visiblePanels = visibleHomePanels
-        let rows = homePanelRows(visiblePanels)
         return GeometryReader { proxy in
-            let contentWidth = max(min(proxy.size.width - 72, 1120), 320)
+            let inset: CGFloat = proxy.size.width < 700 ? 18 : 32
+            let contentWidth = max(min(proxy.size.width, 1120) - 2 * inset, 1)
+            let rows = homePanelRows(visiblePanels, width: contentWidth)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    homeHero
+                    homeHero(width: contentWidth)
 
                     if !anyModuleEnabled {
                         VStack(spacing: 14) {
@@ -1864,11 +1866,11 @@ struct SpogMacApp: App {
                         }
                     }
                 }
-                .padding(.horizontal, 36)
+                .padding(.horizontal, inset)
                 .padding(.top, 28)
                 .padding(.bottom, 30)
                 .frame(maxWidth: 1120, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
         }
     }
@@ -1893,8 +1895,17 @@ struct SpogMacApp: App {
         }
     }
 
-    private func homePanelRows(_ panels: [HomePanel]) -> [[HomePanel]] {
-        HomePanel.groupedRows(panels)
+    private func homePanelRows(_ panels: [HomePanel], width: CGFloat) -> [[HomePanel]] {
+        HomePanel.groupedRows(panels).flatMap { row -> [[HomePanel]] in
+            guard row.count > 1 else { return [row] }
+            let units = row.reduce(0) { $0 + $1.widthWeight }
+            let unitWidth = (width - 16 * CGFloat(row.count - 1)) / CGFloat(units)
+            if unitWidth >= 240 { return [row] }
+            if row.count == 3 && width >= 496 {
+                return [Array(row.prefix(2)), Array(row.suffix(1))]
+            }
+            return row.map { [$0] }
+        }
     }
 
     private func homePanelRow(_ panels: [HomePanel], width: CGFloat) -> some View {
@@ -2145,7 +2156,7 @@ struct SpogMacApp: App {
         }
     }
 
-    private var homeHero: some View {
+    private func homeHero(width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -2153,10 +2164,10 @@ struct SpogMacApp: App {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(accentColor)
                     Text(greetingText)
-                        .font(.system(size: 36, weight: .semibold, design: .rounded))
+                        .font(.system(size: width < 550 ? 26 : 34, weight: .semibold, design: .rounded))
                         .tracking(-0.9)
                         .accessibilityAddTraits(.isHeader)
-                    Text(strings.homeSubtitle)
+                    Text(nextClassLine ?? strings.homeSubtitle)
                         .font(.body)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2176,10 +2187,10 @@ struct SpogMacApp: App {
             }
         }
         .padding(22)
+        .environment(\.colorScheme, .dark)
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(LinearGradient(colors: [SpogTheme.cardTop(colorScheme),
-                                              accentColor.opacity(0.13)],
+                .fill(LinearGradient(colors: [Color.black, Color(red: 0.095, green: 0.12, blue: 0.17)],
                                      startPoint: .leading, endPoint: .trailing))
                 .overlay {
                     RoundedRectangle(cornerRadius: 22, style: .continuous)
@@ -6279,12 +6290,12 @@ struct SpogMacApp: App {
             onOpen: { destination in openFromNotch(destination) },
             onSaveNote: { text in addQuickNote(text) },
             onRequestAccessibility: { notch.requestAccessibility() },
-            onSwitchTab: { destination in 
-                // Switch to the selected tab in the main app
-                selectedSection = destination.appSection
-                if !notch.model.isPinned {
-                    notch.collapse()
-                }
+            onSchedule: {
+                guard settings.isEnabled(.planner) else { return }
+                plannerTab = .schedule
+                selectedSection = .planner
+                notch.collapse()
+                openMainWindow()
             }
         )
         notch.setSettings(settings.notch)
@@ -6323,15 +6334,30 @@ struct SpogMacApp: App {
         case .settings:
             selectedSection = .settings
         }
-        // Only collapse if not switching tabs within the notch
-        if notch.model.activeTab != destination {
-            notch.collapse()
-            openMainWindow()
+        if destination == .planner {
+            plannerTab = .tasks
+            selectedFilter = .all
+            plannerSearch = ""
         }
+        if destination == .focus { focusTab = .focus }
+        notch.collapse()
+        openMainWindow()
+    }
+
+    private var nextClassLine: String? {
+        guard settings.isEnabled(.planner) else { return nil }
+        let minutes = SpogFormat.minutes(of: now)
+        guard let meeting = schedule.meetings(on: now).first(where: { $0.endMinutes > minutes }) else { return nil }
+        let current = meeting.startMinutes <= minutes
+        let label = current ? utilityText("Сейчас", "Now") : utilityText("Далее", "Next")
+        let time = SpogFormat.time(current ? meeting.endMinutes : meeting.startMinutes)
+        return [label, meeting.course, meeting.room, current ? utilityText("до ", "until ") + time : time]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private func syncNotchData() {
-        let summaries = priorityTasks.prefix(3).map { task in
+        guard settings.notch.isEnabled else { return }
+        let summaries = (settings.isEnabled(.planner) ? priorityTasks : []).prefix(3).map { task in
             NotchTaskSummary(
                 id: task.id,
                 title: task.title,
@@ -6339,6 +6365,8 @@ struct SpogMacApp: App {
                 due: duePhrase(for: task.dueDate, now: now, strings: strings).text
             )
         }
+        let line = nextClassLine
+        if notch.model.classLine != line { notch.model.classLine = line }
         notch.updateContent(
             language: language,
             accent: notchAccent,
@@ -6346,7 +6374,7 @@ struct SpogMacApp: App {
             focusRemainingSeconds: focusSession.remainingSeconds,
             focusTotalSeconds: focusSession.totalSeconds,
             focusPhaseTitle: focusSession.phase.displayTitle(for: language),
-            focusTaskTitle: selectedFocusTask?.title ?? strings.focusNoTask,
+            focusTaskTitle: settings.isEnabled(.planner) ? (selectedFocusTask?.title ?? strings.focusNoTask) : strings.focusNoTask,
             tasks: summaries,
             now: now,
             modules: NotchModuleAvailability(

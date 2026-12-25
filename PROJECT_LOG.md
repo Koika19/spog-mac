@@ -1,5 +1,7 @@
 # Дневник и передача контекста / Project diary and handoff
 
+**2026-12-26 · Чёлка и главная / Island and Home** — Текущая или следующая пара, адаптивная сетка, локальные вкладки и быстрые действия. Проверен diff, сборка ожидается. / Current or next class, adaptive grid, local tabs and quick actions. Diff checked, build pending.
+
 **2026-12-25 · В работе / In progress** — Главная, интерактивный прогресс семестра, навигация и общие стили обновлены в ветке `codex/spog-visual-refresh`. Требуется сборка на Mac и проверка обеих тем, узкого окна и перехода к заданиям. / Home, semester progress, sidebar and shared styles updated on the feature branch. Mac build, appearance, narrow window and task navigation checks pending.
 
 **Обновлено / Updated:** 2026-12-20  
