@@ -22,6 +22,7 @@ enum AppSection: Hashable {
     case radio
     case teachers
     case displays
+    case mirror
     case assistant
     case settings
     case guide
@@ -115,6 +116,7 @@ struct SpogMacApp: App {
     @StateObject private var radio: RadioPlayer
     @StateObject private var assistant: AssistantStore
     @StateObject private var assistantOrb = AssistantOrbController()
+    @StateObject private var mirror = MirrorController()
     @AppStorage("spog.showDailyQuote") private var showDailyQuote = true
     @State private var showStudyOverview = false
     @State private var quickNoteText = ""
@@ -450,6 +452,7 @@ struct SpogMacApp: App {
                     breathPhase = true
                     startNotch()
                     startAssistant()
+                    startMirror()
                     radio.language = language
                     radio.onSettingsChange = { updated in
                         guard settings.radio != updated else { return }
@@ -465,9 +468,13 @@ struct SpogMacApp: App {
                 }
                 .onChange(of: language) { _ in
                     syncAssistant()
+                    syncMirror()
                     radio.language = language
                 }
-                .onChange(of: accentColor) { _ in syncAssistant() }
+                .onChange(of: accentColor) { _ in
+                    syncAssistant()
+                    syncMirror()
+                }
             }
             .ignoresSafeArea()
             .preferredColorScheme(preferredScheme)
@@ -706,6 +713,11 @@ struct SpogMacApp: App {
                     openMainWindow()
                 }
                 .keyboardShortcut("j", modifiers: [.command, .option])
+                Button(utilityText("Зеркальце", "Mirror")) {
+                    selectedSection = .mirror
+                    openMainWindow()
+                }
+                .keyboardShortcut("m", modifiers: [.command, .option])
                 Divider()
                 Button(utilityText("Увеличить масштаб", "Zoom in")) {
                     if let larger = settings.appScale.larger { setAppScale(larger) }
@@ -902,6 +914,9 @@ struct SpogMacApp: App {
         }
         addSection(utilityText("Радио", "Radio"), utilityText("Онлайн-станции: учёба, работа, кодинг, отдых, бодрое", "Online stations: study, work, coding, chill, upbeat"), "dot.radiowaves.left.and.right") {
             selectedSection = .radio
+        }
+        addSection(utilityText("Зеркальце", "Mirror"), utilityText("Предпросмотр камеры только по нажатию", "Camera preview only on demand"), "camera.fill") {
+            selectedSection = .mirror
         }
         addSection(utilityText("Преподавателям", "For teachers"), utilityText("Группы и задания: сроки, баллы, черновики", "Groups and assignments: due dates, points, drafts"), "person.2.fill") {
             selectedSection = .teachers
@@ -1325,6 +1340,9 @@ struct SpogMacApp: App {
                     navButton(.assistant, title: utilityText("Помощник", "Assistant"), icon: "sparkles",
                               badge: assistant.isStreaming ? "…" : nil,
                               badgeColor: accentColor)
+                    navButton(.mirror, title: utilityText("Зеркальце", "Mirror"), icon: "camera.fill",
+                              badge: mirror.status == .running ? "●" : nil,
+                              badgeColor: .green)
 
                     sidebarSectionLabel(strings.sidebarMore)
                         .padding(.top, 14)
@@ -1622,6 +1640,8 @@ struct SpogMacApp: App {
             } else {
                 moduleDisabledView(strings.homeDisplaysDisabled)
             }
+        case .mirror:
+            MirrorSectionView(controller: mirror, accent: accentColor)
         case .assistant:
             assistantView
         case .settings:
@@ -6243,6 +6263,25 @@ struct SpogMacApp: App {
         syncAssistant()
     }
 
+    private func startMirror() {
+        syncMirror()
+    }
+
+    private func syncMirror() {
+        mirror.configure(
+            language: language,
+            accent: accentColor,
+            isMirrored: settings.mirror.isMirrored,
+            onMirrorChange: { newValue in
+                var updated = settings.mirror
+                updated.isMirrored = newValue
+                guard updated != settings.mirror else { return }
+                settings.mirror = updated
+                saveSettings()
+            }
+        )
+    }
+
     private func syncAssistant() {
         assistant.configure(
             settings: settings.assistant,
@@ -6793,6 +6832,8 @@ struct SpogMacApp: App {
             assistant.resetAll()
             assistantKeyDraft = ""
             syncAssistant()
+            mirror.resetCamera()
+            syncMirror()
             language = AppLanguage.current
             sidebarWidth = settings.layout.sidebarWidth
             sidebarPosition = settings.layout.sidebarPosition

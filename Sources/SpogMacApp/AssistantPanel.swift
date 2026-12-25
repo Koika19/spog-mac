@@ -2,6 +2,7 @@ import Foundation
 #if canImport(SwiftUI)
 import SwiftUI
 import AppKit
+import Combine
 import Security
 import SpogMacCore
 

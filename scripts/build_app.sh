@@ -67,6 +67,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <string>public.app-category.productivity</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Spog Mac shows a camera preview only after you press Start. Video is never recorded, saved, or sent anywhere. / Spog Mac показывает предпросмотр камеры только после нажатия кнопки. Видео не записывается, не сохраняется и никуда не отправляется.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSPrincipalClass</key>

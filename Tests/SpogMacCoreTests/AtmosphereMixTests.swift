@@ -133,5 +133,11 @@ final class AtmosphereMixTests: XCTestCase {
         // Old settings.json without the mirror field gets the default (mirrored).
         let legacy = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
         XCTAssertTrue(legacy.mirror.isMirrored)
+
+        // A malformed value falls back to the safe default (mirrored) instead of failing.
+        let malformedMirror = try JSONDecoder().decode(MirrorSettings.self, from: Data("{\"isMirrored\":\"yes\"}".utf8))
+        XCTAssertTrue(malformedMirror.isMirrored)
+        let malformedSettings = try JSONDecoder().decode(AppSettings.self, from: Data("{\"mirror\":{\"isMirrored\":42}}".utf8))
+        XCTAssertTrue(malformedSettings.mirror.isMirrored)
     }
 }

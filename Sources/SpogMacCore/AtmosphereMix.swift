@@ -281,6 +281,6 @@ public struct MirrorSettings: Codable, Equatable {
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.isMirrored = try container.decodeIfPresent(Bool.self, forKey: .isMirrored) ?? true
+        self.isMirrored = (try? container.decodeIfPresent(Bool.self, forKey: .isMirrored)) ?? true
     }
 }
