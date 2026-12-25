@@ -1,0 +1,33 @@
+name: Build Spog Mac preview
+
+on:
+  push:
+    branches:
+      - codex/spog-app-preview-build
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build macOS app bundle
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build app bundle
+        run: scripts/build_app.sh release
+
+      - name: Package app
+        run: ditto -c -k --sequesterRsrc --keepParent "build/Spog Mac.app" "Spog-Mac-preview.zip"
+
+      - name: Upload downloadable app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spog-Mac-preview
+          path: Spog-Mac-preview.zip
+          if-no-files-found: error
+          retention-days: 7
