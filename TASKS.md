@@ -1,5 +1,7 @@
 # Очередь задач / Agent task queue
 
+**2026-12-25 · В работе / In progress** — Главная, интерактивный прогресс семестра, навигация и общие стили обновлены в ветке `codex/spog-visual-refresh`. Требуется сборка на Mac и проверка обеих тем, узкого окна и перехода к заданиям. / Home, semester progress, sidebar and shared styles updated on the feature branch. Mac build, appearance, narrow window and task navigation checks pending.
+
 Владелец хочет простое приложение для студентов и людей, которым не хочется разбираться в технике: сначала Mac, затем — если проверка и ресурсы позволят — Windows, Linux, Android, iOS и iPadOS. Начинай с PROJECT_LOG.md, затем читай FEATURE_ROADMAP.md, SECURITY.md и AGENTS.md. Один запуск — один ограниченный результат. Не заявляй о реализованных функциях без кода и проверок.
 
 The owner wants an approachable app for students and less technical users: Mac first, then possibly Windows, Linux, Android, iOS, and iPadOS if validated and feasible. Start with the project diary, roadmap, security plan, and agent rules. One bounded deliverable per run; never claim a feature exists without code and checks.
