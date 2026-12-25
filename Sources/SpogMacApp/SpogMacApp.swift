@@ -1231,14 +1231,14 @@ struct SpogMacApp: App {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                BrandMark(tint: accentColor, size: 30)
+                BrandMark(tint: accentColor, size: 34)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Spog")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
                         .tracking(-0.1)
                         .foregroundStyle(.primary)
                     Text(strings.sidebarTagline)
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 11, weight: .regular))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -1246,7 +1246,7 @@ struct SpogMacApp: App {
             }
             .padding(.horizontal, 16)
             .padding(.top, 44)
-            .padding(.bottom, 10)
+            .padding(.bottom, 15)
 
             Button {
                 showCommandPalette = true
@@ -1261,23 +1261,17 @@ struct SpogMacApp: App {
                     Spacer(minLength: 0)
                     Text("⌘K")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 2)
+                        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 4))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.primary.opacity(0.075), Color.primary.opacity(0.035)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                )
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75)
+                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
@@ -1400,13 +1394,12 @@ struct SpogMacApp: App {
     }
 
     private func sidebarSectionLabel(_ title: String) -> some View {
-        Text(title.uppercased())
-            .font(.system(size: 9.5, weight: .bold))
-            .tracking(0.9)
-            .foregroundStyle(.secondary.opacity(0.85))
-            .padding(.horizontal, 9)
-            .padding(.top, 4)
-            .padding(.bottom, 4)
+        Text(title)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityAddTraits(.isHeader)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
     }
 
     private func navButton(
@@ -1428,48 +1421,43 @@ struct SpogMacApp: App {
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: icon)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
                     .frame(width: 18)
                     .foregroundStyle(isSelected ? accentColor : Color.secondary)
                 Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.74))
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(Color.primary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge {
                     let tone: Color = badgeColor == .red ? .red : (badgeColor == .green ? .green : accentColor)
                     Text(badge)
-                        .font(.system(size: 10, weight: .bold).monospacedDigit())
+                        .font(.system(size: 11, weight: .semibold).monospacedDigit())
                         .foregroundStyle(tone)
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
-                        .background(tone.opacity(0.16), in: Capsule())
+                        .background(tone.opacity(0.11), in: Capsule())
                 }
             }
             .padding(.horizontal, 9)
-            .padding(.vertical, 5.5)
+            .padding(.vertical, 7)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.primary.opacity(0.15), Color.primary.opacity(0.07)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75)
-                        )
-                        .shadow(color: Color.black.opacity(0.20), radius: 4, y: 1.5)
+                        .fill(accentColor.opacity(0.14))
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(accentColor)
+                                .frame(width: 3, height: 15)
+                        }
                         .matchedGeometryEffect(id: "navSelection", in: navNamespace)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(SidebarButtonStyle(isSelected: isSelected))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .focusable(false)
     }
 
@@ -1734,8 +1722,9 @@ struct SpogMacApp: App {
     private func pageHeader(_ title: String, subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(size: 30, weight: .semibold, design: .rounded))
                 .tracking(-0.6)
+                .accessibilityAddTraits(.isHeader)
                 .foregroundStyle(.primary)
             if let subtitle {
                 Text(subtitle)
@@ -2157,37 +2146,71 @@ struct SpogMacApp: App {
     }
 
     private var homeHero: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 12) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(SpogTheme.accent)
-                        .frame(width: 5, height: 5)
-                        .shadow(color: SpogTheme.accent.opacity(0.6), radius: 3)
-                    Text(shortDateLine.uppercased())
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .tracking(1.2)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(shortDateLine, systemImage: "calendar")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(accentColor)
+                    Text(greetingText)
+                        .font(.system(size: 36, weight: .semibold, design: .rounded))
+                        .tracking(-0.9)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(strings.homeSubtitle)
+                        .font(.body)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 8)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { homeQuickActions }
-                    VStack(alignment: .trailing, spacing: 6) { homeQuickActions }
+                Spacer(minLength: 0)
+                if settings.isEnabled(.planner) && !planner.tasks.isEmpty {
+                    semesterDial
                 }
             }
-            Text(greetingText)
-                .font(.system(size: 31, weight: .bold))
-                .tracking(-0.8)
-                .foregroundStyle(.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .padding(.top, 2)
-            Text(strings.homeSubtitle)
-                .font(.system(size: 14, weight: .regular))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { homeQuickActions }
+                    .fixedSize(horizontal: true, vertical: false)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)],
+                          alignment: .leading, spacing: 8) {
+                    homeQuickActions
+                }
+            }
         }
-        .padding(.bottom, 2)
+        .padding(22)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(LinearGradient(colors: [SpogTheme.cardTop(colorScheme),
+                                              accentColor.opacity(0.13)],
+                                     startPoint: .leading, endPoint: .trailing))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(accentColor.opacity(0.14), lineWidth: 1)
+                }
+        }
+    }
+
+    private var semesterDial: some View {
+        Button {
+            plannerTab = .tasks
+            selectedFilter = .all
+            selectedSection = .planner
+        } label: {
+            ZStack {
+                Circle().stroke(accentColor.opacity(0.13), lineWidth: 7)
+                Circle()
+                    .trim(from: 0, to: CGFloat(min(1, max(0, progress))))
+                    .stroke(accentColor, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(Int((progress * 100).rounded()))%")
+                    .font(.system(size: 19, weight: .semibold, design: .rounded).monospacedDigit())
+            }
+            .frame(width: 82, height: 82)
+            .padding(6)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(strings.homeStatProgress)
+        .accessibilityLabel(Text(strings.homeStatProgress))
+        .accessibilityValue(Text("\(doneCount) / \(planner.tasks.count)"))
     }
 
     @ViewBuilder

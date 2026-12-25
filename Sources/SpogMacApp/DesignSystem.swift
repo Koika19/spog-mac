@@ -8,7 +8,11 @@ import SpogMacCore
 /// highlights, generous radii and one restrained accent colour used only for
 /// interactive and semantic emphasis.
 enum SpogTheme {
-    static let accent = Color(red: 0.47, green: 0.65, blue: 1.0)
+    static let accent = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.63, green: 0.71, blue: 1, alpha: 1)
+            : NSColor(srgbRed: 0.23, green: 0.29, blue: 0.76, alpha: 1)
+    })
     static let accentDeep = Color(red: 0.29, green: 0.48, blue: 0.96)
     static let positive = Color(red: 0.30, green: 0.80, blue: 0.58)
     static let warning = Color(red: 0.99, green: 0.68, blue: 0.30)
@@ -16,19 +20,19 @@ enum SpogTheme {
 
     static func darkCanvas(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.035, green: 0.037, blue: 0.047)
-            : Color(nsColor: .windowBackgroundColor)
+            ? Color(red: 0.061, green: 0.069, blue: 0.098)
+            : Color(red: 0.949, green: 0.957, blue: 0.978)
     }
 
     static func cardTop(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.098, green: 0.102, blue: 0.118)
+            ? Color(red: 0.135, green: 0.148, blue: 0.192)
             : Color.white
     }
 
     static func cardBottom(_ scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(red: 0.068, green: 0.071, blue: 0.084)
+            ? Color(red: 0.106, green: 0.114, blue: 0.15)
             : Color(red: 0.985, green: 0.985, blue: 0.990)
     }
 }
@@ -43,47 +47,19 @@ private struct GlassCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let dark = colorScheme == .dark
-        let r = radius
-        let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return content
             .padding(padding)
             .background {
-                ZStack {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [SpogTheme.cardTop(colorScheme), SpogTheme.cardBottom(colorScheme)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    shape.fill(
-                        LinearGradient(
-                            colors: dark
-                                ? [Color.white.opacity(0.05), Color.white.opacity(0.0)]
-                                : [Color.white.opacity(0.55), Color.clear],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                }
-                .shadow(
-                    color: Color.black.opacity(dark ? (elevated ? 0.38 : 0.18) : (elevated ? 0.09 : 0.04)),
-                    radius: elevated ? 16 : 6,
-                    x: 0,
-                    y: elevated ? 7 : 2
-                )
+                shape.fill(LinearGradient(
+                    colors: [SpogTheme.cardTop(colorScheme), SpogTheme.cardBottom(colorScheme)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing
+                ))
+                .shadow(color: Color.black.opacity(dark ? 0.18 : 0.055), radius: elevated ? 10 : 3, y: elevated ? 4 : 1)
             }
             .overlay {
-                shape.strokeBorder(
-                    LinearGradient(
-                        colors: dark
-                            ? [Color.white.opacity(0.17), Color.white.opacity(0.045)]
-                            : [Color.black.opacity(0.09), Color.black.opacity(0.035)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.75
-                )
+                shape.strokeBorder(Color.primary.opacity(dark ? 0.105 : 0.075), lineWidth: 0.8)
+                    .allowsHitTesting(false)
             }
     }
 }
@@ -230,23 +206,16 @@ private struct PillButtonBody<Label: View>: View {
     }
 
     private func primaryFill(dark: Bool) -> LinearGradient {
-        if dark {
-            return LinearGradient(
-                colors: [Color.white, Color.white.opacity(0.84)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        return LinearGradient(
-            colors: [Color.black.opacity(0.92), Color.black.opacity(0.78)],
-            startPoint: .top,
-            endPoint: .bottom
+        LinearGradient(
+            colors: [Color(red: 0.31, green: 0.38, blue: 0.88),
+                     Color(red: 0.22, green: 0.25, blue: 0.73)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
         )
     }
 
     private func primaryForeground(dark: Bool) -> Color {
         kind == .primary
-            ? (dark ? Color.black.opacity(0.88) : Color.white)
+            ? Color.white
             : Color.primary.opacity(0.92)
     }
 }
@@ -438,9 +407,9 @@ struct StatTile: View {
                         .foregroundStyle(tint)
                 }
                 .frame(width: 24, height: 24)
-                Text(title.uppercased())
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(0.7)
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .tracking(0.1)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
@@ -462,7 +431,7 @@ struct StatTile: View {
                                         endPoint: .trailing
                                     )
                                 )
-                                .frame(width: max(6, geometry.size.width * min(max(progress, 0), 1)))
+                                .frame(width: max(0, geometry.size.width * min(max(progress, 0), 1)))
                         }
                     }
                     .frame(height: 4)
@@ -596,34 +565,13 @@ struct SidebarCanvas: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        if colorScheme == .dark {
-            ZStack {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.078, green: 0.082, blue: 0.098),
-                        Color(red: 0.050, green: 0.053, blue: 0.064),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                LinearGradient(
-                    colors: [Color.white.opacity(0.035), Color.clear],
-                    startPoint: .topLeading,
-                    endPoint: .center
-                )
-            }
-            .ignoresSafeArea()
-        } else {
-            ZStack {
-                Color(nsColor: .controlBackgroundColor)
-                LinearGradient(
-                    colors: [Color.white.opacity(0.55), Color.clear],
-                    startPoint: .top,
-                    endPoint: .center
-                )
-            }
-            .ignoresSafeArea()
-        }
+        LinearGradient(
+            colors: colorScheme == .dark
+                ? [Color(red: 0.112, green: 0.128, blue: 0.19), Color(red: 0.074, green: 0.08, blue: 0.118)]
+                : [Color(red: 0.89, green: 0.915, blue: 0.974), Color(red: 0.937, green: 0.943, blue: 0.963)],
+            startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+        .ignoresSafeArea()
     }
 }
 

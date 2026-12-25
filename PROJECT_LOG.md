@@ -1,5 +1,7 @@
 # Дневник и передача контекста / Project diary and handoff
 
+**2026-12-25 · В работе / In progress** — Главная, интерактивный прогресс семестра, навигация и общие стили обновлены в ветке `codex/spog-visual-refresh`. Требуется сборка на Mac и проверка обеих тем, узкого окна и перехода к заданиям. / Home, semester progress, sidebar and shared styles updated on the feature branch. Mac build, appearance, narrow window and task navigation checks pending.
+
 **Обновлено / Updated:** 2026-12-20  
 **Проект / Project:** Spog Mac — `Koika19/spog-mac`  
 **Для следующего чата / For the next chat:** начни с этого файла, затем прочитай [AGENTS.md](AGENTS.md), [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md), [FEATURE_ROADMAP.md](FEATURE_ROADMAP.md), [MARKET_RESEARCH.md](MARKET_RESEARCH.md) и [TASKS.md](TASKS.md). Не считай пожелания или незапущенные проверки готовой работой.
