@@ -118,6 +118,38 @@ final class NotchTests: XCTestCase {
         XCTAssertEqual(small.height, 204, accuracy: 0.001)
     }
 
+    func testExpandedPanelWidthAdaptsToMeasuredNotch() {
+        let builtIn = CGRect(x: 353, y: -832, width: 1280, height: 832)
+        let measured = CGSize(width: 156, height: 28)
+        let panel = NotchGeometry.panelRect(in: builtIn, expanded: true, notchSize: measured)
+        XCTAssertEqual(panel.width, 300, accuracy: 0.001)
+        XCTAssertEqual(panel.height, 204, accuracy: 0.001)
+        XCTAssertEqual(panel.midX, builtIn.midX, accuracy: 0.001)
+        XCTAssertEqual(panel.maxY, builtIn.maxY, accuracy: 0.001)
+
+        let widerNotch = NotchGeometry.panelRect(in: builtIn, expanded: true, notchSize: CGSize(width: 190, height: 32))
+        XCTAssertEqual(widerNotch.width, 334, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(widerNotch.width, NotchGeometry.maxExpandedWidth)
+
+        let hugeNotch = NotchGeometry.panelRect(in: builtIn, expanded: true, notchSize: CGSize(width: 400, height: 32))
+        XCTAssertEqual(hugeNotch.width, NotchGeometry.maxExpandedWidth, accuracy: 0.001)
+
+        let narrow = CGRect(x: 0, y: 0, width: 300, height: 500)
+        let small = NotchGeometry.panelRect(in: narrow, expanded: true, notchSize: measured)
+        XCTAssertLessThanOrEqual(small.width, narrow.width)
+        XCTAssertGreaterThanOrEqual(small.minX, narrow.minX)
+        XCTAssertLessThanOrEqual(small.maxX, narrow.maxX)
+    }
+
+    func testHeaderKeepsClockAndButtonsClearOfNotch() {
+        // Built-in 13" display measured 2026-12-26: 156 pt cutout, 300 pt panel.
+        XCTAssertEqual(NotchGeometry.headerEarWidth(panelWidth: 300, notchWidth: 156), 72, accuracy: 0.001)
+        // The time needs less than the left ear; two 20 pt buttons plus spacing fit the right.
+        XCTAssertGreaterThanOrEqual(72, 56)
+        XCTAssertEqual(NotchGeometry.headerEarWidth(panelWidth: 200, notchWidth: 156), 22, accuracy: 0.001)
+        XCTAssertEqual(NotchGeometry.headerEarWidth(panelWidth: 120, notchWidth: 156), 0, accuracy: 0.001)
+    }
+
     func testCollapsedPillMatchesMeasuredNotch() {
         let notch = CGSize(width: 200, height: 32)
         let rect = NotchGeometry.collapsedPillRect(in: screen, notchSize: notch)

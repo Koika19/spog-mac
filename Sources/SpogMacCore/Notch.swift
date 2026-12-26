@@ -120,6 +120,7 @@ public struct NotchSettings: Codable, Equatable {
 public enum NotchGeometry {
     public static let expandedHeight: CGFloat = 204
     public static let collapsedHeight: CGFloat = 30
+    public static let minExpandedWidth: CGFloat = 280
     public static let maxExpandedWidth: CGFloat = 360
     /// Fallback collapsed pill for screens without a hardware notch.
     public static let fallbackPillWidth: CGFloat = 190
@@ -173,15 +174,42 @@ public enum NotchGeometry {
         hoveredTrigger(point: point, in: screen, triggers: triggers) != nil
     }
 
+    /// Expanded panel width for a measured hardware notch. A wider cutout gets a
+    /// proportionally wider panel, while narrow cutouts keep the panel close to
+    /// the notch so it does not cover the menu-bar items on either side.
+    public static func expandedWidth(for notchSize: CGSize?, screenWidth: CGFloat) -> CGFloat {
+        let safeWidth = max(screenWidth, 1)
+        let target: CGFloat
+        if let notchSize, notchSize.width > 40 {
+            target = max(notchSize.width + 144, minExpandedWidth)
+        } else {
+            target = maxExpandedWidth
+        }
+        let capped = min(target, maxExpandedWidth)
+        let available = max(minExpandedWidth, safeWidth - 32)
+        return min(capped, available, safeWidth)
+    }
+
+    /// Width of each usable area beside the hardware notch inside the header.
+    /// Content rendered under the cutout is hidden by the camera housing, so
+    /// the notch header places its clock and buttons only in these ears.
+    public static func headerEarWidth(panelWidth: CGFloat, notchWidth: CGFloat) -> CGFloat {
+        let safePanel = max(panelWidth, 0)
+        let cutout = min(max(notchWidth, 0), safePanel)
+        return max((safePanel - cutout) / 2, 0)
+    }
+
     /// Panel frame attached to the top edge of the screen, horizontally centred.
     /// Never extends past the screen edges, even on tiny or odd displays.
-    public static func panelRect(in screen: CGRect, expanded: Bool) -> CGRect {
+    /// Pass the measured notch size on notched Macs so the expanded panel fits
+    /// the hardware cutout instead of covering the whole centre of the menu bar.
+    public static func panelRect(in screen: CGRect, expanded: Bool, notchSize: CGSize? = nil) -> CGRect {
         let safeWidth = max(screen.width, 1)
         let safeHeight = max(screen.height, 1)
         let width: CGFloat
         let height: CGFloat
         if expanded {
-            width = min(maxExpandedWidth, max(280, safeWidth - 32), safeWidth)
+            width = expandedWidth(for: notchSize, screenWidth: safeWidth)
             height = min(expandedHeight, max(180, safeHeight - 40), safeHeight)
         } else {
             width = min(220, max(120, safeWidth - 20), safeWidth)

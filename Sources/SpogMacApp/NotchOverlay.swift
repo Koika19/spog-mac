@@ -353,11 +353,12 @@ final class NotchController: ObservableObject {
 
     private func movePanel(to target: NSScreen) {
         guard let panel else { return }
-        let expanded = NotchGeometry.panelRect(in: target.frame, expanded: true)
+        let measuredNotch = notchSize(for: target)
+        let expanded = NotchGeometry.panelRect(in: target.frame, expanded: true, notchSize: measuredNotch)
         if panel.frame != expanded {
             panel.setFrame(expanded, display: true)
         }
-        if let size = notchSize(for: target) {
+        if let size = measuredNotch {
             if model.notchSize != size { model.notchSize = size }
             if !model.hasNotch { model.hasNotch = true }
         } else {
@@ -372,7 +373,8 @@ final class NotchController: ObservableObject {
         let home = NSScreen.screens.first { notchSize(for: $0) != nil }
             ?? NSScreen.main
             ?? NSScreen.screens.first
-        let initial = home.map { NotchGeometry.panelRect(in: $0.frame, expanded: true) }
+        let homeNotch = home.flatMap { notchSize(for: $0) }
+        let initial = home.map { NotchGeometry.panelRect(in: $0.frame, expanded: true, notchSize: homeNotch) }
             ?? CGRect(x: 0, y: 0, width: NotchGeometry.maxExpandedWidth, height: NotchGeometry.expandedHeight)
         let panel = NotchPanel(
             contentRect: initial,
@@ -775,8 +777,7 @@ struct NotchIslandView: View {
                     .animation(geometryAnimation, value: expanded)
 
                 VStack(spacing: 0) {
-                    header
-                        .padding(.horizontal, 14)
+                    header(width: proxy.size.width)
                         .frame(height: max(30, model.notchSize.height))
 
                     tabBar
@@ -922,21 +923,53 @@ struct NotchIslandView: View {
         .help(title)
     }
 
-    private var header: some View {
-        HStack(spacing: 6) {
-            Text(dateText)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.55))
-            Text(clockText)
-                .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white)
-            Spacer(minLength: 6)
-            iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
-                model.isPinned.toggle()
+    @ViewBuilder
+    private func header(width: CGFloat) -> some View {
+        if model.hasNotch, model.isExpanded {
+            // Keep the header inside the two usable "ears" beside the hardware
+            // cutout: macOS renders no pixels under the camera housing, so text
+            // centred in the top band would be hidden by the notch itself.
+            let notchWidth = min(model.notchSize.width, width)
+            let earWidth = NotchGeometry.headerEarWidth(panelWidth: width, notchWidth: model.notchSize.width)
+            HStack(spacing: 0) {
+                Text(clockText)
+                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.leading, 10)
+                    .frame(width: earWidth, alignment: .leading)
+                    .accessibilityLabel("\(dateText) \(clockText)")
+                Spacer(minLength: 0)
+                    .frame(width: notchWidth)
+                HStack(spacing: 4) {
+                    iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
+                        model.isPinned.toggle()
+                    }
+                    iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
+                        model.onCollapse()
+                    }
+                }
+                .padding(.trailing, 8)
+                .frame(width: earWidth, alignment: .trailing)
             }
-            iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
-                model.onCollapse()
+        } else {
+            HStack(spacing: 6) {
+                Text(dateText)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+                Text(clockText)
+                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.white)
+                Spacer(minLength: 6)
+                iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
+                    model.isPinned.toggle()
+                }
+                iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
+                    model.onCollapse()
+                }
             }
+            .padding(.horizontal, 14)
         }
     }
 
