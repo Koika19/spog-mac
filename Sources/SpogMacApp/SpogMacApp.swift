@@ -1900,7 +1900,7 @@ struct SpogMacApp: App {
             guard row.count > 1 else { return [row] }
             let units = row.reduce(0) { $0 + $1.widthWeight }
             let unitWidth = (width - 16 * CGFloat(row.count - 1)) / CGFloat(units)
-            if unitWidth >= 240 { return [row] }
+            if unitWidth >= 210 { return [row] }
             if row.count == 3 && width >= 496 {
                 return [Array(row.prefix(2)), Array(row.suffix(1))]
             }
@@ -2270,10 +2270,10 @@ struct SpogMacApp: App {
         let todayCount = planner.tasks(on: now).count
         let weekCount = priorityTasks.count
         let overdue = overdueCount
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], alignment: .leading, spacing: 14) {
+        return HStack(spacing: 0) {
             StatTile(
                 icon: "sun.max.fill",
-                tint: SpogTheme.accent,
+                tint: accentColor,
                 title: strings.homeStatToday,
                 value: "\(todayCount)",
                 subtitle: strings.homeStatTodaySub,
@@ -2283,9 +2283,10 @@ struct SpogMacApp: App {
                     selectedSection = .planner
                 }
             )
+            statDivider
             StatTile(
                 icon: "exclamationmark.triangle.fill",
-                tint: overdue > 0 ? .red : .green,
+                tint: overdue > 0 ? .red : .secondary,
                 title: strings.homeStatOverdue,
                 value: "\(overdue)",
                 subtitle: overdue > 0 ? strings.homeStatOverdueSub : strings.homeStatOverdueClear,
@@ -2295,9 +2296,10 @@ struct SpogMacApp: App {
                     selectedSection = .planner
                 }
             )
+            statDivider
             StatTile(
                 icon: "calendar",
-                tint: SpogTheme.accent,
+                tint: accentColor,
                 title: strings.homeStatWeek,
                 value: "\(weekCount)",
                 subtitle: strings.homeStatWeekSub,
@@ -2307,6 +2309,7 @@ struct SpogMacApp: App {
                     selectedSection = .planner
                 }
             )
+            statDivider
             StatTile(
                 icon: "chart.line.uptrend.xyaxis",
                 tint: SpogTheme.positive,
@@ -2321,6 +2324,14 @@ struct SpogMacApp: App {
                 }
             )
         }
+        .glassCard(padding: 4, radius: 16)
+    }
+
+    private var statDivider: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(0.07))
+            .frame(width: 1, height: 54)
+            .allowsHitTesting(false)
     }
 
     private var todayEntries: [TodayEntry] {
@@ -2368,10 +2379,12 @@ struct SpogMacApp: App {
         let entries = todayEntries
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                IconTile(systemImage: "sun.max.fill", tint: .orange, size: 30, cornerRadius: 9)
+                Image(systemName: "sun.max.fill")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(accentColor)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(strings.homeToday)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14.5, weight: .semibold))
                     Text(shortDateLine)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.secondary)
@@ -2564,10 +2577,12 @@ struct SpogMacApp: App {
     }
 
     private func moduleCardHeader(_ title: String, icon: String, tint: Color) -> some View {
-        HStack(spacing: 10) {
-            IconTile(systemImage: icon, tint: tint, size: 32, cornerRadius: 9)
+        HStack(spacing: 7) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(tint)
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 14.5, weight: .semibold))
             Spacer()
         }
     }
@@ -2692,7 +2707,7 @@ struct SpogMacApp: App {
 
     private var notesSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            moduleCardHeader(strings.moduleNotes, icon: "note.text", tint: Color(red: 0.72, green: 0.56, blue: 1.0))
+            moduleCardHeader(strings.moduleNotes, icon: "note.text", tint: SpogTheme.accent)
             if notes.notes.isEmpty {
                 Text(strings.homeNoNotes)
                     .font(.system(size: 12.5, weight: .medium))
@@ -2732,7 +2747,7 @@ struct SpogMacApp: App {
 
     private var materialsSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            moduleCardHeader(strings.moduleMaterials, icon: "folder.fill", tint: SpogTheme.warning)
+            moduleCardHeader(strings.moduleMaterials, icon: "folder.fill", tint: SpogTheme.accent)
             Text(strings.homeMaterialsSummary(materials.folders.count))
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.secondary)

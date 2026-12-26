@@ -388,61 +388,54 @@ struct StatTile: View {
     var action: (() -> Void)?
 
     var body: some View {
-        let body = VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(tint.opacity(0.16))
-                    Image(systemName: icon)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(tint)
-                }
-                .frame(width: 24, height: 24)
+        let content = VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(tint)
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
-                    .tracking(0.1)
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
             Text(value)
-                .font(.system(size: 29, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.system(size: 25, weight: .semibold, design: .rounded).monospacedDigit())
                 .tracking(-0.5)
                 .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Group {
                 if let progress {
                     GeometryReader { geometry in
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.primary.opacity(0.08))
                             Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [tint, tint.opacity(0.72)],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                )
+                                .fill(tint)
                                 .frame(width: max(0, geometry.size.width * min(max(progress, 0), 1)))
                         }
                     }
-                    .frame(height: 4)
+                    .frame(height: 3)
                 } else {
-                    Color.clear.frame(height: 4)
+                    Color.clear.frame(height: 3)
                 }
             }
             Text(subtitle)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .glassCard(padding: 14, radius: 14)
+        .contentShape(Rectangle())
 
         if let action {
-            Button(action: action) { body }
-                .buttonStyle(PressScaleButtonStyle(scale: 0.985))
+            Button(action: action) { content }
+                .buttonStyle(.plain)
         } else {
-            body
+            content
         }
     }
 }
