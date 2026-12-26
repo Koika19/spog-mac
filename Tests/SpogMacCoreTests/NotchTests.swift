@@ -123,9 +123,14 @@ final class NotchTests: XCTestCase {
         let measured = CGSize(width: 156, height: 28)
         let panel = NotchGeometry.panelRect(in: builtIn, expanded: true, notchSize: measured)
         XCTAssertEqual(panel.width, 300, accuracy: 0.001)
-        XCTAssertEqual(panel.height, 204, accuracy: 0.001)
+        XCTAssertEqual(panel.height, 232, accuracy: 0.001)
         XCTAssertEqual(panel.midX, builtIn.midX, accuracy: 0.001)
         XCTAssertEqual(panel.maxY, builtIn.maxY, accuracy: 0.001)
+        XCTAssertEqual(NotchGeometry.expandedTopInset(for: measured), 28, accuracy: 0.001)
+        XCTAssertEqual(NotchGeometry.expandedTopInset(for: nil), 0, accuracy: 0.001)
+        let external = NotchGeometry.panelRect(in: builtIn, expanded: true, notchSize: nil)
+        XCTAssertEqual(external.width, 360, accuracy: 0.001)
+        XCTAssertEqual(external.height, 204, accuracy: 0.001)
 
         let widerNotch = NotchGeometry.panelRect(in: builtIn, expanded: true, notchSize: CGSize(width: 190, height: 32))
         XCTAssertEqual(widerNotch.width, 334, accuracy: 0.001)
@@ -141,13 +146,16 @@ final class NotchTests: XCTestCase {
         XCTAssertLessThanOrEqual(small.maxX, narrow.maxX)
     }
 
-    func testHeaderKeepsClockAndButtonsClearOfNotch() {
-        // Built-in 13" display measured 2026-12-26: 156 pt cutout, 300 pt panel.
-        XCTAssertEqual(NotchGeometry.headerEarWidth(panelWidth: 300, notchWidth: 156), 72, accuracy: 0.001)
-        // The time needs less than the left ear; two 20 pt buttons plus spacing fit the right.
-        XCTAssertGreaterThanOrEqual(72, 56)
-        XCTAssertEqual(NotchGeometry.headerEarWidth(panelWidth: 200, notchWidth: 156), 22, accuracy: 0.001)
-        XCTAssertEqual(NotchGeometry.headerEarWidth(panelWidth: 120, notchWidth: 156), 0, accuracy: 0.001)
+    func testNotchedBodyStartsBelowMenuBar() {
+        // Built-in display measured 2026-12-26: 156×28 pt cutout, 300 pt body.
+        // The expanded panel adds the cutout height so its content sits below
+        // the menu bar and never under the camera housing.
+        let notch = CGSize(width: 156, height: 28)
+        XCTAssertEqual(NotchGeometry.expandedTopInset(for: notch), 28, accuracy: 0.001)
+        let bodyHeight = NotchGeometry.expandedHeight
+        XCTAssertEqual(bodyHeight, 204, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(NotchGeometry.expandedWidth(for: notch, screenWidth: 1280), 300)
+        XCTAssertEqual(NotchGeometry.expandedWidth(for: notch, screenWidth: 1280), 300, accuracy: 0.001)
     }
 
     func testCollapsedPillMatchesMeasuredNotch() {

@@ -174,6 +174,20 @@ private final class NotchEventTapContext: @unchecked Sendable {
     }
 }
 
+/// Hosting view that lets clicks through transparent areas above the expanded
+/// body on notched Macs, so the menu bar next to the cutout stays usable.
+final class NotchHostingView: NSHostingView<NotchIslandView> {
+    var acceptsPoint: ((CGPoint, CGSize) -> Bool)?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        if let acceptsPoint {
+            let local = convert(point, from: superview)
+            if !acceptsPoint(local, bounds.size) { return nil }
+        }
+        return super.hitTest(point)
+    }
+}
+
 /// Owns the floating notch-style panel and global trigger monitoring.
 @MainActor
 final class NotchController: ObservableObject {
@@ -184,7 +198,7 @@ final class NotchController: ObservableObject {
 
     private var settings = NotchSettings()
     private var panel: NotchPanel?
-    private var hostView: NSHostingView<NotchIslandView>?
+    private var hostView: NotchHostingView?
     private var pollTimer: Timer?
     private var expandWorkItem: DispatchWorkItem?
     private var hideWorkItem: DispatchWorkItem?
@@ -398,8 +412,18 @@ final class NotchController: ObservableObject {
             self?.collapse()
         }
 
-        let host = NSHostingView(rootView: NotchIslandView(model: model))
+        let host = NotchHostingView(rootView: NotchIslandView(model: model))
         host.autoresizingMask = [.width, .height]
+        host.acceptsPoint = { [weak model] point, size in
+            guard let model, model.isExpanded, model.hasNotch else { return true }
+            let inset = min(model.notchSize.height, size.height)
+            let yFromTop = size.height - point.y
+            if yFromTop <= inset {
+                let neckWidth = min(model.notchSize.width, size.width)
+                return abs(point.x - size.width / 2) <= neckWidth / 2
+            }
+            return true
+        }
         panel.contentView = host
         self.hostView = host
         self.panel = panel
@@ -780,18 +804,42 @@ struct NotchIslandView: View {
                 // Pure black backdrop flush with the top edge. On notched Macs
                 // the collapsed pill is exactly the hardware notch size, so it
                 // is invisible until it morphs down into the island.
-                NotchIslandShape(bottomRadius: expanded ? 20 : min(8, pillHeight / 2))
-                    .fill(Color.black)
-                    .frame(
-                        width: expanded ? proxy.size.width : pillWidth,
-                        height: expanded ? proxy.size.height : pillHeight
-                    )
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .opacity(expanded || model.hasNotch ? 1 : 0)
-                    .animation(geometryAnimation, value: expanded)
+                if model.hasNotch {
+                    let topInset = min(model.notchSize.height, proxy.size.height)
+                    // Narrow neck exactly behind the hardware cutout; the body
+                    // widens below the menu bar so menu items stay visible.
+                    Rectangle()
+                        .fill(Color.black)
+                        .frame(width: pillWidth, height: topInset)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                    NotchIslandShape(bottomRadius: expanded ? 20 : min(8, topInset / 2))
+                        .fill(Color.black)
+                        .frame(
+                            width: expanded ? proxy.size.width : pillWidth,
+                            height: expanded ? max(proxy.size.height - topInset, 0) : 0
+                        )
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .offset(y: topInset)
+                        .animation(geometryAnimation, value: expanded)
+                } else {
+                    NotchIslandShape(bottomRadius: expanded ? 20 : min(8, pillHeight / 2))
+                        .fill(Color.black)
+                        .frame(
+                            width: expanded ? proxy.size.width : pillWidth,
+                            height: expanded ? proxy.size.height : pillHeight
+                        )
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .opacity(expanded ? 1 : 0)
+                        .animation(geometryAnimation, value: expanded)
+                }
 
                 VStack(spacing: 0) {
-                    header(width: proxy.size.width)
+                    if model.hasNotch {
+                        Color.clear
+                            .frame(height: min(model.notchSize.height, proxy.size.height))
+                    }
+                    header
+                        .padding(.horizontal, 14)
                         .frame(height: max(30, model.notchSize.height))
 
                     tabBar
@@ -938,53 +986,21 @@ struct NotchIslandView: View {
         .help(title)
     }
 
-    @ViewBuilder
-    private func header(width: CGFloat) -> some View {
-        if model.hasNotch, model.isExpanded {
-            // Keep the header inside the two usable "ears" beside the hardware
-            // cutout: macOS renders no pixels under the camera housing, so text
-            // centred in the top band would be hidden by the notch itself.
-            let notchWidth = min(model.notchSize.width, width)
-            let earWidth = NotchGeometry.headerEarWidth(panelWidth: width, notchWidth: model.notchSize.width)
-            HStack(spacing: 0) {
-                Text(clockText)
-                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.leading, 10)
-                    .frame(width: earWidth, alignment: .leading)
-                    .accessibilityLabel("\(dateText) \(clockText)")
-                Spacer(minLength: 0)
-                    .frame(width: notchWidth)
-                HStack(spacing: 4) {
-                    iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
-                        model.isPinned.toggle()
-                    }
-                    iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
-                        model.onCollapse()
-                    }
-                }
-                .padding(.trailing, 8)
-                .frame(width: earWidth, alignment: .trailing)
+    private var header: some View {
+        HStack(spacing: 6) {
+            Text(dateText)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
+            Text(clockText)
+                .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
+                .foregroundStyle(.white)
+            Spacer(minLength: 6)
+            iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
+                model.isPinned.toggle()
             }
-        } else {
-            HStack(spacing: 6) {
-                Text(dateText)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                Text(clockText)
-                    .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                Spacer(minLength: 6)
-                iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
-                    model.isPinned.toggle()
-                }
-                iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
-                    model.onCollapse()
-                }
+            iconButton("xmark", help: tr("Закрыть", "Close"), active: false) {
+                model.onCollapse()
             }
-            .padding(.horizontal, 14)
         }
     }
 

@@ -190,13 +190,12 @@ public enum NotchGeometry {
         return min(capped, available, safeWidth)
     }
 
-    /// Width of each usable area beside the hardware notch inside the header.
-    /// Content rendered under the cutout is hidden by the camera housing, so
-    /// the notch header places its clock and buttons only in these ears.
-    public static func headerEarWidth(panelWidth: CGFloat, notchWidth: CGFloat) -> CGFloat {
-        let safePanel = max(panelWidth, 0)
-        let cutout = min(max(notchWidth, 0), safePanel)
-        return max((safePanel - cutout) / 2, 0)
+    /// Height of the transparent/notch-only strip above the expanded panel body
+    /// on notched Macs. The body starts below the menu bar so menu items left
+    /// and right of the cutout are not covered while the panel is open.
+    public static func expandedTopInset(for notchSize: CGSize?) -> CGFloat {
+        guard let notchSize, notchSize.height > 0 else { return 0 }
+        return notchSize.height
     }
 
     /// Panel frame attached to the top edge of the screen, horizontally centred.
@@ -210,7 +209,8 @@ public enum NotchGeometry {
         let height: CGFloat
         if expanded {
             width = expandedWidth(for: notchSize, screenWidth: safeWidth)
-            height = min(expandedHeight, max(180, safeHeight - 40), safeHeight)
+            let inset = expandedTopInset(for: notchSize)
+            height = min(expandedHeight + inset, max(180, safeHeight - 40), safeHeight)
         } else {
             width = min(220, max(120, safeWidth - 20), safeWidth)
             height = min(collapsedHeight, safeHeight)
