@@ -677,6 +677,20 @@ final class NotchController: ObservableObject {
 
 // MARK: - SwiftUI island
 
+/// The notch uses custom capsule controls; the system keyboard focus ring
+/// around them looks like a stray blue outline on the black panel. Keyboard
+/// shortcuts and pointer interaction stay available, only the ring is hidden.
+private struct NotchFocusEffectDisabled: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if #available(macOS 14.0, *) {
+            content.focusEffectDisabled()
+        } else {
+            content
+        }
+    }
+}
+
 private struct NotchIslandShape: Shape {
     var bottomRadius: CGFloat = 24
 
@@ -802,6 +816,7 @@ struct NotchIslandView: View {
         }
         .environment(\.colorScheme, .dark)
         .tint(model.accent)
+        .modifier(NotchFocusEffectDisabled())
         .onChange(of: model.isExpanded) { expanded in
             if !expanded {
                 noteSaved = false
