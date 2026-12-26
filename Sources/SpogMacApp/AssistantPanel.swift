@@ -573,7 +573,7 @@ struct AssistantPanel: View {
                     .font(.system(size: 17, weight: .bold))
                 HStack(spacing: 6) {
                     Circle()
-                        .fill(store.isStreaming ? accent : (store.errorMessage == nil ? Color.secondary : Color.red))
+                        .fill(store.isStreaming ? accent : (store.errorMessage == nil ? Color.secondary : SpogTheme.danger))
                         .frame(width: 6, height: 6)
                     Text(subtitle)
                         .font(.system(size: 11.5, weight: .medium))
@@ -802,7 +802,7 @@ struct AssistantPanel: View {
                 HStack(spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(SpogTheme.danger)
                     Text(error)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.primary.opacity(0.85))
@@ -817,11 +817,11 @@ struct AssistantPanel: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
-                .background(Color.red.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(SpogTheme.danger.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             } else if let status = store.statusMessage {
                 Text(status)
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(store.statusIsError ? Color.red : Color.secondary)
+                    .foregroundStyle(store.statusIsError ? SpogTheme.danger : Color.secondary)
                     .lineLimit(2)
             }
 

@@ -764,7 +764,7 @@ struct NotchIslandView: View {
                 // Pure black backdrop flush with the top edge. On notched Macs
                 // the collapsed pill is exactly the hardware notch size, so it
                 // is invisible until it morphs down into the island.
-                NotchIslandShape(bottomRadius: expanded ? 26 : min(10, pillHeight / 2))
+                NotchIslandShape(bottomRadius: expanded ? 20 : min(8, pillHeight / 2))
                     .fill(Color.black)
                     .frame(
                         width: expanded ? proxy.size.width : pillWidth,
@@ -776,22 +776,18 @@ struct NotchIslandView: View {
 
                 VStack(spacing: 0) {
                     header
-                        .padding(.horizontal, 16)
-                        .frame(height: max(36, model.notchSize.height))
-                    
-                    // Tab bar
+                        .padding(.horizontal, 14)
+                        .frame(height: max(30, model.notchSize.height))
+
                     tabBar
                         .padding(.horizontal, 8)
-                        .padding(.top, 6)
-                        .padding(.bottom, 6)
-                    
-                    // Content area
+                        .padding(.top, 2)
+                        .padding(.bottom, 4)
+
                     if expanded {
-                        VStack(spacing: 8) {
-                            tabContent
-                                .padding(.horizontal, 16)
-                                .padding(.bottom, 12)
-                        }
+                        tabContent
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 8)
                     }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
@@ -828,7 +824,7 @@ struct NotchIslandView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
             ForEach(model.modules.tabs, id: \.self) { item in
                 let selected = item == model.activeTab
                 let title = tr(item.titleKey, item.titleKeyEn)
@@ -839,30 +835,33 @@ struct NotchIslandView: View {
                         model.activeTab = item
                     }
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: item.icon)
+                            .font(.system(size: 11, weight: .semibold))
                         if selected { Text(title).lineLimit(1) }
                     }
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.76))
-                    .padding(.horizontal, selected ? 12 : 0)
-                    .frame(minWidth: 30, maxWidth: selected ? nil : .infinity, minHeight: 32)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(selected ? Color.black : Color.white.opacity(0.68))
+                    .padding(.horizontal, selected ? 10 : 0)
+                    .frame(minWidth: 28, maxWidth: selected ? nil : .infinity, minHeight: 28)
+                    .fixedSize(horizontal: selected, vertical: false)
                     .background(selected ? Color.white : Color.clear, in: Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .layoutPriority(selected ? 1 : 0)
                 .help(title)
                 .accessibilityLabel(title)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4)
-        .background(Color.white.opacity(0.08), in: Capsule())
+        .padding(3)
+        .background(Color.white.opacity(0.07), in: Capsule())
     }
 
     private var tabContent: some View {
         ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 switch model.activeTab {
                 case .home:
                     if model.modules.focus { focusRow }
@@ -881,7 +880,7 @@ struct NotchIslandView: View {
                     shortcut("calendar", model.classLine ?? tr("Расписание", "Schedule"), action: model.onSchedule)
                 case .focus:
                     focusRow
-                    ProgressView(value: focusProgress).tint(.mint)
+                    ProgressView(value: focusProgress).tint(model.accent)
                     shortcut("timer", tr("Настроить сеанс", "Session options")) { model.onOpen(.focus) }
                 case .notes:
                     noteRow
@@ -897,34 +896,39 @@ struct NotchIslandView: View {
                     if model.accessibilityNeeded { accessibilityNotice }
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 2)
         }
     }
 
     private func shortcut(_ icon: String, _ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).foregroundStyle(Color.cyan)
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(model.accent)
                 Text(title).lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.32))
             }
-            .font(.system(size: 13, weight: .medium))
-            .padding(.horizontal, 12)
-            .frame(height: 38)
-            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+            .font(.system(size: 12.5, weight: .medium))
+            .foregroundStyle(Color.white.opacity(0.92))
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
         .buttonStyle(.plain)
         .help(title)
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Text(dateText)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(.white.opacity(0.6))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.55))
             Text(clockText)
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                .font(.system(size: 12.5, weight: .semibold).monospacedDigit())
                 .foregroundStyle(.white)
             Spacer(minLength: 6)
             iconButton("pin\(model.isPinned ? ".fill" : "")", help: model.isPinned ? tr("Открепить", "Unpin") : tr("Закрепить", "Pin"), active: model.isPinned) {
@@ -939,9 +943,9 @@ struct NotchIslandView: View {
     private func iconButton(_ systemName: String, help: String, active: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(active ? model.accent : Color.white.opacity(0.6))
-                .frame(width: 22, height: 22)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(active ? model.accent : Color.white.opacity(0.55))
+                .frame(width: 20, height: 20)
                 .background(Color.white.opacity(0.07), in: Circle())
                 .contentShape(Circle())
         }
@@ -951,7 +955,7 @@ struct NotchIslandView: View {
     }
 
     private var focusRow: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button {
                 model.onToggleFocus()
             } label: {
@@ -964,10 +968,10 @@ struct NotchIslandView: View {
                         .rotationEffect(.degrees(-90))
                         .animation(reduceMotion ? nil : .linear(duration: 0.25), value: focusProgress)
                     Image(systemName: model.focusRunning ? "pause.fill" : "play.fill")
-                        .font(.system(size: 10, weight: .bold))
+                        .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(.white)
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 30, height: 30)
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
@@ -976,34 +980,34 @@ struct NotchIslandView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.focusPhaseTitle.isEmpty ? tr("Фокус", "Focus") : model.focusPhaseTitle)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.white)
                 Text(model.focusTaskTitle.isEmpty ? tr("Без задачи", "No task selected") : model.focusTaskTitle)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.5))
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
             Text(focusTimeText)
-                .font(.system(size: 26, weight: .semibold, design: .rounded).monospacedDigit())
+                .font(.system(size: 20, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(model.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(model.accent.opacity(0.16), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.06), lineWidth: 0.75)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.white.opacity(0.05), lineWidth: 0.6)
         )
     }
 
     private var tasksSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(tr("СКОРО", "UPCOMING"))
-                    .font(.system(size: 11, weight: .bold))
-                    .tracking(1.0)
-                    .foregroundStyle(.white.opacity(0.42))
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.38))
                 Spacer(minLength: 0)
                 Button {
                     model.onOpen(.planner)
@@ -1016,37 +1020,37 @@ struct NotchIslandView: View {
             }
             if model.tasks.isEmpty {
                 Text(tr("Нет задач с близким сроком", "No upcoming tasks"))
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .padding(.vertical, 4)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.42))
+                    .padding(.vertical, 3)
             } else {
-                VStack(spacing: 3) {
+                VStack(spacing: 2) {
                     ForEach(model.tasks.prefix(3)) { task in
                         Button {
                             model.onOpen(.planner)
                         } label: {
-                            HStack(spacing: 8) {
+                            HStack(spacing: 7) {
                                 Circle()
                                     .fill(model.accent.opacity(0.85))
-                                    .frame(width: 5, height: 5)
+                                    .frame(width: 4, height: 4)
                                 Text(task.title)
-                                    .font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.92))
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.9))
                                     .lineLimit(1)
                                 Text(task.course)
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundStyle(.white.opacity(0.45))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.white.opacity(0.42))
                                     .lineLimit(1)
-                                Spacer(minLength: 4)
+                                Spacer(minLength: 3)
                                 Text(task.due)
-                                    .font(.system(size: 10.5, weight: .semibold).monospacedDigit())
+                                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(model.accent.opacity(0.95))
                                     .lineLimit(1)
                             }
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 3)
                             .contentShape(Rectangle())
-                            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1056,34 +1060,34 @@ struct NotchIslandView: View {
     }
 
     private var noteRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Image(systemName: "square.and.pencil")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.5))
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.45))
             TextField(tr("Быстрая заметка…", "Quick note…"), text: $noteText)
                 .textFieldStyle(.plain)
-                .font(.system(size: 12))
+                .font(.system(size: 11.5))
                 .foregroundStyle(.white)
                 .focused($noteFocused)
                 .onSubmit { saveNote() }
                 .accessibilityLabel(tr("Быстрая заметка", "Quick note"))
             if let noteError {
                 Text(noteError)
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(.red)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(SpogTheme.danger)
                     .lineLimit(1)
                     .transition(.opacity)
             } else if noteSaved {
                 Text(tr("Сохранено", "Saved"))
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(.green)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(SpogTheme.positive)
                     .transition(.opacity)
             } else {
                 Button {
                     saveNote()
                 } label: {
                     Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 16))
+                        .font(.system(size: 15))
                         .foregroundStyle(noteText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? Color.white.opacity(0.25) : model.accent)
                 }
                 .buttonStyle(.plain)
@@ -1091,9 +1095,9 @@ struct NotchIslandView: View {
                 .accessibilityLabel(tr("Сохранить заметку", "Save note"))
             }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: noteSaved)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: noteError)
     }
@@ -1127,10 +1131,10 @@ struct NotchIslandView: View {
     private var accessibilityNotice: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.orange)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(SpogTheme.warning)
             Text(tr("Свайп неактивен: нужен «Универсальный доступ»", "Swipe is off: Accessibility access is needed"))
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.72))
                 .lineLimit(1)
             Spacer(minLength: 4)
@@ -1138,12 +1142,12 @@ struct NotchIslandView: View {
                 model.onRequestAccessibility()
             }
             .buttonStyle(.plain)
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: 10.5, weight: .semibold))
             .foregroundStyle(model.accent)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(SpogTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
 }

@@ -118,9 +118,9 @@ public struct NotchSettings: Codable, Equatable {
 /// Geometry helpers for the notch panel and its hover zones.
 /// All rectangles use Cocoa screen coordinates (origin at the bottom-left, Y grows upwards).
 public enum NotchGeometry {
-    public static let expandedHeight: CGFloat = 280
+    public static let expandedHeight: CGFloat = 204
     public static let collapsedHeight: CGFloat = 30
-    public static let maxExpandedWidth: CGFloat = 480
+    public static let maxExpandedWidth: CGFloat = 360
     /// Fallback collapsed pill for screens without a hardware notch.
     public static let fallbackPillWidth: CGFloat = 190
     public static let fallbackPillHeight: CGFloat = 26

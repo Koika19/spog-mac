@@ -172,7 +172,7 @@
                             .font(.system(size: 14, weight: .semibold))
                         HStack(spacing: 5) {
                             Circle()
-                                .fill(session.enabled ? (session.paused ? Color.secondary : Color.green) : Color.secondary.opacity(0.5))
+                                .fill(session.enabled ? (session.paused ? Color.secondary : SpogTheme.positive) : Color.secondary.opacity(0.5))
                                 .frame(width: 6, height: 6)
                             Text(
                                 session.enabled
@@ -957,7 +957,7 @@
 
         private func layerTint(_ layer: AtmosphereLayer) -> Color {
             if let kind = layer.kind { return tint(kind) }
-            return .purple
+            return SpogTheme.accent
         }
 
         private func layerTitle(_ layer: AtmosphereLayer) -> String {
@@ -1294,7 +1294,7 @@
                 if player.error {
                     Text(tr("Не удалось воспроизвести звук.", "Unable to play audio."))
                         .font(.system(size: 11))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(SpogTheme.danger)
                         .padding(.horizontal, 22)
                         .padding(.bottom, 6)
                 }

@@ -474,7 +474,7 @@ struct RadioPanel: View {
                 if let error = player.errorMessage {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(SpogTheme.warning)
                         .fixedSize(horizontal: false, vertical: true)
                         .transition(.opacity)
                 }

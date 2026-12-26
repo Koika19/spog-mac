@@ -106,6 +106,18 @@ final class NotchTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(smallExpanded.minX, narrow.minX)
     }
 
+    func testCompactExpandedPanelStaysSmall() {
+        let expanded = NotchGeometry.panelRect(in: screen, expanded: true)
+        XCTAssertEqual(expanded.width, 360, accuracy: 0.001)
+        XCTAssertEqual(expanded.height, 204, accuracy: 0.001)
+        XCTAssertLessThanOrEqual(expanded.width * expanded.height, 360 * 204)
+
+        let narrow = CGRect(x: 0, y: 0, width: 300, height: 500)
+        let small = NotchGeometry.panelRect(in: narrow, expanded: true)
+        XCTAssertLessThanOrEqual(small.width, narrow.width)
+        XCTAssertEqual(small.height, 204, accuracy: 0.001)
+    }
+
     func testCollapsedPillMatchesMeasuredNotch() {
         let notch = CGSize(width: 200, height: 32)
         let rect = NotchGeometry.collapsedPillRect(in: screen, notchSize: notch)

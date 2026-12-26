@@ -102,7 +102,7 @@ struct EyeGuideSheet: View {
 
     private var header: some View {
         HStack(spacing: 12) {
-            IconTile(systemImage: current.icon, tint: .green, size: 36, cornerRadius: 10)
+            IconTile(systemImage: current.icon, tint: SpogTheme.accent, size: 36, cornerRadius: 10)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tr("Разминка и зарядка для глаз", "Warm-up & eye exercises"))
                     .font(.system(size: 16, weight: .bold))
@@ -116,7 +116,7 @@ struct EyeGuideSheet: View {
                     PillSegment(value: item, title: item.title(language), icon: item.icon)
                 },
                 selection: $routine,
-                tint: .green
+                tint: SpogTheme.accent
             )
             .frame(maxWidth: 360)
         }
@@ -195,10 +195,10 @@ struct EyeGuideSheet: View {
                 Spacer()
                 ZStack {
                     Circle()
-                        .fill(Color.green.opacity(0.14))
+                        .fill(SpogTheme.accent.opacity(0.14))
                     Image(systemName: "checkmark")
                         .font(.system(size: 34, weight: .bold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(SpogTheme.accent)
                 }
                 .frame(width: 96, height: 96)
                 Text(tr("Разминка завершена", "Warm-up complete"))
@@ -276,7 +276,7 @@ struct EyeGuideSheet: View {
                         )
                         .frame(minWidth: 108)
                     }
-                    .buttonStyle(PrimaryPillButtonStyle(tint: .green))
+                    .buttonStyle(PrimaryPillButtonStyle(tint: SpogTheme.accent))
 
                     Button {
                         jump(to: index + 1, advance: true)
@@ -388,7 +388,7 @@ struct EyeExerciseGuideCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                IconTile(systemImage: "eye.fill", tint: .green, size: 32, cornerRadius: 9)
+                IconTile(systemImage: "eye.fill", tint: SpogTheme.accent, size: 32, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tr("Гайд: зарядка для глаз", "Guide: eye exercises"))
                         .font(.system(size: 14, weight: .bold))
@@ -400,16 +400,16 @@ struct EyeExerciseGuideCard: View {
                 Button(tr("Открыть тренажёр", "Open trainer")) {
                     onStart()
                 }
-                .buttonStyle(PrimaryPillButtonStyle(tint: .green))
+                .buttonStyle(PrimaryPillButtonStyle(tint: SpogTheme.accent))
             }
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(EyeExercise.all) { exercise in
                     HStack(alignment: .top, spacing: 9) {
                         Image(systemName: exercise.icon)
                             .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SpogTheme.accent)
                             .frame(width: 22, height: 22)
-                            .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .background(SpogTheme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 6) {
                                 Text(exercise.title(for: language))

@@ -1292,7 +1292,7 @@ struct SpogMacApp: App {
                             title: strings.modulePlanner,
                             icon: "graduationcap.fill",
                             badge: pendingTaskCount > 0 ? "\(pendingTaskCount)" : nil,
-                            badgeColor: overdueCount > 0 ? .red : accentColor
+                            badgeColor: overdueCount > 0 ? SpogTheme.danger : accentColor
                         )
                     }
                     if settings.isEnabled(.focus) {
@@ -1362,7 +1362,7 @@ struct SpogMacApp: App {
                               badgeColor: accentColor)
                     navButton(.mirror, title: utilityText("Зеркальце", "Mirror"), icon: "camera.fill",
                               badge: mirror.status == .running ? "●" : nil,
-                              badgeColor: .green)
+                              badgeColor: SpogTheme.positive)
                     navButton(.photo, title: utilityText("Фото", "Photo"), icon: "photo.on.rectangle.angled")
                     navButton(.video, title: utilityText("Видео", "Video"), icon: "film.stack")
 
@@ -1431,13 +1431,12 @@ struct SpogMacApp: App {
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let badge {
-                    let tone: Color = badgeColor == .red ? .red : (badgeColor == .green ? .green : accentColor)
                     Text(badge)
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(tone)
+                        .foregroundStyle(badgeColor)
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1.5)
-                        .background(tone.opacity(0.11), in: Capsule())
+                        .background(badgeColor.opacity(0.11), in: Capsule())
                 }
             }
             .padding(.horizontal, 9)
@@ -1573,7 +1572,7 @@ struct SpogMacApp: App {
 
     private var warmUpDueBanner: some View {
         HStack(spacing: 12) {
-            IconTile(systemImage: "figure.cooldown", tint: .orange, size: 34, cornerRadius: 10)
+            IconTile(systemImage: "figure.cooldown", tint: accentColor, size: 34, cornerRadius: 10)
             VStack(alignment: .leading, spacing: 1) {
                 Text(utilityText("Пора размяться и дать глазам отдых", "Time for a warm-up and an eye break"))
                     .font(.system(size: 13.5, weight: .bold))
@@ -1590,7 +1589,7 @@ struct SpogMacApp: App {
             Button(utilityText("Разминка", "Start")) {
                 showEyeGuide = true
             }
-            .buttonStyle(PrimaryPillButtonStyle(tint: .orange))
+            .buttonStyle(PrimaryPillButtonStyle(tint: SpogTheme.accent))
             Button(utilityText("Готово", "Done")) {
                 warmUpReminder.dismiss()
             }
@@ -1612,7 +1611,7 @@ struct SpogMacApp: App {
 
     private var eyeRestDueBanner: some View {
         HStack(spacing: 12) {
-            IconTile(systemImage: "eye.fill", tint: .green, size: 34, cornerRadius: 10)
+            IconTile(systemImage: "eye.fill", tint: accentColor, size: 34, cornerRadius: 10)
             VStack(alignment: .leading, spacing: 1) {
                 Text(strings.eyeRestDueTitle)
                     .font(.system(size: 13.5, weight: .bold))
@@ -1746,7 +1745,7 @@ struct SpogMacApp: App {
     private var deadlineWarningPanel: some View {
         let tasks = Array(soonDeadlineTasks.prefix(4))
         let hasOverdue = soonDeadlineTasks.contains { $0.dueDate < now }
-        let tint: Color = hasOverdue ? .red : .secondary
+        let tint: Color = hasOverdue ? SpogTheme.danger : .secondary
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 9) {
                 Image(systemName: "exclamationmark.triangle.fill")
@@ -2286,7 +2285,7 @@ struct SpogMacApp: App {
             statDivider
             StatTile(
                 icon: "exclamationmark.triangle.fill",
-                tint: overdue > 0 ? .red : .secondary,
+                tint: overdue > 0 ? SpogTheme.danger : .secondary,
                 title: strings.homeStatOverdue,
                 value: "\(overdue)",
                 subtitle: overdue > 0 ? strings.homeStatOverdueSub : strings.homeStatOverdueClear,
@@ -2474,10 +2473,10 @@ struct SpogMacApp: App {
             HStack(spacing: 10) {
                 Text(timeText)
                     .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.red)
+                    .foregroundStyle(SpogTheme.danger)
                     .frame(width: 50, alignment: .trailing)
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.red.opacity(0.55))
+                    .fill(SpogTheme.danger.opacity(0.55))
                     .frame(width: 3, height: 26)
                 IconTile(systemImage: task.kind.iconName, tint: task.kind.tint, size: 30, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 1) {
@@ -2629,7 +2628,7 @@ struct SpogMacApp: App {
                 if overdueCount > 0 {
                     Text(strings.homeOverdue(overdueCount))
                         .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.red)
+                        .foregroundStyle(SpogTheme.danger)
                 }
                 Spacer()
                 Button(strings.homeOpenPlanner) {
@@ -2756,7 +2755,7 @@ struct SpogMacApp: App {
             if submissions + theory > 0 {
                 HStack(spacing: 6) {
                     if submissions > 0 {
-                        TagChip(text: "\(MaterialCategory.submission.displayTitle(for: language)): \(submissions)", color: .orange)
+                        TagChip(text: "\(MaterialCategory.submission.displayTitle(for: language)): \(submissions)", color: SpogTheme.warning)
                     }
                     if theory > 0 {
                         TagChip(text: "\(MaterialCategory.theory.displayTitle(for: language)): \(theory)", color: accentColor)
@@ -3179,7 +3178,7 @@ struct SpogMacApp: App {
                         .font(.system(size: 14, weight: .semibold))
                         .lineLimit(1)
                     if isLive {
-                        TagChip(text: strings.scheduleInProgress, color: .green)
+                        TagChip(text: strings.scheduleInProgress, color: SpogTheme.positive)
                     } else if isNext {
                         TagChip(text: strings.homeTimelineInMinutes(meeting.startMinutes - minutes), color: accentColor)
                     }
@@ -3461,7 +3460,7 @@ struct SpogMacApp: App {
             Spacer(minLength: 0)
         }
         .font(.callout)
-        .foregroundStyle(isError ? Color.red : Color.secondary)
+        .foregroundStyle(isError ? SpogTheme.danger : Color.secondary)
     }
 
     // MARK: - Focus
@@ -3828,7 +3827,7 @@ struct SpogMacApp: App {
         VStack(alignment: .leading, spacing: 14) {
             if !settings.breakReminder.isEnabled {
                 HStack(alignment: .center, spacing: 16) {
-                    IconTile(systemImage: "eye.fill", tint: .green, size: 50, cornerRadius: 15)
+                    IconTile(systemImage: "eye.fill", tint: accentColor, size: 50, cornerRadius: 15)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(strings.eyeRestTitle)
                             .font(.system(size: 16, weight: .bold))
@@ -3869,7 +3868,7 @@ struct SpogMacApp: App {
         let isQuiet = breakReminder.isInQuietHours(at: now)
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                IconTile(systemImage: "figure.cooldown", tint: .orange, size: 32, cornerRadius: 9)
+                IconTile(systemImage: "figure.cooldown", tint: accentColor, size: 32, cornerRadius: 9)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(utilityText("Разминка в случайный момент", "Random-time warm-up"))
                         .font(.system(size: 14, weight: .bold))
@@ -3935,7 +3934,7 @@ struct SpogMacApp: App {
                                 Button(utilityText("Начать разминку", "Start warm-up")) {
                                     showEyeGuide = true
                                 }
-                                .buttonStyle(PrimaryPillButtonStyle(tint: .orange))
+                                .buttonStyle(PrimaryPillButtonStyle(tint: SpogTheme.accent))
                                 Button(utilityText("Отложить", "Snooze")) {
                                     warmUpReminder.snooze()
                                 }
@@ -3956,7 +3955,7 @@ struct SpogMacApp: App {
                                 } label: {
                                     Label(utilityText("Тренажёр", "Trainer"), systemImage: "play.fill")
                                 }
-                                .buttonStyle(PrimaryPillButtonStyle(tint: .orange))
+                                .buttonStyle(PrimaryPillButtonStyle(tint: SpogTheme.accent))
                                 Button(utilityText("Перенести", "Reschedule")) {
                                     warmUpReminder.reset()
                                 }
@@ -4102,7 +4101,7 @@ struct SpogMacApp: App {
                 }
             )) {
                 HStack(spacing: 9) {
-                    IconTile(systemImage: "eye.fill", tint: .green, size: 30, cornerRadius: 9)
+                    IconTile(systemImage: "eye.fill", tint: accentColor, size: 30, cornerRadius: 9)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(strings.eyeRestTitle)
                             .font(.system(size: 14, weight: .semibold))
@@ -4273,7 +4272,7 @@ struct SpogMacApp: App {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.seal.fill")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(SpogTheme.positive)
                 Text(strings.focusCompleted(completedFocusSessions))
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -4282,7 +4281,7 @@ struct SpogMacApp: App {
                     TagChip(
                         text: "\(focusStreak) \(utilityText("дн. подряд", "day streak"))",
                         systemImage: "flame.fill",
-                        color: .orange
+                        color: accentColor
                     )
                 }
             }
@@ -4432,7 +4431,7 @@ struct SpogMacApp: App {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    IconTile(systemImage: "note.text", tint: .purple, size: 30, cornerRadius: 9)
+                    IconTile(systemImage: "note.text", tint: accentColor, size: 30, cornerRadius: 9)
                     Text(strings.moduleNotes)
                         .font(.system(size: 17, weight: .bold))
                     Spacer()
@@ -4489,7 +4488,7 @@ struct SpogMacApp: App {
 
                 if notes.notes.isEmpty {
                     VStack(spacing: 10) {
-                        IconTile(systemImage: "note.text", tint: .purple, size: 44, cornerRadius: 13)
+                        IconTile(systemImage: "note.text", tint: accentColor, size: 44, cornerRadius: 13)
                         Text(strings.notesEmptyTitle)
                             .font(.system(size: 14, weight: .semibold))
                         Text(strings.notesEmptySubtitle)
@@ -4580,7 +4579,7 @@ struct SpogMacApp: App {
                             if note.isPinned {
                                 TagChip(text: utilityText("Закреплено", "Pinned"), systemImage: "pin.fill", color: accentColor)
                             }
-                            TagChip(text: strings.notesCharacters(note.body.count), systemImage: "text.alignleft", color: .purple)
+                            TagChip(text: strings.notesCharacters(note.body.count), systemImage: "text.alignleft", color: accentColor)
                             TagChip(text: "\(note.wordCount) \(utilityText("слов", "words"))", systemImage: "text.word.spacing", color: .secondary)
                             TagChip(text: "\(strings.notesEdited) \(SpogFormat.dateTime(note.updatedAt))", systemImage: "clock", color: .secondary)
                         }
@@ -4651,7 +4650,7 @@ struct SpogMacApp: App {
                     }
                 } else {
                     VStack(spacing: 12) {
-                        IconTile(systemImage: "square.and.pencil", tint: .purple, size: 50, cornerRadius: 15)
+                        IconTile(systemImage: "square.and.pencil", tint: accentColor, size: 50, cornerRadius: 15)
                         Text(strings.notesEmptySelection)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(.secondary)
@@ -4940,7 +4939,7 @@ struct SpogMacApp: App {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
-                    IconTile(systemImage: "folder.fill", tint: .orange, size: 30, cornerRadius: 9)
+                    IconTile(systemImage: "folder.fill", tint: accentColor, size: 30, cornerRadius: 9)
                     Text(strings.moduleMaterials)
                         .font(.system(size: 17, weight: .bold))
                     Spacer()
@@ -4959,7 +4958,7 @@ struct SpogMacApp: App {
 
                 if materials.folders.isEmpty {
                     VStack(spacing: 10) {
-                        IconTile(systemImage: "folder", tint: .orange, size: 44, cornerRadius: 13)
+                        IconTile(systemImage: "folder", tint: accentColor, size: 44, cornerRadius: 13)
                         Text(strings.materialsEmptyTitle)
                             .font(.system(size: 14, weight: .semibold))
                         Text(strings.materialsEmptySubtitle)
@@ -5063,7 +5062,7 @@ struct SpogMacApp: App {
                         if let error = materialEntriesError {
                             Text(error)
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(.red)
+                                .foregroundStyle(SpogTheme.danger)
                         } else if materialEntries.isEmpty {
                             VStack(spacing: 12) {
                                 IconTile(systemImage: "folder", tint: accentColor, size: 48, cornerRadius: 14)
@@ -5849,9 +5848,9 @@ struct SpogMacApp: App {
                 settingsCard(title: strings.guideTips) {
                     VStack(alignment: .leading, spacing: 10) {
                         guideTipRow(strings.guideTip1, icon: "keyboard", tint: accentColor)
-                        guideTipRow(strings.guideTip2, icon: "folder.badge.plus", tint: .orange)
-                        guideTipRow(strings.guideTip3, icon: "clock", tint: .green)
-                        guideTipRow(strings.guideTip4, icon: "power", tint: .purple)
+                        guideTipRow(strings.guideTip2, icon: "folder.badge.plus", tint: accentColor)
+                        guideTipRow(strings.guideTip3, icon: "clock", tint: accentColor)
+                        guideTipRow(strings.guideTip4, icon: "power", tint: accentColor)
                     }
                 }
 
@@ -6256,7 +6255,7 @@ struct SpogMacApp: App {
                 HStack(spacing: 10) {
                     Image(systemName: gestureReady ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(gestureReady ? Color.secondary : Color.red)
+                        .foregroundStyle(gestureReady ? Color.secondary : SpogTheme.danger)
                     Text(gestureReady
                          ? utilityText("Доступ «Универсальный доступ» выдан — свайп работает.", "Accessibility access granted — swipe works.")
                          : utilityText("Для свайпа нужен доступ «Универсальный доступ» в системных настройках. Приложение только слушает свайп и ничего не отправляет.", "The swipe needs Accessibility access in System Settings. The app only listens for the swipe and sends nothing."))
@@ -6617,7 +6616,7 @@ struct SpogMacApp: App {
                     if let status = assistant.statusMessage {
                         Text(status)
                             .font(.system(size: 11.5, weight: .medium))
-                            .foregroundStyle(assistant.statusIsError ? Color.red : Color.secondary)
+                            .foregroundStyle(assistant.statusIsError ? SpogTheme.danger : Color.secondary)
                             .lineLimit(2)
                     }
                     Spacer(minLength: 0)
@@ -7123,7 +7122,7 @@ private struct TaskRow: View {
             } label: {
                 Image(systemName: isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(isDone ? Color.green : Color.secondary.opacity(isHovering ? 0.9 : 0.55))
+                    .foregroundStyle(isDone ? SpogTheme.positive : Color.secondary.opacity(isHovering ? 0.9 : 0.55))
             }
             .buttonStyle(.plain)
             .disabled(!canEdit)
@@ -7159,7 +7158,7 @@ private struct TaskRow: View {
                     color: phrase.color
                 )
             } else {
-                TagChip(text: strings.dueDone, systemImage: "checkmark", color: .green)
+                TagChip(text: strings.dueDone, systemImage: "checkmark", color: SpogTheme.positive)
             }
 
             Text(SpogFormat.dateTime(task.dueDate))
@@ -7499,7 +7498,7 @@ private extension TaskStatus {
         switch self {
         case .pending: return .secondary
         case .inProgress: return .primary
-        case .done: return .green
+        case .done: return SpogTheme.positive
         }
     }
 }
@@ -8043,7 +8042,7 @@ private struct MenuBarMiniApp: View {
         panel(tr("Буфер обмена", "Clipboard"), icon: "doc.on.clipboard") {
             HStack(spacing: 8) {
                 Circle()
-                    .fill(clipboard.enabled ? (clipboard.paused ? Color.secondary : Color.green) : Color.secondary.opacity(0.4))
+                    .fill(clipboard.enabled ? (clipboard.paused ? Color.secondary : SpogTheme.positive) : Color.secondary.opacity(0.4))
                     .frame(width: 6, height: 6)
                 Text(
                     clipboard.enabled

@@ -13,10 +13,26 @@ enum SpogTheme {
             ? NSColor(srgbRed: 0.49, green: 0.86, blue: 0.94, alpha: 1)
             : NSColor(srgbRed: 0.025, green: 0.38, blue: 0.48, alpha: 1)
     })
-    static let accentDeep = Color(red: 0.29, green: 0.48, blue: 0.96)
-    static let positive = Color(red: 0.30, green: 0.80, blue: 0.58)
-    static let warning = Color(red: 0.99, green: 0.68, blue: 0.30)
-    static let danger = Color(red: 1.0, green: 0.40, blue: 0.40)
+    static let accentDeep = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.30, green: 0.64, blue: 0.72, alpha: 1)
+            : NSColor(srgbRed: 0.02, green: 0.28, blue: 0.36, alpha: 1)
+    })
+    static let positive = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.38, green: 0.82, blue: 0.64, alpha: 1)
+            : NSColor(srgbRed: 0.08, green: 0.50, blue: 0.34, alpha: 1)
+    })
+    static let warning = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.98, green: 0.72, blue: 0.42, alpha: 1)
+            : NSColor(srgbRed: 0.68, green: 0.39, blue: 0.04, alpha: 1)
+    })
+    static let danger = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 1.0, green: 0.46, blue: 0.46, alpha: 1)
+            : NSColor(srgbRed: 0.72, green: 0.13, blue: 0.13, alpha: 1)
+    })
 
     static func darkCanvas(_ scheme: ColorScheme) -> Color {
         scheme == .dark
@@ -363,17 +379,11 @@ struct IconTile: View {
             .frame(width: size, height: size)
             .background(
                 RoundedRectangle(cornerRadius: r, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [tint.opacity(0.22), tint.opacity(0.10)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .fill(tint.opacity(0.13))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: r, style: .continuous)
-                    .strokeBorder(tint.opacity(0.20), lineWidth: 0.75)
+                    .strokeBorder(tint.opacity(0.14), lineWidth: 0.6)
             )
     }
 }
@@ -577,9 +587,9 @@ func duePhrase(
     let dayDiff = calendar.dateComponents([.day], from: today, to: dueDay).day ?? 0
     if date < now {
         if dayDiff < 0 {
-            return DuePhrase(text: strings.dueOverdueDays(-dayDiff), color: .red)
+            return DuePhrase(text: strings.dueOverdueDays(-dayDiff), color: SpogTheme.danger)
         }
-        return DuePhrase(text: strings.dueOverdue, color: .red)
+        return DuePhrase(text: strings.dueOverdue, color: SpogTheme.danger)
     }
     if dayDiff == 0 {
         let minutes = Int(date.timeIntervalSince(now) / 60)

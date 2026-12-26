@@ -334,7 +334,7 @@ struct MirrorPanelView: View {
                 VStack {
                     HStack {
                         HStack(spacing: 4) {
-                            Circle().fill(Color.green).frame(width: 7, height: 7)
+                            Circle().fill(SpogTheme.positive).frame(width: 7, height: 7)
                             Text(tr("Камера включена", "Camera on"))
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(.white)
@@ -402,9 +402,9 @@ struct MirrorPanelView: View {
 
     private var statusColor: Color {
         switch controller.status {
-        case .running: return .green
+        case .running: return SpogTheme.positive
         case .requesting, .starting: return .secondary
-        case .denied, .noCamera, .failed: return .red
+        case .denied, .noCamera, .failed: return SpogTheme.danger
         case .off: return .secondary
         }
     }
@@ -484,7 +484,7 @@ struct MirrorSectionView: View {
 
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
-                        IconTile(systemImage: "camera.fill", tint: controller.status == .running ? .green : accent, size: 42, cornerRadius: 12)
+                        IconTile(systemImage: "camera.fill", tint: controller.status == .running ? SpogTheme.positive : accent, size: 42, cornerRadius: 12)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(controller.status == .running
                                  ? tr("Камера включена", "Camera on")

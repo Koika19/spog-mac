@@ -149,7 +149,7 @@ struct TeachersPanel: View {
             Spacer(minLength: 0)
         }
         .font(.system(size: 12, weight: .medium))
-        .foregroundStyle(messageIsError ? Color.red : Color.secondary)
+        .foregroundStyle(messageIsError ? SpogTheme.danger : Color.secondary)
         .glassCard(padding: 10, radius: 12)
         .transition(.opacity)
     }
@@ -166,14 +166,14 @@ struct TeachersPanel: View {
             )
             statCard(
                 icon: "paperplane.fill",
-                tint: .green,
+                tint: SpogTheme.positive,
                 title: tr("Выдано", "Issued"),
                 value: "\(journal.publishedCount)"
             )
             let overdue = journal.overdueCount()
             statCard(
                 icon: overdue > 0 ? "clock.badge.exclamationmark.fill" : "tray.full.fill",
-                tint: overdue > 0 ? .orange : .secondary,
+                tint: overdue > 0 ? SpogTheme.warning : .secondary,
                 title: tr("Черновики", "Drafts"),
                 value: "\(journal.draftCount)" + (overdue > 0 ? " · \(overdue) " + tr("просрочено", "overdue") : "")
             )
@@ -626,13 +626,13 @@ struct TeachersPanel: View {
                             TagChip(
                                 text: dueText(due),
                                 systemImage: "calendar",
-                                color: overdue ? .red : (assignment.isPublished ? accent : .secondary)
+                                color: overdue ? SpogTheme.danger : (assignment.isPublished ? accent : .secondary)
                             )
                         } else {
                             TagChip(text: tr("Без срока", "No due date"), systemImage: "calendar", color: .secondary)
                         }
                         if assignment.maxPoints > 0 {
-                            TagChip(text: "\(assignment.maxPoints) " + tr("б.", "pts"), systemImage: "star.fill", color: .orange)
+                            TagChip(text: "\(assignment.maxPoints) " + tr("б.", "pts"), systemImage: "star.fill", color: SpogTheme.warning)
                         }
                         if !assignment.isPublished {
                             TagChip(text: tr("Черновик", "Draft"), systemImage: "pencil", color: .secondary)
@@ -674,7 +674,7 @@ struct TeachersPanel: View {
         .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(overdue ? Color.red.opacity(0.25) : Color.clear, lineWidth: 1)
+                .strokeBorder(overdue ? SpogTheme.danger.opacity(0.25) : Color.clear, lineWidth: 1)
         )
     }
 
