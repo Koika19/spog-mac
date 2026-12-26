@@ -960,10 +960,8 @@ public struct PlannerStrings: Equatable {
         Localization.text(key, language: language)
     }
 
-    private func format(_ key: String, _ arguments: String...) -> String {
-        let format = text(key)
-        let args = arguments.map { $0 as CVarArg }
-        return String(format: format, arguments: args)
+    private func format(_ key: String, _ arguments: CVarArg...) -> String {
+        String(format: text(key), arguments: arguments)
     }
 
     public var windowTitle: String { text("window.title") }
@@ -1113,7 +1111,7 @@ public struct PlannerStrings: Equatable {
     public var workDeleteItem: String { text("work.deleteItem") }
     public var workDeleteComment: String { text("work.deleteComment") }
     public func workItemsCount(_ count: Int) -> String {
-        String(format: text("work.itemsCount"), String(count))
+        String(format: text("work.itemsCount"), count)
     }
     public var workCommentAdded: String { text("work.commentAdded") }
     public var homeOpenNotes: String { text("home.openNotes") }
@@ -1260,7 +1258,7 @@ public struct PlannerStrings: Equatable {
     public var homeStatWeekSub: String { text("home.stat.weekSub") }
     public var homeStatProgress: String { text("home.stat.progress") }
     public var homeTimelineNow: String { text("home.timeline.now") }
-    public func homeTimelineInMinutes(_ minutes: Int) -> String { format("home.timeline.inMinutes", String(minutes)) }
+    public func homeTimelineInMinutes(_ minutes: Int) -> String { format("home.timeline.inMinutes", minutes) }
     public var homeTimelineAllDay: String { text("home.timeline.allDay") }
     public var homeTimelineFreeTitle: String { text("home.timeline.freeTitle") }
     public var homeTimelineFreeSub: String { text("home.timeline.freeSub") }
@@ -1271,12 +1269,12 @@ public struct PlannerStrings: Equatable {
     public var sidebarFocus: String { text("sidebar.focus") }
     public var dueToday: String { text("due.today") }
     public var dueTomorrow: String { text("due.tomorrow") }
-    public func dueInMinutes(_ minutes: Int) -> String { format("due.inMinutes", String(minutes)) }
-    public func dueInDays(_ days: Int) -> String { format("due.inDays", String(days)) }
+    public func dueInMinutes(_ minutes: Int) -> String { format("due.inMinutes", minutes) }
+    public func dueInDays(_ days: Int) -> String { format("due.inDays", days) }
     public var dueOverdue: String { text("due.overdue") }
-    public func dueOverdueDays(_ days: Int) -> String { format("due.overdueDays", String(days)) }
+    public func dueOverdueDays(_ days: Int) -> String { format("due.overdueDays", days) }
     public var dueDone: String { text("due.done") }
-    public func notesCharacters(_ count: Int) -> String { format("notes.characters", String(count)) }
+    public func notesCharacters(_ count: Int) -> String { format("notes.characters", count) }
     public var notesEdited: String { text("notes.edited") }
     public var focusFocusOn: String { text("focus.focusOn") }
     public var focusTabFocus: String { text("focus.tab.focus") }
@@ -1434,7 +1432,7 @@ public struct PlannerStrings: Equatable {
         String(format: text("displays.applyFailed"), reason)
     }
     public func displaysPlacements(_ count: Int) -> String {
-        String(format: text("displays.placements"), String(count))
+        String(format: text("displays.placements"), count)
     }
     public var homeClipboardDisabled: String { text("home.clipboardDisabled") }
     public var homeClipboardSummary: String { text("home.clipboardSummary") }
@@ -1471,10 +1469,10 @@ public struct PlannerStrings: Equatable {
     public var sidebarClipboardPause: String { text("sidebar.clipboardPause") }
     public var sidebarToday: String { text("sidebar.today") }
     public func homeClipboardSummary(_ count: Int) -> String {
-        String(format: text("home.clipboardSummary"), String(count))
+        String(format: text("home.clipboardSummary"), count)
     }
     public func clipCharacters(_ count: Int) -> String {
-        String(format: text("clip.characters"), String(count))
+        String(format: text("clip.characters"), count)
     }
 
     public func moduleDescription(_ module: AppModule) -> String {

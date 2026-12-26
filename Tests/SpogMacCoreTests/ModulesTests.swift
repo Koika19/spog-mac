@@ -750,6 +750,29 @@ final class ModulesTests: XCTestCase {
         XCTAssertEqual(en.settingsLayout, "Window layout")
     }
 
+    func testLocalizationFormatsNumericCounters() {
+        let en = PlannerStrings(language: .en)
+        let ru = PlannerStrings(language: .ru)
+        XCTAssertEqual(en.workItemsCount(3), "3 items")
+        XCTAssertEqual(en.homeMaterialsSummary(2), "2 folders linked")
+        XCTAssertEqual(en.homeSessionsDone(4), "Completed focus sessions: 4")
+        XCTAssertEqual(en.focusCycle(2, of: 5), "Session 2 of 5")
+        XCTAssertEqual(en.focusCompleted(4), "Completed focus sessions: 4")
+        XCTAssertEqual(en.materialsItemsCount(7), "7 items")
+        XCTAssertEqual(en.homeTimelineInMinutes(15), "In 15 min")
+        XCTAssertEqual(en.dueInMinutes(15), "In 15 min")
+        XCTAssertEqual(en.dueInDays(3), "In 3 d")
+        XCTAssertEqual(en.dueOverdueDays(2), "2 d overdue")
+        XCTAssertEqual(en.notesCharacters(12), "Characters: 12")
+        XCTAssertEqual(ru.notesCharacters(12), "Символов: 12")
+        XCTAssertEqual(en.homeOverdue(3), "Overdue: 3")
+        XCTAssertEqual(en.settingsImported(tasks: 2, classes: 3), "Backup imported: 2 tasks, 3 classes.")
+        XCTAssertEqual(en.displaysPlacements(2), "2 displays")
+        XCTAssertEqual(en.homeClipboardSummary(3), "3 saved items")
+        XCTAssertEqual(en.clipCharacters(12), "12 chars")
+        XCTAssertEqual(ru.clipCharacters(12), "Символов: 12")
+    }
+
     func testLocalizationForNewModules() {
         let ru = PlannerStrings(language: .ru)
         let en = PlannerStrings(language: .en)
